@@ -1894,6 +1894,7 @@ def fixes_291_tests(check, root=None):
         ls = "loops291"; setst(ls, started=1, gate="off", root=str(proj), loop_stop={"why": "Verify on X FAILed 3 times", "ts": int(time.time())})
         o = call(S.pre, ag("general-purpose", "abofles:skip try the other lock order", model="opus", effort="high", sid=ls))
         check("2.9.1 loop guard: an abofles:skip agent waits for the user too once the loop is stopped", denied(o) and "loop guard" in why(o) and "FAILed 3 times" in why(o))
+        check("rewind hint: the stopped fix loop's refusal names /rewind (Rewind hint = on, the default)", "`/rewind`" in why(o))
         check("2.9.1 loop guard: ... an abofles:skip reader still runs", call(S.pre, ag("abofles:abofles-reader", "abofles:skip read x", model="haiku", effort="low", sid=ls)) is None)
 
         # 19. Windows working-tree paths: `//server/share/...` and `(x86)`
@@ -2103,6 +2104,59 @@ def git_header_291_tests(check):
         check("2.9.1 header gate: text that only quotes a background result is no background work (the gate still sends the reply back)",
               _H.background_open(tp_) == [] and json.loads(gate_("done, no header")[1]).get("decision") == "block")
         check("2.9.1 header gate: an unreadable transcript is no background work", _H.background_open(Path(hh, "missing.jsonl")) == [])
+
+
+def command_hint_tests(check):
+    """The five command hints, each behind its own override key: Rewind hint (loop guard), Side question hint (context watch, guide),
+    Plan mode hint (first agent of a 🔴/🟠 task), Batch hint (agent budget), Ultra review hint (guide item after a 🔴 change)."""
+    H = _H
+    keys = {"Rewind hint": "on", "Side question hint": "on", "Plan mode hint": "critical", "Batch hint": "on", "Ultra review hint": "on"}
+    check("command hints: the five keys are select keys with these defaults, each with an off", all(H.OVERRIDE_KEYS[k]["kind"] == "select" and H.OVERRIDE_KEYS[k]["default"] == d and "off" in H.OVERRIDE_KEYS[k]["options"] for k, d in keys.items()))
+    with tempfile.TemporaryDirectory() as hh:
+        def mk(name, *lines):
+            r = Path(hh, name); r.mkdir()
+            if lines:
+                r.joinpath("CLAUDE.md").write_text("## abofles overrides\n" + "".join(f"- {l}\n" for l in lines))
+            return str(r)
+        dflt, off = mk("dflt"), mk("off", *[f"{k} = off" for k in keys])
+        sens = mk("sens", "Plan mode hint = sensitive")
+        check("command hints: hint_on reads the default (on) and the project's off", all(H.hint_on(dflt, k) for k in keys if k != "Plan mode hint") and not any(H.hint_on(off, k) for k in keys if k != "Plan mode hint"))
+        # 1. Rewind hint: a fix loop names /rewind; a Judge loop never; off: the text as before
+        fail, judge = "Verify on Billing FAILed 3 times", "3 Judges ran and no question reached the user"
+        base = H.loop_text(fail, 3)
+        check("rewind hint: a fix loop's refusal names /rewind, with what it restores and what it does not", "`/rewind`" in H.loop_text(fail, 3, rewind=True) and "Bash command changed stays" in H.loop_text(fail, 3, rewind=True)
+              and H.loop_text(fail, 3, rewind=True).startswith(base))
+        check("rewind hint: a Judge or Explainer loop is no failing change — never /rewind; off: the text as before", "/rewind" not in H.loop_text(judge, 3, rewind=True) and "/rewind" not in base and "/rewind" not in H.loop_text(fail, 3, rewind=False))
+        # 2. Side question hint: the warning block gets a fourth line; the block that stops the work is unchanged
+        marks = [500, 600, 700]
+        warn_on = H.context_block(612_000, 600, marks, 0, True, stops=False, stop=500, btw=True)
+        warn_off = H.context_block(612_000, 600, marks, 0, True, stops=False, stop=500)
+        check("side question hint: the warning block ends with the /btw line and says four lines", warn_on.rstrip().endswith(H.BTW_LINE) and "(all four lines)" in warn_on and "`/btw`" in warn_on)
+        check("side question hint: off -> the warning block as before, three lines, no /btw", "/btw" not in warn_off and "(all three lines)" in warn_off and warn_on.replace("four lines", "three lines").replace("\n" + H.BTW_LINE, "") == warn_off)
+        check("side question hint: the block that stops the work never changes", H.context_block(512_000, 500, marks, 0, True, btw=True) == H.context_block(512_000, 500, marks, 0, True) and "/btw" not in H.context_block(512_000, 500, marks, 0, True, btw=True))
+        gi = lambda root: next(i for i in H.guide_entries(root, {}, "cmdhint0", ctx_state=(480_000, 500)) if i["id"].startswith("ctx"))
+        check("side question hint: the guide's context item names /btw, its Use fill stays /compact; off -> not named", "side questions: /btw" in gi(dflt)["text"] and gi(dflt)["fill"] == "/compact" and "/btw" not in gi(off)["text"])
+        # 3. Plan mode hint: 🔴 by default, 🟠 too under sensitive, only while the work is still ahead
+        pn = H.plan_mode_note
+        check("plan mode hint: default critical -> a 🔴 task that opens with Read, Analyse or Plan gets the note; a 🟠 one does not",
+              all("plan mode" in (pn(dflt, 4, sd) or "") and "EnterPlanMode" in pn(dflt, 4, sd) for sd in ("Read", "Analyse", "Plan")) and pn(dflt, 3, "Read") is None and pn(dflt, 2, "Read") is None)
+        check("plan mode hint: a task that opens with Work, Git, Scrum or a check gets none (the plan is behind it)", all(pn(dflt, 4, sd) is None for sd in ("Work", "Git", "Scrum", "Verify", "Security", None)))
+        check("plan mode hint: sensitive -> 🟠 too, never 🟡; off -> never", "Sensitive" in (pn(sens, 3, "Read") or "") and pn(sens, 2, "Read") is None and pn(sens, 4, "Plan") and pn(off, 4, "Read") is None)
+        # 4. Batch hint: the text itself (the budget-raise integration check sits with the budget tests)
+        check("batch hint: says suggest and wait, the user starts it", "`/batch`" in H.BATCH_HINT and "in one line and wait" in H.BATCH_HINT and "the user starts it" in H.BATCH_HINT)
+        # 5. Ultra review hint: the guide's last item, an offer; off or no stored change -> none; the close check leaves it out
+        st = {"ultra_hint": {"topic": "Payments & Gateway Integration", "ts": int(time.time())}}
+        ge = H.guide_entries(dflt, dict(st), "cmdhint0", ctx_state=(None, None))
+        check("ultra review hint: the guide's last item offers /code-review ultra, after `nothing open`, and says who runs it",
+              ge[-1]["id"] == "ultra" and ge[-1]["fill"] == "/code-review ultra" and "you run /code-review ultra (billed)" in ge[-1]["text"] and ge[0]["id"] == "next" and ge[0]["p"] == "✅")
+        check("ultra review hint: off, or no 🔴 change stored -> no item", not any(i["id"] == "ultra" for i in H.guide_entries(off, dict(st), "cmdhint0", ctx_state=(None, None)))
+              and not any(i["id"] == "ultra" for i in H.guide_entries(dflt, {}, "cmdhint0", ctx_state=(None, None))))
+        ca = H.guide_check_all(ge, "cmdhint0")
+        check("ultra review hint: Check all tells Claude to say it in one line, never to start it", ca and "never start it" in ca["fill"] and "2) /code-review ultra" not in ca["fill"])
+        _ms = _ilu.spec_from_file_location("abofles_memo_ch", str(Path(__file__).resolve().parent / "memo.py"))
+        MMc = _ilu.module_from_spec(_ms); _ms.loader.exec_module(MMc)
+        inv = MMc.close_inventory(dflt, {**st, "started": int(time.time()), "root": dflt, "work": {}, "actions": [], "outside": [], "transcript_path": str(Path(hh, "none.jsonl"))}, "cmdhint0")
+        check("ultra review hint: an offer is no unfinished work — the close check has no line for it", not any("ultra" in str(l.get("id", "")) or "code-review" in json.dumps(l) for l in inv))
 
 
 def prompt_checkup_tests(check):
@@ -6810,6 +6864,8 @@ def main():
         check("review: the ledger row carries review=finance, graded as a verifier (PASS)", any(r.get("review") == "finance" and r.get("verdict") == "PASS" and r.get("side") == "Finance" for r in rows_("rv1")))
         out = stop_("rv1", RCPT + "\n- `workflow` → Read ✓ · Work ✓ · Verify ✓ · Finance ✓ · Security skipped: internal tool, no external input · Tester skipped: covered by Verify", active=True)
         check("review gate: skipped reviewers named in the workflow line pass; the task closes", out is None and rst("rv1").get("spawns_since_receipt") == 0 and not rst("rv1").get("review_missing"))
+        check("ultra review hint: a 🔴 change that closes with a reviewer's PASS and none missing stores the offer for the guide",
+              (rst("rv1").get("ultra_hint") or {}).get("topic") == "Payments & Gateway Integration")
         sk_ = lambda s: [k for k, w in H.REVIEW_SIDES.items() if re.search(r"\b" + re.escape(w) + H.SKIP_TAIL, s, re.I)]
         check("review gate: a skip needs its reason, and one reviewer's skip does not skip the one before it on the line",
               sk_("Finance · Security skipped: internal tool") == ["security"] and sk_("Security skipped") == [] and sk_("QA skipped because no UI changed") == ["qa"]
@@ -7873,7 +7929,7 @@ def main():
         check("README: ... and every COMPLEX_FORMS form (one row each)", len(form_marks) == len(HG.COMPLEX_FORMS) and all(re.search(r"^\| `" + re.escape(m), sec_, re.M) for m in form_marks))
         check("README: ... with defaults from the code, the pane editor, /abofles:pane and /abofles:history", all(f"| `{k}` |" in sec_ and (v["default"] in sec_ if v["default"] else True) for k, v in HG.OVERRIDE_KEYS.items()) and "/abofles:pane" in sec_ and "/abofles:history" in sec_ and "pane" in sec_.split("| `Main session`")[0])
         check("overrides.md: the six place forms are described and the form count matches the code", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
-              and f"Fifty-seven forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 57)
+              and f"Sixty-two forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 62)
 
         # a receipt's Journal line keeps every field, and reads back
         rc_ = HG.parse_receipt("🧾 **1 Agent · 63K Tokens · $0.03**\n- `done` → the page\n- `why` → asked\n- `workflow` → Read ✓ · Work ✓\n- `check` → 181 pass\n- `open` → none\n- `next` → run /compact")
@@ -8040,6 +8096,7 @@ def main():
         check("budget raise: auto Sensitive budget 7 -> the 7 agents run with no raise", all(allowed(o) for o in outs_) and not any("budget raised" in ctx(o) for o in outs_))
         o8_ = bspawn("braise", 3)
         check("budget raise: the 8th agent is allowed and says `budget raised 7 → 11 (auto, raise 1/2)` as the hook's first line", allowed(o8_) and not reason(o8_) and ctx(o8_).startswith("abofles: budget raised 7 → 11 (auto, raise 1/2)"))
+        check("batch hint: the budget-raise note names /batch for a mechanical change across many files (Batch hint = on, the default)", "`/batch`" in ctx(o8_) and "the user starts it" in ctx(o8_))
         o9_ = [bspawn("braise", 3) for _ in range(3)]
         o12_ = bspawn("braise", 3)
         check("budget raise: agents 9-11 run, the 12th raises 11 → 15 (auto, raise 2/2)", all(allowed(o) and "budget raised" not in ctx(o) for o in o9_) and allowed(o12_) and not reason(o12_) and ctx(o12_).startswith("abofles: budget raised 11 → 15 (auto, raise 2/2)"))
@@ -8135,6 +8192,8 @@ def main():
         o_ = gpre("Tags, Releases & Changelogs", "Git", "opus", "high", 2)
         check("git: a `/ Git` header at T2 is judged against the Work cell (names sonnet·medium)", "sonnet·medium" in o_ and "× the cell" in o_)
         check("git: T4 git topic at the Work cell (opus·high) -> no cell note", gpre("History Rewrite & Force Push", "Git", "opus", "high", 4) == "")
+        o_pm = ctx(run("pre", dict(agent("sonnet", "low", "abofles:abofles-reader", prompt="abofles: History Rewrite & Force Push / Read · T4\nq\nLine cap: 20", cwd=cwd), session_id="pm-read4"), led))
+        check("plan mode hint: a 🔴 task that opens with a Read agent hands the plan-mode note back with the workflow line (a Git agent above: none)", "plan mode" in o_pm and "`Plan mode hint`" in o_pm and "🧭 Workflow" in o_pm)
         Path(cwd, "CLAUDE.md").write_text("## abofles overrides\n- History Rewrite & Force Push / Work = haiku·high\n")
         o_ = gpre("History Rewrite & Force Push", "Git", "opus", "high", 4)
         check("git: a `Topic / Work` override is the Git agent's cell too (names haiku·high)", "haiku·high" in o_ and "× the cell" in o_)
@@ -8616,6 +8675,7 @@ def main():
         git_header_291_tests(check)
         prompt_checkup_tests(check)
         user_prompt_checkup_tests(check)
+        command_hint_tests(check)
         memo_fix_backlog_tests(check)
         batch6_tests(check)
         verifier_lock_plan_tests(check)

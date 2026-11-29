@@ -18,7 +18,7 @@ Goal: correct work, fast, fewest tokens. The usual waste is a subagent inheritin
 3. One subagent = one side (Read → Analyse → Plan → Work → Verify, separate small agents; Judge and Explain are the question gate's). Results flow forward as short summaries.
 4. `fable` only on Analyse and Plan. Never for Read, Work or Verify.
 5. `max` effort only through escalation, never as a start value.
-6. **Ultracode / Workflow tool: never without a clear yes from the user.** For huge jobs (30+ files) suggest it in one line with an agent count; wait.
+6. **Ultracode / Workflow tool: never without a clear yes from the user.** For huge jobs (30+ files) suggest it in one line with an agent count; wait. A mechanical change across many files (a rename, a migration): suggest `/batch` the same way — the user starts it (`Batch hint`).
 7. No subagent when the main session can finish in 1–3 tool calls, unless the user asks for one or says "use abofles".
 8. **Merge parallel reads**: same topic and tier → one Read agent with a numbered question list; split only for unrelated folders or a combined cap over 150 lines.
 9. **Model not available** (access/permission error): restart one step down, effort up — `fable` → `opus·xhigh`, `opus` → `sonnet·xhigh`, `sonnet` → `haiku·high`; modifier `Fallback: Fable 5.2 Unavailable`. Never retry the same model.
@@ -124,7 +124,7 @@ Escalate on `STATUS: partial|blocked`, `CONFIDENCE: low`, or verifier `VERDICT: 
 2. Next model at `medium`: haiku → sonnet → opus → fable (fable only Analyse/Plan; Work/Verify/Read stop at `opus·xhigh`).
 3. `max` only for T4 after `opus·xhigh` (or `fable·xhigh` on Analyse/Plan) failed — opus·max for T4 Work/Verify. No step left: stop and report (the 🟡 guide item says so).
 
-Stop after 2 escalations per subtask; report what failed. Never re-run at the same setting. **Loop guard** (hook, `Loop guard = 3`): the 3rd FAIL of one check on one topic, or the 3rd Judge or Explainer with no question asked, since the user last answered, refuses the next agent (a reader still runs; an `abofles:skip` agent waits too): ask the user — the question gate lets that one through with no Judge — or end the turn with a short report.
+Stop after 2 escalations per subtask; report what failed. Never re-run at the same setting. **Loop guard** (hook, `Loop guard = 3`): the 3rd FAIL of one check on one topic, or the 3rd Judge or Explainer with no question asked, since the user last answered, refuses the next agent (a reader still runs; an `abofles:skip` agent waits too): ask the user — the question gate lets that one through with no Judge — or end the turn with a short report. A fix loop's refusal names `/rewind` as one option to offer (`Rewind hint`).
 
 After a verifier FAIL, re-verify only the failed criterion: [references/agent-details.md](references/agent-details.md).
 
@@ -146,6 +146,7 @@ After every task that started agents print the receipt as **plain markdown, neve
 - **Question gate**: a hook denies every `AskUserQuestion` bar the agent gate until a Judge has seen it; route by the decision's tier, follow the VERDICT (`ANSWERED` → don't ask; `ASK` → ask; `HANDOFF` → Explainer first). Read [references/question-gate.md](references/question-gate.md) first.
 - **Resume block** (`📍 **Resume**`) handed by a hook: print verbatim first, then the prompt; never rebuild it. **Context watch** block from the `Stop` hook: print verbatim as the turn's last output plus one line for the branch that applies (no task open / task open — see memo-resume.md); a block marked `a warning only` (`Context stop`) is printed verbatim, then the work goes on. Memo, Needs-you, guide: [references/memo-resume.md](references/memo-resume.md).
 - **Close check**: when the owner asks to archive ("update memo so I can archive", "ready to archive?", "جاهز للأركايف؟") run `/abofles:close`; the stored verdict decides, never a sentence of yours. Read [references/close-check.md](references/close-check.md) first.
+- **Command hints** (hook notes, each its own override): `Plan mode hint` — a 🔴 task that opens with Read, Analyse or Plan: show the plan in plan mode and wait for the yes before the first Work agent; `Side question hint` — the context warning names `/btw`; `Ultra review hint` — a guide item offers `/code-review ultra` after a 🔴 change: say it in one line, the user runs it (billed), never start it.
 - **Session cap** warning: stop starting agents, ask (warned once; the next agent is denied).
 
 Commands and editing this skill: [references/maintenance.md](references/maintenance.md).

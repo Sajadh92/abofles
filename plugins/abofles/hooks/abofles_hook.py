@@ -733,6 +733,11 @@ OVERRIDE_KEYS = {
     "Close agent": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: /abofles:close starts the close agent to judge the Close: rules and the chat's decisions; off: the script's lines only
     "Close PR check": {"kind": "select", "options": ["on", "off"], "default": "off"},  # on: the close check asks `gh pr list` per branch (2 s cap, read-only); an open pull request is ⚠; gh missing or slow: not checked
     "Close place": {"kind": "select", "options": ["pane", "chat", "off"], "default": "pane"},  # where the close check's Ready to archive? card shows: the pane's Home, the chat only (/abofles:close prints it), or nowhere
+    "Rewind hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: a fix loop the loop guard stops names `/rewind` as one option to offer the user (back to before the failing change); off: the text as before
+    "Side question hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: the context watch's warning and the guide's context item name `/btw` for side questions (they stay out of the context); off: not named
+    "Plan mode hint": {"kind": "select", "options": ["critical", "sensitive", "off"], "default": "critical"},  # the first work agent of a task hands a note: show the plan in plan mode before any edit; critical = 🔴 tasks only, sensitive = 🟠 too
+    "Batch hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: when a task runs past its agent budget the note names `/batch` for a mechanical change across many files (suggested in one line; the user starts it); off: not named
+    "Ultra review hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: after a 🔴 change closes with its reviewers passed the guide offers `/code-review ultra` (the user runs it; billed); off: no item
 }
 _SIDES = r"(?:Read|Analy[sz]e|Plan|Work|Git|Scrum|Verify|Judge|Explain)"
 # The forms with a free-form name in them: no row of their own in the pane, listed as raw lines. Matched against the line without its leading `- `.
@@ -1229,6 +1234,8 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
         auto_memo = memo_on_compact(root) == "auto"
         ctx_advice = "run /compact at a task boundary — the memo saves itself" if auto_memo else "run /abofles:memo, then /compact"
         ctx_fill = "/compact" if auto_memo else "/abofles:memo"
+        if hint_on(root, "Side question hint"):
+            ctx_advice += " · side questions: /btw"
         if nxt is None:
             items.append(guide_item("🧠", f"context {tk // 1000}K is past the last mark — {ctx_advice}", ctx_fill, id="ctx:past"))
         elif nxt * 1000 - tk <= 50_000:
@@ -1272,6 +1279,10 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
         else:
             items.append(guide_item("✅", f"nothing open — next from the memo: {clip(nxt_line, 110)}" if nxt_line else "nothing open — pick the next ticket and route it with abofles first",
                                     nxt_line or "Pick the next ticket and route it with abofles first.", id="next"))
+    # 9. an offer, never a duty: the last 🔴 change closed with its reviewers passed (it comes last and never replaces "nothing open")
+    uh = st.get("ultra_hint") or {}
+    if uh.get("topic") and hint_on(root, "Ultra review hint"):
+        items.append(guide_item("🟢", f"optional · {tier_name(4)} change on {uh['topic']} closed — a deep cloud review: you run /code-review ultra (billed)", "/code-review ultra", id="ultra"))
     return items
 
 
@@ -1292,6 +1303,7 @@ CHECK_ALL_WORDS = {  # items whose Use fill is a bare slash command: inside the 
     "ctx": "run /compact at a task boundary — the memo saves itself (/abofles:memo first is optional: a sharper Now).",
     "memo-age": "save the work memo now: run /abofles:memo.",
     "budget": "agent budget nearly out — finish the rest in the main session, or ask me whether to raise it (/abofles:agents).",
+    "ultra": "optional: tell me in one line that I can run /code-review ultra on the last Critical change myself (a cloud review, billed) — never start it.",
 }
 
 
@@ -5751,10 +5763,21 @@ def loop_tripped(st, lim, kind, gate):
     return None
 
 
-def loop_text(why, lim):
+REWIND_HINT = (" One option to offer for a fix that keeps failing: the user types `/rewind` and goes back to the point before the failing change "
+               "(it restores the chat and the files changed with the edit tools; what a Bash command changed stays), then the work starts again from a new plan.")
+
+
+def loop_text(why, lim, rewind=False):
+    """The loop guard's refusal. `rewind` (`Rewind hint = on`): a fix loop — a check that keeps FAILing, not a Judge loop — also names `/rewind`."""
     return (f"abofles: loop guard — {why} since the user last answered (Loop guard = {lim}). Stop the loop and ask the user now with "
             "AskUserQuestion: what keeps failing or stays open, what was tried, and the options. The question gate lets this one question "
-            "through with no Judge. Or end the turn with a short report. Read agents still run; any other agent waits for the user's answer.")
+            "through with no Judge. Or end the turn with a short report. Read agents still run; any other agent waits for the user's answer."
+            + (REWIND_HINT if rewind and "FAILed" in (why or "") else ""))
+
+
+def hint_on(cwd, key):
+    """True when an on/off hint key is on (the default)."""
+    return select_override(cwd, key) == "on"
 
 
 def question_hash(qlist):
@@ -6223,11 +6246,15 @@ def ends_with_question(text):
     return bool(lines) and lines[-1].endswith("?")
 
 
-def context_block(tokens, mark, marks, in_task, auto=True, stops=True, stop=0):
+BTW_LINE = "**A side question?** Ask it with `/btw`: the answer stays out of the context."  # the warning block's last line (`Side question hint = on`)
+
+
+def context_block(tokens, mark, marks, in_task, auto=True, stops=True, stop=0, btw=False):
     """Both advice branches are always in the block; the model knows whether a task is really open, a hook does not
     (the agent count is stale inside a single long turn — run 17). `in_task` is kept for callers but unused. `auto` = Memo on compact is auto:
     the compact saves the memo by itself, /abofles:memo is optional (a sharper Now); with `off` the memo is saved by hand first.
-    `stops` = this mark stops the work (Context stop); else the block only warns and the work goes on. `stop` = context_stop()."""
+    `stops` = this mark stops the work (Context stop); else the block only warns and the work goes on. `stop` = context_stop().
+    `btw` (`Side question hint = on`): the warning block ends with the `/btw` line — the work goes on, so side questions are what still fills the context."""
     nxt = next((m for m in marks if m > mark), None)
     if not stops:
         memo = "Run `/compact` when the task ends — the memo saves itself." if auto else "Run `/abofles:memo`, then `/compact`, when the task ends."
@@ -6236,8 +6263,8 @@ def context_block(tokens, mark, marks, in_task, auto=True, stops=True, stop=0):
         stop_line = f"Work stops at {stop}K." if ahead else "" if stop else "The work never stops for the context (`Context stop = off`)."
         block = (f"# ⚠️ **CONTEXT {tokens // 1000}K — compact at the next task boundary**\n"
                  f"**Abo Fles (ابو فليس):** passed **{mark}K tokens**. {(nxt_line + ' ' + stop_line).strip()}\n"
-                 f"**The work goes on:** this mark only warns. {memo}")
-        return (f"abofles CONTEXT WATCH: {tokens:,} tokens (mark {mark}K, a warning only). Print the block below **verbatim** (all three lines), "
+                 f"**The work goes on:** this mark only warns. {memo}" + (f"\n{BTW_LINE}" if btw else ""))
+        return (f"abofles CONTEXT WATCH: {tokens:,} tokens (mark {mark}K, a warning only). Print the block below **verbatim** (all {'four' if btw else 'three'} lines), "
                 f"then carry on with the work as before — this mark stops nothing.\n\n{block}")
     nxt_line = f"Next warning at {nxt}K." if nxt else "This is the last mark — compact before the window is full."
     if auto:
@@ -6281,7 +6308,7 @@ def context_watch(data, st):
     if warned >= mark:
         return None
     st["context_warned_at"] = mark
-    return context_block(tokens, mark, marks, in_task, memo_on_compact(root) == "auto", stops=context_stops(root, mark), stop=context_stop(root))
+    return context_block(tokens, mark, marks, in_task, memo_on_compact(root) == "auto", stops=context_stops(root, mark), stop=context_stop(root), btw=hint_on(root, "Side question hint"))
 
 
 def newest_transcript():
@@ -6667,6 +6694,20 @@ def route_printed(texts, side, topic):
     return False
 
 
+def plan_mode_note(cwd, tier, side):
+    """`Plan mode hint = critical | sensitive | off`: the note the first agent of a 🔴 (or 🟠) task hands back, or None. Only while the
+    work is still ahead — the task opens with a Read, Analyse or Plan agent; a task that opens with Work, Git, Scrum or a check gets none."""
+    mode = select_override(cwd, "Plan mode hint")
+    if mode == "off" or side not in ("Read", "Analyse", "Plan") or (tier or 0) < (3 if mode == "sensitive" else 4):
+        return None
+    return (f"a {tier_name(tier)} task — if it is a change: before the first Work agent show the plan to the user in plan mode (EnterPlanMode; the user's own way in is "
+            "`/plan`) and wait for their yes, so nothing is edited before it (`Plan mode hint`)")
+
+
+BATCH_HINT = ("A mechanical change across many files (a rename, a migration, one pattern everywhere)? Suggest `/batch` to the user in one line and wait: "
+              "it splits the change into parts that run at once in worktrees, the user starts it (`Batch hint`).")
+
+
 def workflow_hint(tier):
     """The SKILL Step 1½ workflow line with the tier and its `change` steps filled in; the model names the intent."""
     steps = (workflow_table().get("change") or {}).get(str(tier or 2)) or []
@@ -6713,7 +6754,7 @@ def pre(data):
             except Exception:
                 stop, lim = None, 0
             if stop and lim and side_of(stype, prompt)[0] != "reader":
-                deny(loop_text(stop.get("why") or "the loop guard stopped the work", lim))
+                deny(loop_text(stop.get("why") or "the loop guard stopped the work", lim, rewind=hint_on(project_root(data, st), "Rewind hint")))
         return  # an agent outside coding, design and marketing work: the plugin leaves it alone, and post() logs it apart (no budget, no receipt)
     _, hside, tier = parse_header(prompt)
     problems = []
@@ -6775,7 +6816,7 @@ def pre(data):
         if why:  # a fix loop or a gate loop with no word from the user: the user decides the next round
             st["loop_stop"] = {"why": why, "ts": int(time.time())}
             save_state(sid, st)
-            deny(loop_text(why, lim))
+            deny(loop_text(why, lim, rewind=hint_on(cwd, "Rewind hint")))
         close_stale_pending(st, sid, cwd)
         mid_text = midturn_receipt(data, st, want_text=True)  # a receipt printed between spawns (long autonomous turns) ends that task here, not at Stop
         mid = parse_receipt(mid_text) if mid_text else None
@@ -6804,10 +6845,10 @@ def pre(data):
                 br = st.setdefault("budget_raise", {"extra": 0, "n": 0, "log": []})
                 br["extra"], br["n"] = br.get("extra", 0) + step, br.get("n", 0) + 1
                 br.setdefault("log", []).append({"from": budget, "to": budget + step, "ts": int(time.time())})
-                raise_note = f"abofles: budget raised {budget} → {budget + step} (auto, raise {br['n']}/{BUDGET_RAISES})"
+                raise_note = f"abofles: budget raised {budget} → {budget + step} (auto, raise {br['n']}/{BUDGET_RAISES})" + (f". {BATCH_HINT}" if hint_on(cwd, "Batch hint") else "")
         if over_budget:
             st["budget_ask_ts"] = int(time.time())  # the one question "raise the budget?" may go to the user with no Judge
-        ml = wl = None
+        ml = wl = pm = None
         said = [] if is_memo else texts_since_spawn(data, st)
         msg_texts, msg_agents = ([], 0) if is_memo else current_message(data.get("transcript_path") or st.get("transcript_path") or "", data.get("tool_use_id"))
         rl, rl_why = None, None
@@ -6822,6 +6863,8 @@ def pre(data):
                 wl = workflow_hint(tier or st.get("task_tier_max") or 2)  # the task's first work agent: the workflow line was missing on 143 of 160 tasks
             if not mid:
                 st.pop("review_missing", None)  # a new task begins: the last task's missing reviewers are history (a mid-turn close just raised them: keep)
+                st.pop("ultra_hint", None)  # and so is the last task's deep-review offer
+            pm = plan_mode_note(cwd, tier or st.get("task_tier_max") or 2, hside)
             refresh_main_model(data, st)
             ml = main_line(st, tier, cwd, sid)  # the task's first work spawn: hand over the Step 0 line so it is printed every task
             st["main_hint"] = ml if ml and ml.startswith("main: suggest") else None
@@ -6841,12 +6884,12 @@ def pre(data):
     if mid:
         journal_keep(cwd, sid, mid)
     if over_budget:
-        deny(budget_deny(budget, src, no_tier, used))
+        deny(budget_deny(budget, src, no_tier, used) + (f" {BATCH_HINT}" if hint_on(cwd, "Batch hint") else ""))
     if over_cap:
         deny(cap_deny(cap))
     show_ml = ml if ml and ml.startswith("main: suggest") else None  # a `main:` line only when it suggests a switch; a fitting setting says nothing
     lines = [x for x in (f"print the workflow line first, intent filled in: {wl}" if wl else None, f"print this route line now: {rl}" + (f" — {rl_why}" if rl_why else "") if rl else None,
-                         f"new task — print this line next, exactly: `{show_ml}`" if show_ml else None) if x]
+                         f"new task — print this line next, exactly: `{show_ml}`" if show_ml else None, pm) if x]
     msgs = [m for m in (raise_note, en, ("abofles: " + "\n".join(lines)) if lines else None) if m]
     tn = None if is_memo else topic_note(ti, cwd, sid)  # "Memo Upkeep" is no routing topic
     if tn:
@@ -10054,8 +10097,11 @@ def receipt_close(root, st, sid, text, rc, own, foreign, stop_active):
         rc["header"] = re.sub(r"\*\*", "", receipt_header(st)[1:]).strip()  # before close_task resets the task's numbers
     close_task(st, "receipt")  # the receipt closes the task — even while a background agent of it is still running
     st.pop("review_missing", None)
+    st.pop("ultra_hint", None)
     if gap and gap["missing"] and gap["mode"] != "off":
         st["review_missing"] = {"names": gap["missing"], "tier": gap["tier"], "topic": gap["topics"][0], "ts": int(time.time())}  # the guide shows it until the next task starts
+    elif gap and gap["tier"] == 4 and gap["done"]:
+        st["ultra_hint"] = {"topic": gap["topics"][0], "ts": int(time.time())}  # a 🔴 change closed and a reviewer passed it: the guide offers the deep review until the next task starts
     return True, rc, None
 
 

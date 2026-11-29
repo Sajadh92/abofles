@@ -202,6 +202,11 @@ Every form the block reads, project `CLAUDE.md` first, then `~/.claude/CLAUDE.md
 | `Close agent` | on, off | on | on: `/abofles:close` starts the close agent (`abofles-close`, Sonnet, read-only) to judge the `Close:` rules and the chat's decisions; off: the script's lines only, each `Close:` rule line is ⚠ until you check it and accept it (`close-waive`). |
 | `Close PR check` | on, off | off | on: the close check runs `gh pr list --head <branch> --state open` for each branch it looks at (read-only, 2 s cap); an open pull request is ⚠ `PR open: <url>`; gh missing or slow: `not checked`. |
 | `Close place` | pane, chat, off | pane | Where the close check's *Ready to archive?* card shows: the pane's Home, the chat only (`/abofles:close` prints the stored verdict), or nowhere. Without the mod: chat. |
+| `Rewind hint` | on, off | on | on: when the loop guard stops a fix that keeps failing, the options Claude brings you include `/rewind` — back to the point before the failing change (the chat and the files changed with the edit tools; what a Bash command changed stays). off: not named. |
+| `Side question hint` | on, off | on | on: the context watch's warning and the guide's context item name `/btw` for a side question, so its answer stays out of the context. off: not named. |
+| `Plan mode hint` | critical, sensitive, off | critical | A task that opens with a Read, Analyse or Plan agent gets a note: show the plan in plan mode (`/plan`) and wait for your yes before the first Work agent. critical: 🔴 tasks only; sensitive: 🟠 too; off: never. |
+| `Batch hint` | on, off | on | on: when a task runs past its agent budget, the note names `/batch` for a mechanical change across many files. Claude suggests it in one line; you start it. off: not named. |
+| `Ultra review hint` | on, off | on | on: after a 🔴 change closes with a reviewer's PASS, the guide offers `/code-review ultra` (a deep cloud review; you run it, it is billed) until the next task starts. off: no item. |
 | `Topic / Side = model·effort` | model·effort | the matrix cell | One cell of the matrix for this project. |
 | `Topic / Session = model·effort` | model·effort | the Session cell | The model and effort of a sub session on that topic, over `Sub session`. |
 | `Topic / Side cap = N` | N lines | the matrix cap | The reply cap of one cell. |

@@ -642,7 +642,7 @@ def close_inventory(root, st, sid, timeout=CLOSE_TIMEOUT, cap=None, pr=True):
     try:
         for g in H.guide_entries(root, st, sid, ctx_state=(None, None)):
             gid = g.get("id") or ""
-            if g.get("p") == "✅" or gid.startswith(("dec:", "ctx", "budget")) or gid == "close":  # close: the stored check itself
+            if g.get("p") == "✅" or gid.startswith(("dec:", "ctx", "budget")) or gid in ("close", "ultra"):  # close: the stored check itself; ultra: an offer, no unfinished work
                 continue
             lines.append(close_line(f"guide:{gid}", "⛔" if g.get("p") in ("🔴", "⏳") else "⚠", "guide", g.get("text") or "", g.get("recheck") or g.get("fill") or ""))
     except Exception as e:

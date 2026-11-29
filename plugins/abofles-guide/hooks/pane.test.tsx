@@ -957,6 +957,20 @@ for (const surface of SURFACES) {
     await ui.unmount()
   })
 
+  test(`${surface}: the five command hints sit in Session and Agents with a help line each, none falls to More`, async ($, on) => {
+    const sel = (key: string, options: string[], d: string) => ({ key, kind: 'select', options, value: d, source: 'default', default: d })
+    const hints = [sel('Rewind hint', ['on', 'off'], 'on'), sel('Side question hint', ['on', 'off'], 'on'), sel('Plan mode hint', ['critical', 'sensitive', 'off'], 'critical'), sel('Batch hint', ['on', 'off'], 'on'), sel('Ultra review hint', ['on', 'off'], 'on')]
+    await harness($, on, ovState(hints, []))
+    const ui = await mountEditor($, surface)
+    for (const g of ['Session', 'Agents']) expect(await said(ui, new RegExp(`^${g}$`))).toBe(true)
+    expect(await said(ui, /^More$/)).toBe(false)
+    for (const k of hints) expect(await has(ui, `sel:${k.key}`)).toBe(true)
+    expect(await said(ui, /offers \/rewind/)).toBe(true)
+    expect(await said(ui, /names \/btw/)).toBe(true)
+    expect(await said(ui, /\/code-review ultra: you run it, billed/)).toBe(true)
+    await ui.unmount()
+  })
+
   test(`${surface}: the editor page groups the keys, folds a group, and Back keeps the draft`, async ($, on) => {
     await harness($, on, ovState(ovKeys([AGENTS, GUIDE_PLACE, { key: 'Newer key', kind: 'text', options: [], value: '', source: 'default', default: '' }])))
     const ui = await mountEditor($, surface)

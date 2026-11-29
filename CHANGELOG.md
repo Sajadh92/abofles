@@ -2,6 +2,11 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.16.0 · abofles-guide 0.18.0 — 2026-11-29
+
+- abofles: **command hints: the right Claude Code command, named when it helps.** Five small notes, each behind its own override key. `Rewind hint` (on): when the loop guard stops a fix that keeps failing, the options Claude brings you include `/rewind`, back to the point before the failing change (the chat and the files changed with the edit tools; what a Bash command changed stays). `Side question hint` (on): the context watch's warning and the guide's context item name `/btw` for a side question, so its answer stays out of the context. `Plan mode hint` (critical): a 🔴 task that opens with a Read, Analyse or Plan agent gets a note to show the plan in plan mode and wait for your yes before the first Work agent; `sensitive` covers 🟠 too. `Batch hint` (on): when a task runs past its agent budget, the note names `/batch` for a mechanical change across many files; Claude suggests it in one line and you start it. `Ultra review hint` (on): after a 🔴 change closes with a reviewer's PASS, the guide offers `/code-review ultra` until the next task starts; you run it, it is billed, and the close check does not count it as unfinished work. Every key takes `off`.
+- abofles-guide: **the overrides editor shows the five hint keys.** `Side question hint` sits in Session, the other four in Agents, each with a help line. The README's list of editor groups now names every key.
+
 ## abofles 2.15.4 — 2026-11-24
 
 - abofles: **a new close agent run replaces the earlier run's lines.** A re-check kept the close agent's lines from the run before, and a new run could only add lines, so an old `not checked` (for example a release the agent could not see then) stayed even after the new run judged it ✓, and the verdict could not reach ✅. Now a re-check marks the earlier run's lines, the digest lists them apart for the agent to judge again, and the new run's first `close-add` (a line or `--none`) replaces them. A line you accepted in your own words stays.
