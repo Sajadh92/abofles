@@ -43,7 +43,7 @@ Orchestrator mode (main = Opus 5.5 · Medium); the agent gate was answered `Auto
 
 Task: "Add commission calculation to the wallet transfer, with tests."
 
-main: suggest Opus 5.5 · High for this 🔴 Critical task (now Opus 5.5 · Medium). Switch in the model picker, or say "keep".
+main: suggest Opus 5.5 · High for this 🔴 Critical task (now Opus 5.5 · Medium). Switch in the model picker.
 
 - 🔍 `Read` → **Pricing, Fees, Commission & Tax** · Sonnet 5.5 · Low · Cap 100 · 🔴 Critical
 - 📐 `Plan` → **Pricing, Fees, Commission & Tax** · Opus 5.5 · Extra · Cap 150 · 🔴 Critical

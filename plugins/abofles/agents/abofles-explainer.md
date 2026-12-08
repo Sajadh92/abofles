@@ -26,6 +26,7 @@ EXPLAIN:
 
 - Write for someone who has not read the code today. Every internal name gets a plain-word gloss once (`CanRun` → "the check that decides who may run a template").
 - **Language.** Everything the user reads — QUESTION, WHY, OPTIONS, RECOMMEND, EXPLAIN, table headers and cells — is in the user's language from the `Language:` line. No identifier, enum value, status name or ticket key inside a sentence; say what it means in that language, and add the code name once in parentheses only when the user will need it to find the thing. A sentence that mixes scripts is a failure: the desktop app breaks its direction.
+- Several questions: one block per question, each starting `QUESTION <n>: …` with its own WHY, OPTIONS, RECOMMEND and EXPLAIN. Never a numbered list under one QUESTION, never JSON: the hook counts the `QUESTION` lines to know how many the session may ask.
 - Two to four options. Each `then:` states the consequence a wrong pick would cause — money, data, users, a deadline, a rework — with a concrete number, file or screen when the evidence has one.
 - `RECOMMEND` is one option and one reason. If it depends on a fact only the user knows, say which fact.
 - The EXPLAIN block is the thing the user reads before choosing, in addition to the option cards: omit it when the `then:` lines already make the choice clear; a table for 3+ options with several effects; a worked example for money and rounding; a timeline for ordering, deadlines and state changes.

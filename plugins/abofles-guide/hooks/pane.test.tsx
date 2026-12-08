@@ -1647,7 +1647,7 @@ test('nothing spawned: Home has no spend card', async ($, on) => {
   await ui.unmount()
 })
 
-const MAIN_SWITCH = 'main: suggest Opus 5.5 · Medium for this 🟠 Sensitive task (now Opus 5.5 · Extra). Switch in the model picker, or say "keep".'
+const MAIN_SWITCH = 'main: suggest Opus 5.5 · Medium for this 🟠 Sensitive task (now Opus 5.5 · Extra). Switch in the model picker.'
 
 test('Main model shows the model in use like the other facts; what to do about it is a whole sentence under it, wrapped, never cut', async ($, on) => {
   await harness($, on, { guide: guideOf([item()], { main: MAIN_SWITCH }), pane: panePayload() })

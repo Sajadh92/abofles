@@ -23,7 +23,7 @@ expires a per-task agent-gate answer, and closes the task. Real tokens and dolla
 transcript (`<transcript dir>/<session_id>/subagents/agent-<id>.jsonl`, usage deduplicated by message id).
 Hooks fired inside a subagent (agent_id in the input, or an `agent-*`
 transcript) never touch the guard streak or the context watch — their output would go to the subagent.
-Debug: `touch ~/.abofles/debug` makes every hook append its input keys to `~/.abofles/debug.log`. Marks come from `- Context marks = 500, 600, ...` (thousands of
+Debug: `touch ~/.abofles/debug` makes every hook append its input keys (and a prompt's first 120 characters) to `~/.abofles/debug.log`. Marks come from `- Context marks = 500, 600, ...` (thousands of
 tokens) in the project's `## abofles overrides` block, else the defaults above.
 
 Reads the hook JSON on stdin. Never raises: a broken hook must not block work.
@@ -965,10 +965,15 @@ RECEIPT_RECORD = ("Receipt at task end — record it, do NOT print it in the cha
                   "Run this one command, then end the turn with one short plain sentence:\n"
                   "{cmd} <<'EOF'\n{body}\nEOF")
 
+# the same on an agent's hand-back: the task may have steps left, so it never says to stop there
+RECEIPT_RECORD_SOFT = ("Receipt at task end — when this task is done, record the receipt, do NOT print it in the chat (Receipt place = pane: it shows in the "
+                       "Abo Fles pane): run this one command, then one short plain sentence. More to run: carry on, and record it at the end.\n"
+                       "{cmd} <<'EOF'\n{body}\nEOF")
 
-def receipt_decision(cwd, st, sid=""):
+
+def receipt_decision(cwd, st, sid="", soft=False):
     """(kind, instruction) for this task: kind is full, short or skip. With `Receipt place = pane` the instruction asks for the same
-    receipt recorded by `memo.py receipt` (stdin) instead of printed."""
+    receipt recorded by `memo.py receipt` (stdin) instead of printed; `soft` (an agent's hand-back): once the task is done."""
     mode, thr = receipt_mode(cwd)
     header = receipt_header(st)
     if mode == "off" or (mode == "savings" and task_saving(st) < thr):
@@ -983,7 +988,7 @@ def receipt_decision(cwd, st, sid=""):
         body = text.split("\n", 1)[1] if "\n" in text else text.split(": ", 1)[1]  # the receipt lines, without their print instruction
         body = "\n".join(l for l in body.splitlines() if not l.startswith("A field with 2+"))
         cmd = shell_cmd("memo.py", "receipt", *(["--session", sid] if sid else []))
-        text = RECEIPT_RECORD.format(cmd=cmd, body=body) + "\nA field with 2+ items: nothing after the arrow, one indented `  - <item>` sub-bullet per item."
+        text = (RECEIPT_RECORD_SOFT if soft else RECEIPT_RECORD).format(cmd=cmd, body=body) + "\nA field with 2+ items: nothing after the arrow, one indented `  - <item>` sub-bullet per item."
     return kind, "abofles: " + text
 
 
@@ -1022,8 +1027,12 @@ def reset_task(st):
 
 def close_task(st, why):
     """End the task — only a printed receipt (or the next real prompt, when no receipt is wanted) calls this. A spent
-    nudge, a question to the user or a compact leave the task open. `why` (receipt / prompt) is for the reader of the call."""
+    nudge, a question to the user or a compact leave the task open. `why`: receipt, prompt or session (a new session or /clear). A Judge's round with
+    questions still to ask goes on into the next task (its Explainer may reply after the receipt), once: never a spent round, never over two tasks."""
+    left = why != "session" and not st.get("judged_carry") and gate_remaining(st)
     reset_task(st)
+    if left:
+        st["judged_ts"], st["judged_carry"] = st["task_started"], True
     st.pop("receipt_owed", None)
     st.pop("close_on_prompt", None)
 
@@ -1976,6 +1985,8 @@ def plan(data):
         prev = st.get("plan") or {}
         items = plan_apply(prev.get("items"), data.get("tool_name"), data.get("tool_input") or {}, data.get("tool_response"))
         plan_set(st, items, plan_wrapped(data.get("tool_name"), items))
+        if data.get("tool_name") == "mcp__ccd_turn__wrap_up" and str((data.get("tool_input") or {}).get("ask") or "").strip():
+            st["turn_ask"] = st.get("turn_ts")  # this turn ends on a question to the user: receipt() asks for no receipt now
         st["plan_calls"], st["plan_warned"] = 0, 0
         root = project_root(data, st)
         if st.get("plan"):  # open: the list is added to Now; done or wrapped: its lines are taken out again
@@ -5014,12 +5025,12 @@ def memo_offer_claim(root, now=None):
 
 
 def memo_agent_note(root, sid):
-    """The one line prompt() hands the model: the route line to print and the Agent call (type, model, effort, background, the exact prompt with the session id)."""
+    """The one line prompt() hands the model: the route line to print and the Agent call (type, model, effort, the exact prompt with the session id)."""
     cmd = shell_cmd("memo.py")
     body = (f"abofles: Memo Upkeep / Work · T1\nSession id: {sid}. Project: {os.path.realpath(root)}. "
             f"Memo command: {cmd} <subcommand> ... --session {sid}\nLine cap: 15")
     return (f"abofles: memo upkeep is due (Memo agent = auto; once per {memo_agent_every(root) // 3600} h). Before your answer, print this route line: {MEMO_ROUTE_LINE} — "
-            f"then call Agent with subagent_type `abofles:abofles-memo`, model `haiku`, effort `low`, run_in_background true, description `Memo upkeep`, "
+            f"then call Agent with subagent_type `abofles:abofles-memo`, model `haiku`, effort `low`, description `Memo upkeep`, "
             f"and exactly this prompt:\n{body}\nThen carry on with the user's message; never mention the agent again.")
 
 
@@ -5835,8 +5846,11 @@ def qgate(data):
             save_state(sid, st)
             return
         ok = st.get("judge_ok", 0) if unlock_live(st, ledger_rows(sid)) else 0  # a stale unlock (earlier task, unanswered SendMessage) lets nothing through
+        held = ok  # the unlocks in hand
+        if (st.get("gate_unlocked_ts") or 0) >= (st.get("judged_ts") or 0) > 0:  # judged and explained in this task, beyond the GATE_UNLOCK_MAX of one reply: the rest pass too
+            ok = max(ok, min(GATE_UNLOCK_MAX, gate_remaining(st) or 0))
         short = 0 < ok < len(qlist)  # an unlock covers one question each: a box with more questions than unlocks is no judged round
-        ok = 0 if short else ok
+        covers, ok = ok, 0 if short else ok
         asked_full = st.get("asked_full") or []
         reask = bool(qlist) and all(any(same_ask(question_full(q), a) for a in asked_full) for q in qitems)  # the same round again, reworded: already judged (the whole box compared, nothing new in it)
         qh = question_hash(qlist)
@@ -5852,7 +5866,7 @@ def qgate(data):
         prev = st.get("explain_prev") or {}
         if ok > 0 or reask:
             if ok > 0:
-                st["judge_ok"] = max(0, ok - max(1, len(qlist)))  # one unlock per question the box carries: two judged questions merged into one ask spend both
+                st["judge_ok"] = max(0, held - max(1, len(qlist)))  # one unlock per question the box carries: two judged questions merged into one ask spend both
                 st["round_asked"] = (st.get("round_asked") or 0) + max(1, len(qlist))  # gate_remaining: these are asked
                 st.pop("denied_qhash", None)  # a Judge unlock spent: the denied set is judged or replaced, never exempt on its own
                 st.pop("denied_ts", None)
@@ -5878,7 +5892,7 @@ def qgate(data):
         st["denied_ts"] = int(time.time())
         gnote = st.pop("gate_note", None)  # a background Judge/Explainer reply that unlocked nothing: say why here
         if short:
-            gnote = (gnote + " · " if gnote else "") + f"the unlock covers {st.get('judge_ok', 0)} question(s), this box carries {len(qlist)} — ask them apart or judge the rest"
+            gnote = (gnote + " · " if gnote else "") + f"the unlock covers {covers} question(s), this box carries {len(qlist)} — ask them apart or judge the rest"
         save_state(sid, st)
     deny((f"abofles: {gnote}\n\n" if gnote else "") + question_gate_text(st, question_language(project_root(data, st))))
 
@@ -5938,6 +5952,52 @@ def reopen_row(sid, keys):
     return True
 
 
+def message_queued(sid, resp, to):
+    """A SendMessage to an agent that still runs, held for its next tool round (`queued for delivery`): when the agent ends first it is resumed with it.
+    Its pending row gets queued_ts (stop() reads it). Caller holds the state lock."""
+    if not isinstance(resp, dict) or resp.get("success") is False or "queued for delivery" not in str(resp.get("message") or ""):
+        return
+    rows = ledger_rows(sid)
+    row = next((r for r in reversed(rows) if r.get("status") == "pending" and r.get("side") != "Session" and to in (r.get("agent_id"), r.get("name"))), None)
+    if row is not None:
+        row["queued_ts"] = time.time()
+        write_rows(ledger_path(sid), rows)
+
+
+def message_delivered(path, queued_ts):
+    """True when the agent's transcript shows that a message queued at `queued_ts` reached it while it ran: a `queued_command` attachment from the
+    main session (origin coordinator) since then, or the main session's message as a user entry with the agent's own entries after it (a resume it
+    already worked on). A resume's user entry with nothing after it is not yet worked on."""
+    woke = False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if '"coordinator"' not in line and not (woke and '"assistant"' in line):
+                    continue
+                try:
+                    r = json.loads(line)
+                except Exception:
+                    continue
+                if woke and r.get("type") == "assistant":
+                    return True
+                a = r.get("attachment") if isinstance(r.get("attachment"), dict) else {}
+                origin, ts = a.get("origin") or r.get("origin"), entry_ts(r)
+                if ts is None or not isinstance(origin, dict) or origin.get("kind") != "coordinator":
+                    continue
+                if a.get("type") == "queued_command" and ts >= queued_ts - 2:  # 2 s: the hook that stamped queued_ts may run after the delivery
+                    return True
+                woke = woke or r.get("type") == "user" and ts >= queued_ts
+    except Exception:
+        return False
+    return False
+
+
+def handed_forget(st, agent_id):
+    """A resumed agent hands back again: its earlier hand-back no longer counts as seen."""
+    if agent_id in (st.get("handed") or []):
+        st["handed"] = [x for x in st["handed"] if x != agent_id]
+
+
 def sendmsg(data):
     """PostToolUse on SendMessage: a message to a background agent resumes it, so its finished ledger row goes back to `pending`
     (reopen_row; the Stop hook must not nudge "no receipt" while it runs). A message to a Judge/Explainer agent (a cheap
@@ -5955,8 +6015,11 @@ def sendmsg(data):
         if "started" not in st:
             return
         said_id, in_hand = sendmsg_reply(data.get("tool_response"))  # before the reopen: a reply in hand means the agent answered and is not running
+        message_queued(sid, data.get("tool_response"), to)
         reopened = bool(rid) and not in_hand and reopen_row(sid, {rid, to})
         if reopened:
+            for x in (rid, to):
+                handed_forget(st, x)
             st["running_bg"] = pending_count(sid)
             save_state(sid, st)
         gate_ids = {r.get("agent_id") for r in ledger_rows(sid) if r.get("agent_id") and row_gate(r)} | set(st.get("gate_agents") or [])  # rows from before post() recorded gate_agents
@@ -6028,8 +6091,13 @@ def judge_fields(text):
 
 def explainer_blocks(text):
     """An explainer may write several numbered questions (`QUESTION 1: …`, `QUESTION 2: …`): one (verdict, question, answer, evidence)
-    per QUESTION line, each with the text up to the next one. A reply with no QUESTION line is one empty block (a stub)."""
+    per QUESTION line, each with the text up to the next one. No QUESTION line: one per `"question": "…"` key of a JSON payload (the
+    AskUserQuestion shape), else one empty block (a stub)."""
     found = list(re.finditer(QUESTION_RE, text, re.M))
+    if not found:
+        keys = [k.strip() for k in re.findall(r'"question"\s*:\s*"((?:[^"\\\n]|\\.)+)"', text) if k.strip()]
+        if keys:
+            return [("", k, "", "") for k in keys]
     plain_q = [m for m in found if "QUESTION_" not in m.group(0)[:20]]  # `QUESTION_AR:` beside `QUESTION:` is the same question in another language
     starts = [m.start() for m in (plain_q or found)]
     if len(starts) <= 1:
@@ -6062,7 +6130,30 @@ def judge_blocks(text):
     return out
 
 
+EXPLAIN_UNJUDGED_WARN = "explainer reply with no Judge in this task — the question gate stays locked; start `abofles:abofles-judge` with the question first"
 EXPLAIN_STUB_WARN = "explainer reply has no QUESTION line (a stub, not the report) — the question gate stays locked; read the explainer's real reply or restart it"
+
+
+JUDGE_FIELD_RE = re.compile(r"\s*\**(?:STATUS|CONFIDENCE|VERDICT|QUESTIONS|ANSWER(?:ED)?|EVIDENCE|WHY|OPTIONS|RECOMMEND|EXPLAIN)\b(?:\s*\([^)\n]*\))?\**\s*:")  # the Judge's own fields; QUESTION is QUESTION_RE
+NUMBERED_RE = re.compile(r"\s*(?:[-*•]\s+)?\**\(?\d{1,2}\**[.)]\**\s+\S")  # `1. x`, `- 1. x`, `**1.** x`, `(1) x`
+
+
+def judge_question_count(text):
+    """The N (1–12) of a Judge's `QUESTIONS: N` line, at most the numbered lines (NUMBERED_RE) it wrote under its QUESTION; else 0."""
+    m = re.search(r"^\s*\**QUESTIONS\**\s*:\**\s*(\d{1,2})\b", text, re.M)
+    n = int(m.group(1)) if m else 0
+    if not 1 <= n <= 12:
+        return 0
+    inside, numbered = False, 0
+    for line in text.splitlines():
+        q = re.match(QUESTION_RE, line)
+        if q:
+            inside = True
+        elif JUDGE_FIELD_RE.match(line):
+            inside = False  # the next field
+        if inside and NUMBERED_RE.match(q.group(1) if q else line):
+            numbered += 1
+    return min(n, numbered)
 
 
 def gate_remaining(st):
@@ -6096,14 +6187,17 @@ def apply_gate_reply(st, text, kind, sid="", root="", tier=None, tpath="", agent
         if answered and verdict != "ANSWERED":
             warnings.append("judge ANSWERED " + "; ".join(f"{b[1]} → {b[2]}" for b in answered) + " — state those in one line each, do not ask them; the remaining question(s) below")
     if kind == "judge":
-        if (st.get("judged_ts") or 0) < (st.get("task_started") or 0):  # the first Judge of this task: a new count
+        if st.pop("judged_carry", None) or (st.get("judged_ts") or 0) < (st.get("task_started") or 0):  # the first Judge of this task: a new count (a round carried over the last receipt ends here)
             st["judged_by"], st["round_asked"] = {}, 0
         passed = sum(1 for b in blocks if b[0] != "ANSWERED" and b[1])
         if not passed and any(b[0] and b[0] not in ("ANSWERED", "HANDOFF") for b in blocks):
             passed = 1  # a `VERDICT: ASK` with no QUESTION line is one question (the unlock below counts it as one): else it unlocked nothing yet said "ask now"
+        if verdict in ("ASK", "HANDOFF"):
+            passed = max(passed, judge_question_count(text) - len(answered))  # several questions under one QUESTION line, counted by a `QUESTIONS: N` line
         st["judged_n"] = passed or None  # the questions it passed on (ASK / HANDOFF): an explainer after it unlocks no more
         st.setdefault("judged_by", {})[agent or f"judge-{len(st.get('judged_by') or {})}"] = st["judged_n"] or 0
         st["judged_ts"] = int(time.time())
+        st.pop("gate_unlocked_ts", None)  # a new Judge reply: its own Explainer (or its ASK) unlocks it
     if kind == "judge" and verdict == "ANSWERED":
         warnings.append("judge ANSWERED from evidence — state it in one line and continue, do not ask the user: " + "; ".join(f"{b[1]} → {b[2]}" + (f" ({b[3]})" if b[3] else "") for b in blocks))
     elif kind == "judge" and verdict == "HANDOFF":
@@ -6115,11 +6209,12 @@ def apply_gate_reply(st, text, kind, sid="", root="", tier=None, tpath="", agent
         warnings.append("judge reply has no VERDICT line (a stub, not the report) — the question gate stays locked; read the judge's real reply or restart it")
     elif kind == "explainer" and not blocks[0][1]:
         warnings.append(EXPLAIN_STUB_WARN)
+    elif kind == "explainer" and gate_remaining(st) is None:
+        warnings.append(EXPLAIN_UNJUDGED_WARN)
     else:
-        if kind == "explainer":  # an explainer's numbered questions: one unlock each, at most GATE_UNLOCK_MAX — and no more than the Judge passed on in this task
-            n = sum(1 for b in blocks if b[1])
-            judged = st.get("judged_n") if (st.get("judged_ts") or 0) >= (st.get("task_started") or 0) else None
-            n = min(n, GATE_UNLOCK_MAX, judged or GATE_UNLOCK_MAX)
+        if kind == "explainer":  # the questions the Judge passed on in this task, at most GATE_UNLOCK_MAX, however many QUESTION lines word them
+            n = min(st.get("judged_n") or 0, GATE_UNLOCK_MAX)
+            st["gate_unlocked_ts"] = int(time.time())  # qgate: the judged questions this reply covers beyond one box need no second Judge
         else:  # a judge: one per ASK block (two judged questions may go in one box), at most GATE_UNLOCK_MAX
             n = min(GATE_UNLOCK_MAX, max(1, sum(1 for b in blocks if b[0] not in ("ANSWERED", "HANDOFF") and b[1])))
             lp = st.setdefault("loop", {})
@@ -6241,9 +6336,9 @@ def looks_like_receipt(text):
 
 
 def ends_with_question(text):
-    """True when the last non-empty line of the reply ends with `?` — the task waits on the user."""
+    """True when the last non-empty line of the reply ends with `?` or `؟` (closing marks after it skipped) — the task waits on the user."""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
-    return bool(lines) and lines[-1].endswith("?")
+    return bool(lines) and lines[-1].rstrip(" *_`~\"'”’»)]}\u200e\u200f").endswith(("?", "؟"))
 
 
 BTW_LINE = "**A side question?** Ask it with `/btw`: the answer stays out of the context."  # the warning block's last line (`Side question hint = on`)
@@ -6433,7 +6528,8 @@ def read_input():
             with open(Path.home() / ".abofles" / "debug.log", "a") as f:
                 f.write(json.dumps({"mode": sys.argv[1] if len(sys.argv) > 1 else "", "ts": int(time.time()), "keys": sorted(data.keys()),
                                     "tool": data.get("tool_name"), "agent_id": data.get("agent_id"), "agent_type": data.get("agent_type"), "effort": data.get("effort"), "model": data.get("model"),
-                                    "transcript": os.path.basename(data.get("transcript_path") or "")}) + "\n")
+                                    "transcript": os.path.basename(data.get("transcript_path") or ""),
+                                    **({"prompt": str(data.get("prompt") or "")[:120]} if sys.argv[1:2] == ["prompt"] else {})}) + "\n")
     except Exception:
         pass
     return data
@@ -6540,18 +6636,18 @@ def main_line(st, tier, cwd=None, sid=""):
         pm, pe, rt = sub
         if cm == pm and (not ce or ce == pe):
             return f"main: {label(cm, ce) if ce else label(cm)} fits this {tier_name(rt)} sub-session task" + ("" if ce else f" (routed effort {EFFORT_LABEL.get(pe, pe)}, yours unknown)")
-        return f"main: suggest {label(pm, pe)} for this {tier_name(rt)} sub-session task (now {label(cm, ce) if ce else label(cm) + ' · effort unknown'}). Switch in the model picker, or say \"keep\"."
+        return f"main: suggest {label(pm, pe)} for this {tier_name(rt)} sub-session task (now {label(cm, ce) if ce else label(cm) + ' · effort unknown'}). Switch in the model picker."
     pick = session_pick(cwd, st, sid)
     if pick:
         pm, pe = pick
         if cm == pm and (not ce or ce == pe):
             return f"main: {label(cm, ce) if ce else label(cm)} fits your setting" + ("" if ce else " (effort unknown)")
-        return f"main: suggest {label(pm, pe)}, your setting (now {label(cm, ce) if ce else label(cm) + ' · effort unknown'}). Switch in the model picker, or say \"keep\"."
+        return f"main: suggest {label(pm, pe)}, your setting (now {label(cm, ce) if ce else label(cm) + ' · effort unknown'}). Switch in the model picker."
     sm, se = MAIN_SUGGEST.get(t, ("opus", "medium"))
     tn = tier_name(t) + ("" if tier or st.get("task_tier_max") else " (tier unknown — no abofles header)")
     if cm == sm and (not ce or ce == se):
         return f"main: {label(cm, ce)} fits this {tn} task" + ("" if ce else f" (suggested effort {EFFORT_LABEL[se]}, yours unknown)")
-    return f"main: suggest {label(sm, se)} for this {tn} task (now {label(cm, ce) if ce else label(cm) + ' · effort unknown'}). Switch in the model picker, or say \"keep\"."
+    return f"main: suggest {label(sm, se)} for this {tn} task (now {label(cm, ce) if ce else label(cm) + ' · effort unknown'}). Switch in the model picker."
 
 
 def midturn_receipt(data, st, want_text=False):
@@ -6831,9 +6927,11 @@ def pre(data):
         used = budget_used(st) + st.get("inflight", 0)
         no_tier = not tier and not st.get("task_tier_max") and src.startswith("auto")
         cap = st.get("task_parallel") or parallel_cap(cwd)
-        running = pending_count(sid) + st.get("inflight_bg", 0)
+        aside = sum(1 for v in (st.get("inflight_ids") or {}).values() if isinstance(v, dict) and v.get("bg") and v.get("q"))
+        running = sum(1 for r in ledger_rows(sid) if row_pending(r) and not row_gate(r)) + max(0, st.get("inflight_bg", 0) - aside)  # a gate agent takes no slot, running or starting
         over_budget = budget is not None and used >= budget and not is_q
-        over_cap = bool(cap and ti.get("run_in_background") and running >= cap and not is_q)  # the gate agents (and the memo agent) take no Parallel slot: the question must not wait on work
+        bg = bool(ti.get("run_in_background") or st.get("agents_async"))  # a session start, a resume or a sync reply clears agents_async
+        over_cap = bool(cap and bg and running >= cap and not is_q)  # the gate agents (and the memo agent) take no Parallel slot: the question must not wait on work
         if gkind == "explain" and not over_budget and not over_cap:
             lp = st.setdefault("loop", {})
             lp[gkind] = (lp.get(gkind) or 0) + 1  # an Explainer round that starts; a question asked or a prompt of the user's resets it. A Judge counts at its ASK reply (apply_gate_reply)
@@ -6868,14 +6966,19 @@ def pre(data):
             refresh_main_model(data, st)
             ml = main_line(st, tier, cwd, sid)  # the task's first work spawn: hand over the Step 0 line so it is printed every task
             st["main_hint"] = ml if ml and ml.startswith("main: suggest") else None
+            if st["main_hint"]:  # handed over once per session; a changed suggestion is a new line
+                if ml in (st.get("main_said") or []):
+                    ml = None
+                else:
+                    st["main_said"] = ((st.get("main_said") or []) + [ml])[-20:]
             st["main_tier"] = tier or st.get("task_tier_max") or 2  # the tier that line was computed for: the band follows it
         if not over_budget and not over_cap:  # reserve the slot now: parallel Agent calls run their hooks at the same time
             if not is_q:
                 st["inflight"] = st.get("inflight", 0) + 1
-            if ti.get("run_in_background"):
+            if bg:
                 st["inflight_bg"] = st.get("inflight_bg", 0) + 1
             if data.get("tool_use_id"):  # post() or release() gives exactly this reservation back
-                st["inflight_ids"] = {**(st.get("inflight_ids") or {}), data["tool_use_id"]: {"q": is_q, "bg": bool(ti.get("run_in_background")), "gate": gkind}}  # post() reads the gate claim back, never recomputes it
+                st["inflight_ids"] = {**(st.get("inflight_ids") or {}), data["tool_use_id"]: {"q": is_q, "bg": bg, "gate": gkind}}  # post() reads the gate claim back, never recomputes it
             if memo_only:  # the throttle starts at the spawn, so it holds even if the agent never reports; the due flags are spent
                 st.pop("memo_semantic_due", None)
                 registry_set(cwd, memo_agent_at=int(time.time()), semantic_due=False)
@@ -6888,7 +6991,7 @@ def pre(data):
     if over_cap:
         deny(cap_deny(cap))
     show_ml = ml if ml and ml.startswith("main: suggest") else None  # a `main:` line only when it suggests a switch; a fitting setting says nothing
-    lines = [x for x in (f"print the workflow line first, intent filled in: {wl}" if wl else None, f"print this route line now: {rl}" + (f" — {rl_why}" if rl_why else "") if rl else None,
+    lines = [x for x in (f"print the workflow line first, intent filled in, unless this message already shows it: {wl}" if wl else None, f"print this route line now, unless this message already shows it: {rl}" + (f" — {rl_why}" if rl_why else "") if rl else None,
                          f"new task — print this line next, exactly: `{show_ml}`" if show_ml else None, pm) if x]
     msgs = [m for m in (raise_note, en, ("abofles: " + "\n".join(lines)) if lines else None) if m]
     tn = None if is_memo else topic_note(ti, cwd, sid)  # "Memo Upkeep" is no routing topic
@@ -7943,6 +8046,10 @@ def post(data):
             st["inflight"] = max(0, st.get("inflight", 0) - 1)  # the slot reserved in pre is now a counted spawn (the memo agent and a skip agent reserved none)
         if not is_async:
             loop_count_verdict(st, entry)  # a Verify or reviewer FAIL is one more round of that check
+        if not is_async:
+            st.pop("agents_async", None)  # an agent whose reply comes with the call: this app does run them in the foreground
+        elif "run_in_background" not in ti:
+            st["agents_async"] = True  # this app runs every agent in the background, with no word of it in the call: pre() counts each one so
         rsv = (st.get("inflight_ids") or {}).pop(data.get("tool_use_id"), None)  # its reservation is spent
         if (rsv.get("bg") if rsv is not None else is_async or ti.get("run_in_background") is True) and not skip:
             st["inflight_bg"] = max(0, st.get("inflight_bg", 0) - 1)  # now a `pending` ledger row, or (a background call that came back completed) done
@@ -8123,6 +8230,7 @@ def start(data):
             st["first_started"] = st["started"]  # the session's own start: a compact or a resume moves `started`, never this (the close check reads the whole session from it)
         if src in ("startup", "resume"):  # a new process reads the agent files; a compact or /clear keeps the list it has
             st["agents_at"] = st["started"]
+            st.pop("agents_async", None)  # maybe another app than the one that set it: the first reply says it again
         st["direct_reads"] = 0
         if src in ("startup", "clear"):  # a compact or a resume continues the same task
             close_task(st, "session")  # also drops a receipt owed by the session that ended, and the asked boxes (asked / asked_full)
@@ -9395,9 +9503,9 @@ def close_turn(st):
     return st["close_turn"] if "close_turn" in st else (st.get("turn_ts") or 0)
 
 
-def handback_prompt(ptxt):
-    """True for the harness's hand-back envelope (a `<task-notification>` of an agent or a background command), not a slash command nor a typed prompt."""
-    return prompt_envelope(ptxt) and "<task-notification>" in (ptxt or "")[:2000]
+def handback_prompt(ptxt, awaited=()):
+    """True for a hand-back of an agent or a background command (prompt_kind), not a slash command nor a typed prompt."""
+    return prompt_kind(ptxt, awaited) == "handback"
 
 
 def close_fp_tail(h, n, st):
@@ -9845,9 +9953,97 @@ def guard(data):
 PROMPT_ENVELOPE_RE = re.compile(r"<(?:task-notification|command-(?:name|message|args)|local-command-(?:stdout|stderr|caveat)|bash-(?:input|stdout|stderr)|system-reminder)>")
 
 
+# a message the harness delivers for someone else: one `… sent a message:` line may come first, then the tag alone on its line; after the closing tag
+# nothing, or the harness's one-line trailer. Words typed after a pasted one make it the user's.
+SENT_BY = r"(?:(?:Another Claude session|The [\w.:-]+ plugin) sent a message:[ \t]*\r?\n\s*)?"
+AGENT_MSG_RE = re.compile(SENT_BY + r'<agent-message from="([^"\n]+)"[^>\n]*>[ \t]*(?=\r?\n|\[Subagent hand-back\])')
+PEER_MSG_RE = re.compile(SENT_BY + r'<cross-session-message from="[^"\n]+"[^>\n]*>[ \t]*(?=\r?\n)')
+NOTE_TRAILER_RE = re.compile(r"Read the output file to retrieve the result: [^\n]+")  # the harness's line after some task-notifications
+SENT_TRAILER_RE = re.compile(r'(?:That "other Claude session" is an agent|This came from another Claude session)\b[^\n]*')
+HANDBACK_MARK_RE = re.compile(r"(?:^|>)[ \t]*\[Subagent hand-back\]", re.M)
+SYSTEM_NOTE_RE = re.compile(r"(?:<system-reminder>\s*)?\[SYSTEM NOTIFICATION - NOT USER INPUT\][ \t]*\r?\nThis is an automated ")
+AUTO_PROMPT_RE = re.compile(SENT_BY + r"abofles: the compact is done\. Continue the work from the summary above: [^\n]* and stop\."
+                            r"(?:\s*This is how Claude Code surfaces a prompt a plugin submits\b[^\n]*)?")  # the abofles-guide mod's CONTINUE_PROMPT, its own turn after a compact
+DELIVERY_NOTICE_RE = re.compile(r"\[Cross-session delivery notice\] Your message to (?:another session|\S+) was (?:held|not|denied|expired|approved|released|delivered)\b[^\n]*[^\n?؟]")
+
+
+def prompt_body(ptxt):
+    """A prompt without the plain reminders the harness puts before it (`<system-reminder>…</system-reminder>`): the words after them are the prompt.
+    Only reminders: the last one."""
+    t = (ptxt or "").strip()
+    while t.startswith("<system-reminder>") and not SYSTEM_NOTE_RE.match(t):
+        rest = t.partition("</system-reminder>")[2].strip()
+        if not rest:
+            break
+        t = rest
+    return t
+
+
+def sent_whole(t, tag, trailer=SENT_TRAILER_RE):
+    """True when the message `t` ends at its `</tag>`, or with the harness's one-line trailer after it: no word typed after."""
+    _, close, tail = t.rpartition(f"</{tag}>")
+    return bool(close) and (not tail.strip() or bool(trailer.fullmatch(tail.strip())))
+
+
+def prompt_kind(ptxt, awaited=()):
+    """Who a prompt is from: "user" (typed; also whenever in doubt), "handback" (an agent or a background command that ended: a `<task-notification>`,
+    bare or inside the harness's system note, or an `<agent-message>` with the `[Subagent hand-back]` mark), "peer" (another session's or a running
+    agent's message), "auto" (the abofles-guide mod's turn after a compact), "envelope" (any other harness envelope: a slash command, a `!` shell's
+    output, a reminder, a delivery notice). The whole prompt must be it: a typed text that quotes one later, or opens with a pasted one, is the user's.
+    `awaited` (handback_awaited): an agent-message hand-back from one of these agents is a hand-back whatever follows it (a trailer not known here)."""
+    t = prompt_body(ptxt)
+    note = SYSTEM_NOTE_RE.match(t)
+    if note and t.startswith("<system-reminder>"):
+        if not t.endswith("</system-reminder>"):
+            return "user"
+        t = t[len("<system-reminder>"):-len("</system-reminder>")].strip()
+        if not re.search(r"^<task-notification>|<agent-message from=", t, re.M):
+            return "envelope"
+    if t.startswith("<task-notification>") or note and "<task-notification>" in t[:2000]:
+        return "handback" if sent_whole(t, "task-notification", NOTE_TRAILER_RE) else "user"
+    m = AGENT_MSG_RE.match(t) or (AGENT_MSG_RE.search(t[:2000]) if note else None)
+    if m:
+        back = bool(HANDBACK_MARK_RE.search(t[:2600] if note else t[:600]))
+        return "user" if not sent_whole(t, "agent-message") and not (back and m.group(1) in awaited) else "handback" if back else "peer"
+    if PEER_MSG_RE.match(t):
+        return "peer" if sent_whole(t, "cross-session-message") else "user"
+    if AUTO_PROMPT_RE.fullmatch(t):
+        return "auto"
+    if DELIVERY_NOTICE_RE.fullmatch(t) or t.startswith("<side-sessions-event>") and t.endswith("</side-sessions-event>"):
+        return "envelope"
+    return "envelope" if PROMPT_ENVELOPE_RE.match(t) else "user"
+
+
+def handback_awaited(st, sid, now=None):
+    """The agents whose hand-back has not reached the main session yet (st["handed"]): still running by the ledger, or ended under HANDBACK_WAIT seconds ago."""
+    now = time.time() if now is None else now
+    return {r["agent_id"] for r in ledger_rows(sid) if r.get("agent_id") and (r.get("status") == "pending" or 0 <= now - (r.get("completed_ts") or 0) < HANDBACK_WAIT)} - set(st.get("handed") or [])
+
+
 def prompt_envelope(ptxt):
-    """True when a prompt (left-stripped) opens with one of the harness's envelopes (PROMPT_ENVELOPE_RE)."""
-    return bool(PROMPT_ENVELOPE_RE.match(ptxt or ""))
+    """True when a prompt is not the user's own words (prompt_kind)."""
+    return prompt_kind(ptxt) != "user"
+
+
+HANDED_KEEP = 20  # agents whose hand-back reached the main session, kept in st["handed"] (the newest)
+
+
+def handback_ids(ptxt):
+    """The agent (or background command) ids a hand-back prompt names, each once, in order: the sender of an agent-message (its report may quote other
+    ids), else every task-notification's task-id."""
+    t = prompt_body(ptxt)[:2000]
+    m = AGENT_MSG_RE.match(t)
+    ids = [m.group(1)] if m else re.findall(r"<task-id>([\w-]+)</task-id>", t) or AGENT_MSG_RE.findall(t)
+    return list(dict.fromkeys(ids))
+
+
+def handback_gate_only(sid, ended):
+    """True when every agent that just handed back is a Judge, an Explainer, the memo agent or the close agent: the work is not over with it
+    (a question comes next, or the agent belongs to no task), so no receipt note rides on that hand-back."""
+    if not ended:
+        return False
+    aside = {r.get("agent_id") for r in ledger_rows(sid) if row_gate(r) or r.get("memo") or r.get("close")}
+    return all(x in aside for x in ended)
 
 
 def prompt(data):
@@ -9859,7 +10055,7 @@ def prompt(data):
     try:
         st0 = load_state(sid)
         c0 = st0.get("close")
-        if isinstance(c0, dict) and not c0.get("stale") and "started" in st0 and not handback_prompt((data.get("prompt") or "").lstrip()):
+        if isinstance(c0, dict) and not c0.get("stale") and "started" in st0 and not handback_prompt(data.get("prompt"), handback_awaited(st0, sid)):
             close_section_write(project_root(data, st0), sid, dict(c0, stale=True))  # the new turn makes it stale below: the session file says so too
     except Exception:
         pass
@@ -9872,20 +10068,22 @@ def prompt(data):
         close_stale_pending(st, sid, cwd)
         reprice_closed(st, sid)  # the chain's last row may have been priced before its transcript was complete
         mins = break_minutes(cwd)
-        ptxt = (data.get("prompt") or "").lstrip()
+        ptxt = prompt_body(data.get("prompt"))
+        kind = prompt_kind(ptxt, handback_awaited(st, sid))
         try:
-            if "sub_route" not in st and not prompt_envelope(ptxt):
+            if "sub_route" not in st and kind == "user":
                 st["sub_route"] = sub_route_of(ptxt, cwd, sid)  # a sub session's first prompt is its brief: its header holds the tier and the routed setting (None: no header)
             close_archived_sessions(sid, st)
         except Exception:
             pass
-        notification = prompt_envelope(ptxt)  # only the harness's own envelope: a typed prompt that mentions "hand-back" or "task-notification" is the user's
-        if "close_turn" not in st and handback_prompt(ptxt):
+        notification = kind != "user"  # only the harness's own envelope: a typed prompt that mentions "hand-back" or "task-notification" is the user's
+        handback = kind == "handback"  # an agent's (or a background command's) hand-back, not a slash command nor a typed prompt
+        if "close_turn" not in st and handback:
             st["close_turn"] = st.get("turn_ts") or 0  # a state from older hooks: the turn the stored check counted stays its turn
         st["turn_ts"] = time.time()  # every turn start (a notification too): the Stop hook drops a last_resolved older than this
         st["turn_offset"] = transcript_size(data.get("transcript_path") or st.get("transcript_path") or "")  # where this turn's text starts (the close check's ready gate reads from here)
         cl = st.get("close")
-        if not handback_prompt(ptxt):
+        if not handback:
             # close_turn is in the close check's fingerprint: a verdict holds until the next turn the user (or a slash command) starts. A
             # hand-back turn leaves it: the close agent itself hands back in one (the app runs agents in the background), and any other
             # agent's work moves the repositories or the ledger, which the fingerprint counts.
@@ -9922,12 +10120,14 @@ def prompt(data):
                 rn = f"{PANE_CONTEXT_NOTE}\n\n{block}" if place(cwd, "resume") == "pane" else resume_note(block, f"the user was away {span(away)}")  # place = pane: the pane shows it, Claude gets it as context and prints nothing (as at start)
         gn = st.pop("gate_note", None)  # a background Judge/Explainer reply that unlocked nothing (see close_row)
         gn = f"abofles: {gn}" if gn else None
-        handback = notification and "<task-notification>" in ptxt[:2000]  # an agent's (or a background command's) hand-back, not a slash command nor a typed prompt
-        ended = set(re.findall(r"<task-id>([\w-]+)</task-id>", ptxt[:2000])) if handback else set()  # the hand-back names its agent: done, even while its SubagentStop has not closed the row yet
-        if handback and st.get("spawns_since_receipt") and not st.get("inflight_bg") and not background_running(sid, ended) and not main_background_open(data, st):
+        ended = handback_ids(ptxt) if handback else []  # the hand-back names its agent: done, even while its SubagentStop has not closed the row yet
+        if ended:
+            st["handed"] = ([x for x in st.get("handed") or [] if x not in ended] + ended)[-HANDED_KEEP:]  # seen by the main session: receipt() waits no more for it
+        if (handback and st.get("spawns_since_receipt") and not st.get("inflight_bg") and not background_running(sid, ended)
+                and not st.get("judge_ok", 0) > 0 and not handback_gate_only(sid, ended) and not main_background_open(data, st)):
             st["running_bg"] = 0  # the chain just ended: the receipt note rides on this hand-back, so it is written in this turn, not after a Stop refusal
-            kind, instruction = receipt_decision(cwd, st, sid)
-            if kind != "skip":
+            rkind, instruction = receipt_decision(cwd, st, sid, soft=True)  # soft: the task may have steps left
+            if rkind != "skip":
                 bn = instruction
         if not notification and memo_agent_due(cwd, st) and not memo_agent_running(sid):
             rows = ledger_rows(sid)
@@ -9947,6 +10147,18 @@ def background_running(session_id, ended=()):
         return any(row_pending(r) and r.get("agent_id") not in ended for r in (json.loads(l) for l in ledger_path(session_id).read_text().splitlines() if l.strip()))
     except Exception:
         return False
+
+
+HANDBACK_WAIT = 30  # seconds after an agent's row closed in which its hand-back may not have reached the main session yet
+
+
+def handback_due(st, sid, now=None):
+    """True while an agent of the task ended under HANDBACK_WAIT seconds ago and its hand-back has not reached the main session (st["handed"]): the
+    hand-back starts a turn of its own, with the receipt note. A row closed as lost or by the stale fallback ended long before: none is on its way."""
+    now = time.time() if now is None else now
+    seen = set(st.get("handed") or [])
+    return any(r.get("completed_ts") and 0 <= now - r["completed_ts"] < HANDBACK_WAIT and r.get("agent_id") not in seen and r.get("how") != "lost"
+               and r.get("closed_by") != "stale" and r.get("side") != "Session" and not (r.get("memo") or r.get("skip") or r.get("close")) for r in ledger_rows(sid))
 
 
 def main_background_open(data, st, now=None):
@@ -10225,7 +10437,7 @@ def receipt(data):
         close_stale_pending(st, sid, root)
         reprice_closed(st, sid)  # a row priced at its SubagentStop before its last message was written: priced again now
         st["running_bg"] = pending_count(sid)  # the header's `· N running` says what the ledger says now (stop() does not lower it)
-        chain = launching or background_running(sid)  # a spawn of the task still pending/running: the receipt is due when it ends
+        chain = launching or background_running(sid) or handback_due(st, sid)  # a spawn of the task still pending/running, or its hand-back on the way: the receipt is due when it ends
         lr = st.get("last_resolved")
         if lr and (lr.get("ts") or 0) < (st.get("turn_ts") or st.get("last_prompt_ts") or 0):
             st.pop("last_resolved", None)  # resolved in an earlier turn: that turn has ended, the Undo is spent
@@ -10256,7 +10468,8 @@ def receipt(data):
         elif pending and not refused and not chain and not main_background_open(data, st):  # a chain still running (a pending row, a launch in flight, the task's background Bash): the receipt is due when it ends
             kind, instruction = receipt_decision(root, st, sid)
             owed = bool(st.get("receipt_owed"))  # a nudge went unanswered, or the last turn ended on a question: this Stop asks again
-            if ends_with_question(text) and not owed:
+            asks = ends_with_question(text) or (bool(st.get("turn_ts")) and st.get("turn_ask") == st["turn_ts"])  # the reply, or this turn's wrap_up `ask`
+            if asks and not owed:
                 if kind != "skip":
                     st["receipt_owed"] = True  # the task waits on the user's answer: no nudge now, the next turn's Stop asks; count, budget and gate answer stay open
             elif kind == "skip":
@@ -10450,6 +10663,7 @@ def get_reply(st, sid, agent_id, hint, since=0):
     return "", "no_reply"
 
 
+RESUME_WAIT = 60  # seconds a row kept pending for a queued message (stop(), await_resume) waits for the agent to be resumed
 STALE_AFTER = 90  # seconds without a transcript write AND a finished last turn (turn_finished): the background agent has finished. A thinking agent writes nothing for minutes
 END_REASONS = ("end_turn", "stop_sequence", "max_tokens")  # stop_reason values of an assistant message that ends the agent's turn (tool_use does not)
 LOST_MIN = 30  # minutes a pending row may have no agent id or no transcript before it is closed as lost
@@ -10487,7 +10701,7 @@ def close_stale_pending(st, sid, cwd):
     """Fallback for a SubagentStop that never reached the hook: a pending row whose transcript stopped growing STALE_AFTER
     seconds ago AND whose last turn is finished (turn_finished) is closed from that transcript's report (get_reply), closed_by="stale";
     an unfinished turn (the agent is still thinking) stays pending until LOST_MIN minutes of silence, then closes the same way with a
-    note. A hand-back closes at once. An agent waiting on its own background work (background_open) is not idle; a reopened row reads only
+    note. A hand-back closes at once. A row kept pending for a queued message (await_resume) that no resume followed in RESUME_WAIT seconds closes too. An agent waiting on its own background work (background_open) is not idle; a reopened row reads only
     the hand-back / report written after its reopened_ts. A row with no agent id or no transcript for LOST_MIN minutes is closed as lost (no
     escalation). stop() re-grades a stale/lost row when the real report arrives. Caller holds the state lock."""
     path = ledger_path(sid)
@@ -10509,6 +10723,19 @@ def close_stale_pending(st, sid, cwd):
             mtime = tp.stat().st_mtime
             age = time.time() - max(mtime, row.get("reopened_ts") or 0)  # a row re-opened by a message to the agent restarts the clock
         except Exception:
+            continue
+        aw = row.get("await_resume") or 0
+        if aw and time.time() - aw > RESUME_WAIT and mtime <= aw + 5 and (mtime <= aw or turn_finished(tp)):  # its last lines may land just after its SubagentStop; a resume opens with a user line
+            text, _ = last_assistant_reply(tp)
+            how = "hint"
+            if not has_header(text):
+                text, how = get_reply(st, sid, row.get("agent_id"), text)
+            for k in ("await_resume", "reopened_ts"):
+                row.pop(k, None)  # it was never resumed: the reply it ended on is its report
+            row["resumed"] = max(0, (row.get("resumed") or 0) - 1)
+            close_row(row, text, st, sid, cwd, how=how, note="closed from its transcript (a message was queued, no resume came)")
+            row["closed_by"] = "stale"  # a late resume may still report: stop() re-grades this row
+            closed += 1
             continue
         since = row.get("reopened_ts") or 0  # a resumed agent: its hand-back and report from before the reopen are the old ones, never this run's
         quiet = age >= STALE_AFTER
@@ -10655,6 +10882,18 @@ def stop(data):
             # a dev server left running, holds nothing)
             save_state(sid, st)
             return
+        queued = rows[idx].pop("queued_ts", None)
+        if queued and rows[idx].get("status") == "pending" and tp and tp.exists() and not message_delivered(tp, queued):
+            # a message queued for the agent did not reach it before it ended: it is resumed with it now and reports again. The row stays pending
+            # this once; close_stale_pending closes it from this reply when no resume comes. A message that reached it in mid-turn holds nothing
+            now = time.time()
+            rows[idx].update(reopened_ts=int(now), await_resume=now, resumed=(rows[idx].get("resumed") or 0) + 1)
+            handed_forget(st, agent_id)
+            write_rows(path, rows)
+            save_state(sid, st)
+            return
+        if rows[idx].pop("await_resume", None):
+            handed_forget(st, agent_id)  # the hand-back seen was the one before the resume
         close_row(rows[idx], text, st, sid, cwd, how=how)
         write_rows(path, rows)
         refresh_pane(cwd, st, sid, rows)  # the closed row is in the ledger now: the pane's live list and totals follow

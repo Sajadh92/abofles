@@ -16,8 +16,9 @@
     memo.py note <text>          add a user note to Decisions (something settled in chat), tagged `(s:<session> p:<project>)`
     memo.py now < text           replace the Now section from stdin (what /abofles:memo writes)
     memo.py receipt < text       record the task's receipt (Receipt place = pane): it counts as printed, at once — the task closes and
-                                 the memo and the Abo Fles pane get it, the chat does not; exit 2 when stdin is no receipt,
-                                 3 when its fields cannot be read (nothing recorded, the task stays open)
+                                 the memo and the Abo Fles pane get it, the chat does not. `done: x` field lines, a missing 🧾 line and a
+                                 missing `open` are put right first; exit 2 when stdin is no receipt, 3 when its fields cannot be read
+                                 (nothing recorded, the task stays open; both name what is missing and print the form)
       any write: exit 6 `memo busy` when another writer held the memo lock over 10 s (nothing written), 7 when the memo file could not be
       written (the error is printed; never `recorded`)
     memo.py path                 print the main memo path (`path mine`: this session's file)
@@ -55,7 +56,9 @@ The memo agent's subcommands (`abofles:abofles-memo` runs them in the background
 locked memo_apply operation on this session's project and may touch other sessions' items there, never another project except move-item's target;
 refs are the `#id` of an item, the `ref` of a decision; quote a `#id` in the shell, a bare `#` starts a comment):
     memo.py list --json          the memo as JSON: items (id, n, text, state, s, p), decisions (ref, file, stamp, by, q, a), sessions (Now age, Task, Left, Next,
-                                 compact file), other known projects
+                                 compact file), other known projects. Over 20,000 characters it gives only the count of each part:
+    memo.py list --json --part items|decisions|sessions|projects [--from <n>]   the rows of one part, as many as fit; `more_from` (when there are
+                                 more) is the number the next call's --from takes
     memo.py merge-decisions <ref> <ref> ... --into "<question> → <answer>"   several decisions that mean the same become one: the oldest stamp and tag kept,
                                  the merged lines go to archive.md
     memo.py move-item "<#id>" <root>           an item about another project goes to <root> (an existing folder that is a git repository top or already has a memo);
@@ -124,7 +127,9 @@ def no_session():
 
 
 CURATOR_CMDS = ("list", "merge-decisions", "move-item", "drop-item", "drop-decision", "archive-session", "rewrite-now")  # the memo agent's subcommands (memo_apply curator ops)
-CURATOR_USAGE = {"list": "memo.py list --json --session <sid>", "merge-decisions": "memo.py merge-decisions <ref> <ref> ... --into \"<question> → <answer>\" --session <sid>",
+LIST_PARTS = ("items", "decisions", "sessions", "projects")
+LIST_CAP = 20_000  # characters one `memo.py list` prints: the Bash tool cuts a longer output, and the agent reads a part of it
+CURATOR_USAGE = {"list": "memo.py list --json [--part items|decisions|sessions|projects [--from <n>]] --session <sid>", "merge-decisions": "memo.py merge-decisions <ref> <ref> ... --into \"<question> → <answer>\" --session <sid>",
                  "move-item": "memo.py move-item \"<#id>\" <project folder> --session <sid>", "drop-item": "memo.py drop-item \"<#id>\" --reason \"<why>\" --session <sid>",
                  "drop-decision": "memo.py drop-decision <ref> --reason \"<why>\" --session <sid>", "archive-session": "memo.py archive-session <sid> [--force --trace \"<owner's words>\"] --session <sid>", "rewrite-now": "memo.py rewrite-now <sid> --session <sid> < text"}
 
@@ -145,11 +150,34 @@ def take_opt(rest, name):
 FLAG_RE = re.compile(r"--[A-Za-z][\w-]*")  # a word that is a flag, never an option's value
 
 
+def list_text(v, part=None, start=0):
+    """The JSON `memo.py list` prints, at most LIST_CAP characters. The whole memo when it fits, else the count of each part and how to ask for one;
+    with `part` its rows from number `start` on, as many as fit (one at least, so a caller that follows `more_from` always reaches the end)."""
+    dump = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
+    top = {"project": v["project"], "caller": v["caller"]}
+    if part is None:
+        whole = dump(v)
+        if len(whole) <= LIST_CAP:
+            return whole
+        return dump({**top, "counts": {p: len(v[p]) for p in LIST_PARTS},
+                     "hint": f"the memo is over {LIST_CAP:,} characters: run list again for one part at a time, with " + ", ".join(f"--part {p}" for p in LIST_PARTS)
+                             + "; when a part ends with more_from, add --from and that number to read on"})
+    rows = v[part]
+    page = lambda end: dump({**top, "total": len(rows), part: rows[start:end], **({"more_from": end} if end < len(rows) else {})})
+    end = min(start + 1, len(rows))
+    while end < len(rows) and len(page(end + 1)) <= LIST_CAP:
+        end += 1
+    return page(end)
+
+
 def curator_cmd(cmd, rest, cwd, sid):
     """The memo agent's subcommands: one memo_apply curator operation each. Prints one line (list: JSON); a refusal exits with CODE_EXIT."""
     rest = list(rest)
     usage = lambda: (print("usage: " + CURATOR_USAGE[cmd]), sys.exit(2))
     if cmd == "list":
+        part, start = take_opt(rest, "--part"), take_opt(rest, "--from")
+        if any(a.startswith(("--part", "--from")) for a in rest) or (part is not None and part not in LIST_PARTS) or (start is not None and (part is None or not re.fullmatch(r"[0-9]+", start))):
+            usage()
         r = memo_apply(cwd, "list", sid, curator=True)
     elif cmd == "merge-decisions":
         into = take_opt(rest, "--into")
@@ -193,7 +221,7 @@ def curator_cmd(cmd, rest, cwd, sid):
         sys.exit(CODE_EXIT.get(r.code, 1))
     v = r.value
     if cmd == "list":
-        print(json.dumps(v, ensure_ascii=False, indent=1))
+        print(list_text(v, part, int(start or 0)))
     elif cmd == "merge-decisions":
         print(f"merged {len(set(refs))} decisions: {v}")
     elif cmd == "move-item":
@@ -255,6 +283,76 @@ def repair_cmd(rest, cwd):
             print(f"abofles: no memo in {r}")
             continue
         print("\n".join(repair_lines(res, dry)))
+
+
+RC_NEAR_RE = re.compile(r"^(?:[-*•]\s+)?(?:[`*]+({0})[:：][`*]+|[`*]*({0})[`*]*\s*(?:[:：]|→|->))\s*(.*)$".format("|".join(H.RC_FIELDS)), re.I)  # `done: x`, `- `done`: x`, `**Done:** x`, `done → x`
+RC_OPEN_RE = re.compile(r"^(?![ \t])[-*•\s`]*open\b", re.I)  # a line (no sub-bullet) that speaks of open items, in any form: `open` is not missing then
+RC_FORM = "\n- `done` → <what changed, files>\n- `why` → <the reason or rule>\n- `check` → <command → decisive result>\n- `open` → <follow-ups, or none>"
+
+
+def near_field(line):
+    """A receipt field line in a near form (RC_NEAR_RE) in the arrow form the hooks read; any other line, and an indented one (a sub-bullet), as it is."""
+    m = None if H.rc_field(line.strip()) else RC_NEAR_RE.match(line)
+    return f"- `{(m.group(1) or m.group(2)).lower()}` → {m.group(3)}".rstrip() if m else line
+
+
+def receipt_start(lines):
+    """The index of the receipt's 🧾 line, or None."""
+    return next((i for i, l in enumerate(lines) if H.RC_HEAD_RE.match(l.strip())), None)
+
+
+def receipt_open_lost(text):
+    """True when a receipt has `done` and no `open`, and a line under its 🧾 line is neither a field nor indented under one (`- `todo` → …`, "Still open: …"):
+    what stands open may be in that line, so it is refused, never recorded as none."""
+    lines = text.splitlines()
+    head = receipt_start(lines)
+    rc = H.parse_receipt(text) if head is not None else None
+    return bool(rc and rc["done"] and not rc["open"] and " · open:" not in lines[head].lower()
+                and any(l.strip() and l[:1] not in " \t" and not H.rc_field(l.strip()) and not l.startswith("· 🧭") for l in lines[head + 1:]))
+
+
+def receipt_norm(text, st):
+    """The receipt on stdin in the form the hooks read: its fields in the arrow form, the task's computed 🧾 line first when it has none, `open` → none
+    when only `open` is missing and no other line could hold an open item (receipt_open_lost). A text with too few fields to be a receipt gets no 🧾 line: prose stays prose."""
+    lines = text.splitlines()
+    head = receipt_start(lines)
+    lines = lines[:head or 0] + [near_field(l) for l in lines[head or 0:]]
+    if head is None:
+        at = [(i, f[0]) for i, f in enumerate(H.rc_field(l.strip()) for l in lines) if f]
+        have = {k for _, k in at}
+        if "done" not in have or not have & {"why", "check", "open"}:
+            return text
+        head = at[0][0]
+        lines.insert(head, H.receipt_header(st))
+    rc = H.parse_receipt("\n".join(lines))
+    if rc and rc["done"] and not rc["open"] and " · open:" not in lines[head].lower() and not receipt_open_lost("\n".join(lines)) and not any(RC_OPEN_RE.match(l) for l in lines[head + 1:]):
+        end = last = head + 1  # past the receipt's last line: its fields and what is indented under them
+        while end < len(lines) and (not lines[end].strip() or lines[end][:1] in " \t" or H.rc_field(lines[end].strip())):
+            end += 1
+            last = end if lines[end - 1].strip() else last
+        nxt = next((i for i in range(head + 1, last) if (H.rc_field(lines[i].strip()) or ("",))[0] == "next"), last)
+        lines.insert(nxt, "- `open` → none")
+    out = "\n".join(lines)
+    if not (has_receipt(out) or looks_like_receipt(out)):  # the model's own header with `open` far below it (long sub-bullets): the computed header is read at any length
+        rc = H.parse_receipt(out)
+        if rc and rc["done"] and rc["open"]:
+            lines[head] = H.receipt_header(st)
+            out = "\n".join(lines)
+    return out
+
+
+def receipt_missing(text, st):
+    """What a refused receipt lacks, in words, then the form to give it in with the task's 🧾 line."""
+    lines = text.splitlines()
+    head = receipt_start(lines)
+    lines = [near_field(l) for l in lines[head + 1 if head is not None else 0:]]
+    have = set()
+    for i, l in enumerate(lines):
+        f = H.rc_field(l.strip())
+        if f and (f[1] or lines[i + 1:i + 2] and lines[i + 1][:1] in (" ", "\t")):  # a value on the line, or sub-bullets under it
+            have.add(f[0])
+    need = (["`done`"] if "done" not in have else []) + (["`check` or `why`"] if not have & {"check", "why"} else []) + (["`open`"] if "open" not in have else [])
+    return (("missing: " + ", ".join(need)) if need else "the fields must follow the 🧾 line with no other line between") + ". Record it again in this form:\n" + H.receipt_header(st) + RC_FORM
 
 
 CLOSE_TIMEOUT = H.CLOSE_TIMEOUT  # seconds per git call: a call past it makes its line `not checked`, never ✓
@@ -1457,9 +1555,9 @@ def main():
             sys.exit({"busy": 6, "write-failed": 7}.get(r.code, 4))
         print("noted")
     elif cmd == "receipt":
-        text = sys.stdin.read().strip()
-        if not (has_receipt(text) or looks_like_receipt(text)):
-            print("abofles: not a receipt — pass the receipt lines (the 🧾 header and its done/why/check/open/next) on stdin")
+        text = receipt_norm(sys.stdin.read().strip(), st)
+        if not (has_receipt(text) or looks_like_receipt(text)) or receipt_open_lost(text):
+            print("abofles: not a receipt — nothing recorded, " + receipt_missing(text, st))
             sys.exit(2)
         if not sid:
             print("abofles: no session state — name it with --session")
@@ -1467,9 +1565,8 @@ def main():
         own = has_receipt(text)
         foreign = not own and looks_like_receipt(text)
         if H.parse_receipt(text) is None:  # a header the memo cannot read: refuse before the task closes, or the Journal never gets it
-            print("abofles: receipt not read — nothing recorded, the task stays open. Use the receipt lines as the hook gave them: "
-                  "the 🧾 header copied whole, then `- `done` → …` lines (short form: `· open: <items>` on the header line, "
-                  "or `· open:` with one indented `  - <item>` sub-bullet per item); record it again")
+            print("abofles: receipt not read — nothing recorded, the task stays open, " + receipt_missing(text, st) + "\n"
+                  "(short form: `· open: <items>` on the 🧾 line, or `· open:` with one indented `  - <item>` sub-bullet per item)")
             sys.exit(3)
         with state_lock(sid):  # the task closes now, as a printed receipt closes it at the turn's end: a next task in this turn counts apart
             stx = load_state(sid)

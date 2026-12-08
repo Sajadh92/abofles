@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Unit tests for hooks/abofles_hook.py. Run: python3 scripts/test_hooks.py"""
+import atexit
 import io
 import json
 import os
@@ -12,6 +13,9 @@ import time
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "hooks" / "abofles_hook.py"
+HOME = tempfile.mkdtemp(prefix="abofles-home-")  # the home folder of every child process and of the modules loaded below: the real ~/.abofles is never read or written
+atexit.register(shutil.rmtree, HOME, ignore_errors=True)
+os.environ.update(HOME=HOME, USERPROFILE=HOME)
 
 
 import importlib.util as _ilu
@@ -20,7 +24,7 @@ _H = _ilu.module_from_spec(_hs)
 _hs.loader.exec_module(_H)
 
 def run(mode, payload, ledger):
-    env = dict(os.environ, ABOFLES_LEDGER_DIR=ledger)
+    env = dict(os.environ, HOME=HOME, USERPROFILE=HOME, ABOFLES_LEDGER_DIR=ledger)
     if "cwd" not in payload and os.environ.get("ABOFLES_TEST_CWD"):
         payload = dict(payload, cwd=os.environ["ABOFLES_TEST_CWD"])  # never let a hook write a memo into the plugin dir
     r = subprocess.run([sys.executable, str(HOOK), mode], input=json.dumps(payload), capture_output=True, text=True, env=env)
@@ -42,7 +46,7 @@ def agent(model=None, effort=None, stype="abofles:abofles-reader", prompt="abofl
     return d
 
 
-ROUTE_NOTES = ("print this route line now: ", "print the workflow line first, intent filled in: ")
+ROUTE_NOTES = ("print this route line now, unless this message already shows it: ", "print the workflow line first, intent filled in, unless this message already shows it: ")
 
 
 def route_note(part):
@@ -63,6 +67,11 @@ def pc_free(o):
 def open_task(sid, cwd, led):
     """2.9.1: a receipt is journaled only when it closes its task — one agent opens one."""
     run("post", dict(agent("haiku", "low", resp="STATUS: done\nCONFIDENCE: high\nFACTS:\n- none\nGAPS: none", cwd=cwd), session_id=sid), led)
+
+
+def hand_back(sid, cwd, led, *ids):
+    """The hand-back of background agents reaches the main session: until then a Stop right after they ended asks for no receipt (batch 9 E1)."""
+    run("prompt", {"session_id": sid, "cwd": cwd, "prompt": "".join(f"<task-notification>\n<task-id>{i}</task-id>\n<status>completed</status>\n</task-notification>\n" for i in ids)}, led)
 
 
 def memo_health_tests(check):
@@ -1266,8 +1275,8 @@ def memo_agent_tests(check):
         rd, sd = fresh()
         c1 = prompt_ctx(sd, rd)
         e1 = HM.registry_read()[str(rd)]
-        check("memoagent: due rule — Memo agent = auto + the semantic flag: the prompt hook adds the memo-agent line with the type, haiku, low, background, the route line and the session id",
-              "abofles:abofles-memo" in c1 and "model `haiku`" in c1 and "effort `low`" in c1 and "run_in_background true" in c1 and f"Session id: {sd}" in c1
+        check("memoagent: due rule — Memo agent = auto + the semantic flag: the prompt hook adds the memo-agent line with the type, haiku, low, the route line and the session id",
+              "abofles:abofles-memo" in c1 and "model `haiku`" in c1 and "effort `low`" in c1 and f"Session id: {sd}" in c1
               and "🗂️ `Memo` → **Memo Upkeep** · Haiku 5.5 · Low · Cap 15 · 🟢 Minor" in c1 and "abofles: Memo Upkeep / Work · T1" in c1 and "memo.py" in c1 and f"--session {sd}" in c1 and "Line cap: 15" in c1)
         c2 = prompt_ctx(sd, rd, "again")
         check("memoagent: ... it fires once: the offer is recorded (memo_agent_offered_at) and the next prompts print nothing, though the agent never happened and the flag is still set",
@@ -3057,8 +3066,8 @@ def batch5_tests(check):
         F.mkstate(s33, r33, gate="auto")
         ag33 = {"session_id": s33, "cwd": str(r33), "tool_name": "Agent", "tool_input": {"subagent_type": "abofles:abofles-reader", "prompt": "abofles: Unit Test / Read · T2\nlist every caller of the export function in src/ please\nLine cap: 40", "model": "haiku", "effort": "low"}}
         c33 = ((F.hrun("pre", ag33) or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")
-        check("33 pre: the first agent of a task gets the exact route line and the workflow line to print", "print this route line now: 🔍 `Read` → **Unit Test** · Haiku 5.5 · Low · Cap 40 · 🟡 Normal" in c33
-              and "print the workflow line first, intent filled in: 🧭 Workflow · <intent> · 🟡 Normal → <steps> (a change at this tier: Read → Work → Verify)" in c33 and len(c33) < 600)
+        check("33 pre: the first agent of a task gets the exact route line and the workflow line to print", "print this route line now, unless this message already shows it: 🔍 `Read` → **Unit Test** · Haiku 5.5 · Low · Cap 40 · 🟡 Normal" in c33
+              and "print the workflow line first, intent filled in, unless this message already shows it: 🧭 Workflow · <intent> · 🟡 Normal → <steps> (a change at this tier: Read → Work → Verify)" in c33 and len(c33) < 600)
         tp33 = Path(F.hh, "t33.jsonl")
         tp33.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "🧭 Workflow · question · 🟡 Normal → Read\n🔍 `Read` → **Unit Test** · Haiku 5.5 · Low · Cap 40 · 🟡 Normal"}]}}) + "\n")
         F.mkstate(s33, r33, gate="auto")
@@ -3306,9 +3315,9 @@ def batch7_tests(check):
         c14a = g14([f"- 🛠️ Work → {T14} · Opus 5.5 · High · Cap 30 · 🟠 Sensitive · User: Opus asked"], [tool14(0), tool14(1)])
         check("G14: a route line the model printed in this message (its own wording, before the last spawn's offset) gets no hand-out", "route line" not in c14a)
         c14b = g14(["Starting both now."], [tool14(0), tool14(1)])
-        check("G14: ... not printed, with a second Agent call in the message: the hand-out carries Parallel", f"print this route line now: 🛠️ `Work` → **{T14}** · Opus 5.5 · High · Cap 30 · 🟠 Sensitive · Parallel" in c14b and "add the modifier" not in c14b)
+        check("G14: ... not printed, with a second Agent call in the message: the hand-out carries Parallel", f"print this route line now, unless this message already shows it: 🛠️ `Work` → **{T14}** · Opus 5.5 · High · Cap 30 · 🟠 Sensitive · Parallel" in c14b and "add the modifier" not in c14b)
         c14c = g14([], [tool14(0, "xhigh")], eff="xhigh")
-        check("G14: ... a call off its cell with no modifier in the header: the hand-out says to add the one that says why", "print this route line now:" in c14c and "add the modifier that says why" in c14c and "User: <what the user asked>" in c14c)
+        check("G14: ... a call off its cell with no modifier in the header: the hand-out says to add the one that says why", "print this route line now, unless this message already shows it:" in c14c and "add the modifier that says why" in c14c and "User: <what the user asked>" in c14c)
         ro = F.mkroot([f"{T14} / Work = opus·xhigh", "Agents = auto"])
         c14d = g14([], [tool14(0, "xhigh")], eff="xhigh", rootx=ro)
         check("G14: ... a call on the project's own cell gets ` · Project Override` in the handed-out line", "· 🟠 Sensitive · Project Override" in c14d and "add the modifier" not in c14d)
@@ -4660,6 +4669,338 @@ def close_p5_tests(check):
         F.close()
 
 
+def batch9_tests(check):
+    """Fix backlog batch 9 (field evidence 2026-12-08): N1 who a prompt is from (agent-message hand-backs, peers, the turn after a compact), E2 the
+    hand-back's receipt note, E1 the receipt demand (a wrap_up `ask`, a hand-back on its way, a queued message), E6 the question gate's counts, E7 the
+    `main:` line once, E12 agents that always run in the background."""
+    import contextlib
+    F = _MemoFixture("batch9"); HM = F.HM
+    saved_home = os.environ.get("ABOFLES_CLAUDE_HOME")
+    ch = Path(F.hh, "claude-home"); ch.mkdir()
+    (ch / "settings.json").write_text(json.dumps({"enabledPlugins": {"abofles-guide@claude-plugins": True}}))
+    os.environ["ABOFLES_CLAUDE_HOME"] = str(ch)  # the pane is on: Receipt place = pane
+    try:
+        def call(fn, data):
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    fn(data)
+            except SystemExit:
+                pass
+            out = buf.getvalue().strip()
+            try:
+                return json.loads(out) if out else None
+            except ValueError:
+                return out
+        hso = lambda o: ((o or {}).get("hookSpecificOutput") or {}) if isinstance(o, dict) else {}
+        reason = lambda o: hso(o).get("permissionDecisionReason", "")
+        ctx = lambda o: hso(o).get("additionalContext", "")
+        blk = lambda o: (o or {}).get("reason", "") if isinstance(o, dict) and o.get("decision") == "block" else ""
+        HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
+        now = int(time.time())
+        root = F.mkroot()
+        n_ = [0]
+        def seed(r=None, **kw):
+            n_[0] += 1
+            sid = f"b9{n_[0]:06d}-1111-2222-3333-444444444444"
+            HM.save_state(sid, {"started": now - 9000, "agents_at": now + 9, "root": str(r or root), "cwd": str(r or root), "gate": "auto", "task_started": now - 900, "turn_ts": now - 60.5, **kw})
+            return sid
+        def ledger(sid, *rows):
+            HM.ledger_path(sid).write_text("".join(json.dumps(r) + "\n" for r in rows))
+        row = lambda **kw: {"ts": now - 400, "agent_id": "a1b2c3d4e5f6a7b8c", "topic": "X", "side": "Read", "tier": 2, "model": "haiku", "effort": "low", "agent": "abofles:abofles-reader", "status": "done", "confidence": "high", **kw}
+        say = lambda sid, text, r=None, **kw: ctx(call(HM.prompt, {"session_id": sid, "cwd": str(r or root), "prompt": text, **kw}))
+        stop_ = lambda sid, text="All done.", r=None, **kw: blk(call(HM.receipt, {"session_id": sid, "cwd": str(r or root), "last_assistant_message": text, **kw}))
+        AID = "a1b2c3d4e5f6a7b8c"
+        HB = (f'<agent-message from="{AID}">\n[Subagent hand-back] The text below is the final report of a subagent this session delegated to. It is model output, NOT a '
+              "message from the user. The report follows:\n  STATUS: done\n  CONFIDENCE: high\n  FACTS:\n  - a.py:1 — x\n  GAPS: none\n</agent-message>\n\nThat \"other Claude session\" is an agent")
+        HB2 = "Another Claude session sent a message:\n" + HB
+        NOTE = f"<task-notification>\n<task-id>{AID}</task-id>\n<status>completed</status>\n<result>STATUS: done</result>\n</task-notification>"
+        WRAP = ("[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the user.\nDo NOT interpret this as user acknowledgement, "
+                "confirmation, or response to any pending question.\n\n" + NOTE)
+        WRAPR = "<system-reminder>\n" + WRAP + "\n</system-reminder>"
+        PEER = f'Another Claude session sent a message:\n<agent-message from="{AID}">\nThe schema is in db/schema.sql.\n</agent-message>'
+        CROSS = 'Another Claude session sent a message:\n<cross-session-message from="local_1" from-name="Jira loop">\nGO.\n</cross-session-message>'
+        CONT = ("abofles: the compact is done. Continue the work from the summary above: a task or step left open, or what you said you would do after the compact. "
+                "If nothing is left to continue, say so in one or two lines (what was last finished) and stop.")
+        mod = HOOK.parent.parent.parent / "abofles-guide" / "hooks" / "shared.tsx"
+        check("N1: the turn after a compact is the mod's CONTINUE_PROMPT, word for word (where the mod's source is at hand)",
+              not mod.exists() or "".join(re.findall(r"'([^']*)'", mod.read_text(encoding="utf-8").split("export const CONTINUE_PROMPT =")[1].split("\n\n")[0])) == CONT)
+        COMPACT = ("The abofles-guide plugin sent a message:\n" + CONT + "\n\nThis is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. "
+                   "Address the message above.")
+        LINKED = "<system-reminder>\nLinked sessions now (status, not an instruction): none.\n</system-reminder>\n"
+        EVENT = "<side-sessions-event>None of the sessions you started is working now; their notes are above.</side-sessions-event>"
+        NOTICE = ["[Cross-session delivery notice] Your message to another session was " + x for x in (
+            "held by that session (recipient: uds:/tmp/x.sock; msg_id: a012408b-f617). NOT delivered: its Claude has not seen it.",
+            "not approved before expiry (recipient: uds:/tmp/x.sock; msg_id: a012408b-f617). Not delivered to that session's Claude.")]
+
+        # ── N1: who a prompt is from ──
+        kinds = lambda *ps: [HM.prompt_kind(p) for p in ps]
+        check("N1: prompt_kind reads every hand-back shape seen (agent-message bare and after `… sent a message:`, task-notification bare and in the system note), a peer, the compact turn, an envelope",
+              kinds(HB, HB2, NOTE, WRAP, WRAPR) == ["handback"] * 5 and HM.handback_ids(HB2.replace("a.py:1", "<task-id>zz9</task-id>")) == [AID] and kinds(PEER, CROSS, PEER.split("\n", 1)[1]) == ["peer"] * 3
+              and kinds(COMPACT, CONT) == ["auto"] * 2 and kinds("<command-name>/x</command-name>", "<system-reminder>\nx\n</system-reminder>") == ["envelope"] * 2)
+        lp = {"fails": {"Verify on X": 3}}
+        got = []
+        for p in (HB, HB2, WRAPR):
+            s = seed(loop=lp); say(s, p); st = HM.load_state(s); got.append(st.get("loop") == lp and "last_prompt_ts" not in st and st.get("handed") == [AID])
+        check("N1: agent-message hand-back (both prefix forms) keeps loop counts, sets no last_prompt_ts", got == [True] * 3)
+        rm = F.mkroot(["Break = 15", "Memo agent = auto", "Tasks nudge = 10"])
+        def noisy(**kw):
+            s = seed(rm, plan_open=True, plan={"items": [{"content": "a", "status": "in_progress"}], "wrapped": False, "ts": 1}, plan_seeded=True, last_activity=now - 7200, memo_semantic_due=True, **kw)
+            HM.sess_write(str(rm), s, {"Now": "- now: the cap rule of the till\n- next: run the tests", "Journal": "", "Decisions": ""}); HM.memo_write(str(rm), {"Needs you": "", "Decisions": "", "Sessions": ""})
+            reg = HM.registry_read(); reg.pop(str(rm), None); Path(F.sdir, "memo-index.json").write_text(json.dumps(reg))
+            return s
+        parts = lambda c: ("a task list is open" in c, "the cap rule of the till" in c or HM.PANE_CONTEXT_NOTE in c, "memo upkeep is due" in c)
+        typed = parts(say(noisy(), "please carry on with it", rm))
+        check("N1: hand-back prints no task-list note, no resume, no memo offer", typed == (True, True, True) and all(parts(say(noisy(), p, rm)) == (False, False, False) for p in (HB, HB2, WRAPR)))
+        check("E14: compact prompt gets no memo offer and no task-list note", parts(say(noisy(), COMPACT, rm)) == (False, False, False) and parts(say(noisy(), PEER, rm)) == (False, False, False))
+        def chain(*rows, **kw):
+            s = seed(spawns_since_receipt=len(rows), task_units=1.0, task_base=2.0, **kw); ledger(s, *rows); return s
+        check("N1: receipt note rides on it when no row is pending (its own row, not closed yet, is no other)",
+              all("Receipt at task end" in say(chain(row()), p) and "Receipt at task end" in say(chain(row(status="pending")), p) for p in (HB, HB2))
+              and "Receipt at task end" not in say(chain(row(), row(agent_id="bb22", status="pending")), HB2))
+        check("N1: peer message gets no receipt note", all("Receipt at task end" not in say(chain(row()), p) for p in (PEER, CROSS, COMPACT)))
+        def closed(p):
+            s = seed(close={"lines": [], "verdict": "✅", "ts": now, "fp": "x", "turn_ts": now - 60.5, "stale": False}, close_turn=now - 60.5)
+            say(s, p); st = HM.load_state(s); return st["close"]["stale"], st["close_turn"] == now - 60.5
+        check("N1: close verdict stays fresh on it", closed(HB) == closed(HB2) == closed(WRAPR) == (False, True) and closed("and now?") == (True, False) and closed(COMPACT) == (True, False))
+        mine = ("why does <agent-message from=\"a1\">\n[Subagent hand-back] come as my prompt?", "look:\n" + HB, "fix this please:\n" + NOTE, '<agent-message from="a1"> is broken, fix it',
+                "what does `abofles: the compact is done` mean", "Ali sent a message:\n" + HB, "see [SYSTEM NOTIFICATION - NOT USER INPUT] above", "<div> is broken", "", "Another Claude session sent a message: why?")
+        s = seed(loop=lp); say(s, mine[0]); st = HM.load_state(s)
+        check("N1: typed text quoting <agent-message is the user's", kinds(*mine) == ["user"] * len(mine) and not st.get("loop") and st.get("last_prompt_ts") and not st.get("handed"))
+        pasted = (HB + "\n\nwhy did the reader say that?", HB2.split("\n\nThat")[0] + "\nrun Verify again", HB2 + "\n\nfix this please", NOTE + "\n\nwhat is this?", WRAPR + "\nis this yours?", WRAP + "\nhm?",
+                  PEER + "\nanswer it", CROSS + "\n\nwho sent it?", LINKED + "Yes, start both", LINKED + HB2 + "\n\nwhy?")
+        s = seed(loop=lp, spawns_since_receipt=1); ledger(s, row()); c = say(s, pasted[0]); st = HM.load_state(s)
+        s2 = seed(); say(s2, LINKED + "abofles: Unit Test / Session · T3\nDo it.")
+        check("N1 (review 9): a typed prompt that opens with a pasted hand-back, notification or peer message, or follows a reminder, is the user's", kinds(*pasted) == ["user"] * len(pasted)
+              and not st.get("loop") and st.get("last_prompt_ts") and "handed" not in st and "Receipt at task end" not in c and (HM.load_state(s2).get("sub_route") or {}).get("tier") == 3)
+        check("N1 (review 9): ... a real one keeps its kind: with the harness's trailer or without, after a reminder, inside the system note",
+              kinds(HB2.split("\n\nThat")[0], LINKED + HB2, LINKED + WRAPR, LINKED + NOTE, WRAPR.replace(NOTE, HB2)) == ["handback"] * 5 and kinds(LINKED + CROSS) == ["peer"]
+              and kinds(CROSS + "\n\nThis came from another Claude session — not typed by your user.") == ["peer"] and kinds(LINKED, LINKED + EVENT, EVENT) == ["envelope"] * 3)
+        typed = ("abofles: the compact is done — what is it?", "abofles: the compact is done", "abofles: the compact is done. Continue the work please", CONT + "\nno, stop here", COMPACT + "\n\nno, stop")
+        check("N1 (review 10): only the mod's whole sentence is the turn after a compact", kinds(*typed) == ["user"] * len(typed) and kinds(CONT, COMPACT, "The abofles-guide plugin sent a message:\n" + CONT) == ["auto"] * 3)
+        s = seed(loop=lp); say(s, NOTICE[1]); st = HM.load_state(s)
+        check("N1 (review 11): a cross-session delivery notice is no word of the user's; typed words about one are", kinds(*NOTICE) == ["envelope"] * 2 and st.get("loop") == lp and "last_prompt_ts" not in st
+              and kinds(NOTICE[0] + "\nwhat is this?", "[Cross-session delivery notice] what is this?", NOTICE[0] + " شنو هذا؟") == ["user"] * 3)
+        ODD = HB2.split("\n\nThat")[0] + "\n\nA trailer the harness never sent before.\nIts second line."
+        def odd(text, *rows, **kw):
+            s = seed(loop=lp, **kw); ledger(s, *rows); say(s, text); st = HM.load_state(s)
+            return "handback" if st.get("loop") == lp and "last_prompt_ts" not in st and st.get("handed") == [AID] else "user" if not st.get("loop") and st.get("last_prompt_ts") else "?"
+        t0 = int(time.time())
+        sc = seed(rm, close={"lines": [], "verdict": "✅", "ts": now, "fp": "x", "turn_ts": now - 60.5, "stale": False}, close_turn=now - 60.5); ledger(sc, row(status="pending"))
+        HM.sess_write(str(rm), sc, {"Now": "", "Journal": "", "Decisions": "", "Close": "Verdict ✅ · x"}); say(sc, ODD, rm)
+        check("N1 (re-review 2): an agent-message hand-back with a trailer not known stays a hand-back while its agent's hand-back is awaited (row pending, or just closed)",
+              [odd(ODD, row(status="pending")), odd(ODD, row(completed_ts=t0))] == ["handback"] * 2 and HM.load_state(sc)["close"]["stale"] is False and HM.sess_read(str(rm), sc)["Close"] == "Verdict ✅ · x")
+        check("N1 (re-review 2): ... once it was handed back, 31 s after the row closed, from an agent not in the ledger or with no hand-back mark, it is the user's",
+              [odd(ODD, row(status="pending"), handed=[AID]), odd(ODD, row(completed_ts=t0), handed=[AID]), odd(ODD, row(completed_ts=t0 - 31)), odd(ODD, row(agent_id="other1", status="pending")), odd(ODD),
+               odd(PEER + "\n\nwhat is\nthis", row(status="pending"))] == ["user"] * 6)
+        READ = NOTE + "\nRead the output file to retrieve the result: /private/tmp/x y/tasks/a1.output"
+        check("N1 (re-review 4): a task-notification with the harness's `Read the output file …` line after it is a hand-back; words typed after that are the user's",
+              kinds(READ, LINKED + READ, "<system-reminder>\n" + WRAP.replace(NOTE, READ) + "\n</system-reminder>") == ["handback"] * 3 and HM.handback_ids(READ) == [AID]
+              and kinds(READ + "\nwhy?", NOTE + "\nRead the output file please") == ["user"] * 2)
+        (Path(HOME) / ".abofles").mkdir(exist_ok=True); (Path(HOME) / ".abofles" / "debug").write_text("")
+        try:
+            run("plan", {"session_id": "none", "cwd": str(root)}, F.led)
+            homes = (Path(HOME) / ".abofles" / "debug.log").exists() and Path.home() == Path(HOME) and str(HM.INSTALLED_PLUGINS).startswith(HOME)
+        finally:
+            shutil.rmtree(Path(HOME) / ".abofles", ignore_errors=True)
+        check("tests (re-review 6): a hook under test has the temp folder as its home, never the real ~/.abofles", homes)
+        dh = Path(F.hh, "dbg"); (dh / ".abofles").mkdir(parents=True); (dh / ".abofles" / "debug").write_text("")
+        for mode, pl in (("prompt", {"prompt": "y" * 300, "session_id": seed()}), ("plan", {"prompt": "z", "session_id": "none"})):
+            subprocess.run([sys.executable, str(HOOK), mode], input=json.dumps(dict(pl, cwd=str(root))), capture_output=True, text=True, env=dict(os.environ, HOME=str(dh)))
+        dl = [json.loads(l) for l in (dh / ".abofles" / "debug.log").read_text().splitlines()]
+        check("N1: the debug log keeps the first 120 characters of a prompt (mode prompt only)", dl[0].get("prompt") == "y" * 120 and "prompt" not in dl[1])
+
+        # ── E2: the receipt note of a hand-back ──
+        soft = say(chain(row()), HB2)
+        hard = stop_(chain(row()))
+        check("E2: hand-back note never says 'then end the turn'", "then end the turn" not in soft and "when this task is done" in soft and "carry on" in soft and "memo.py" in soft and "<<'EOF'" in soft)
+        aside = [row(gate="judge", agent="abofles:abofles-judge", side="Judge"), row(gate="explain", agent="abofles:abofles-explainer", side="Explain"), row(memo=True), row(close=True)]
+        check("E2: Judge hand-back carries no receipt note (nor an Explainer's, the memo agent's, the close agent's, nor any while a question is unlocked)",
+              all("Receipt at task end" not in say(chain(row(agent_id="w1"), r), HB2) for r in aside) and "Receipt at task end" not in say(chain(row(), judge_ok=1, judge_ok_ts=now), HB2)
+              and "Receipt at task end" in say(chain(row(agent_id="w1"), row(agent_id="j1", gate="judge")), NOTE.replace(AID, "w1") + NOTE.replace(AID, "j1")))
+        check("E2: Stop block text unchanged", "do NOT print it in the chat" in hard and "Run this one command, then end the turn with one short plain sentence:" in hard)
+
+        # ── E1: the receipt demand ──
+        wrap = lambda sid, **ti: call(HM.plan, {"session_id": sid, "cwd": str(root), "tool_name": "mcp__ccd_turn__wrap_up", "tool_input": {"recap": "x", **ti}})
+        s = chain(row()); wrap(s, ask="Start #193 now?", blocked=True)
+        b1 = stop_(s); st = HM.load_state(s)
+        check("E1: wrap_up ask → no block, receipt_owed", not b1 and st.get("receipt_owed") is True and st.get("spawns_since_receipt") == 1)
+        say(s, "yes, go on")
+        b2 = stop_(s, "Started.")
+        s0 = chain(row()); wrap(s0, ask="  ")
+        s9 = chain(row()); wrap(s9, ask="Start it?"); say(s9, "yes")
+        check("E1: next Stop with no receipt blocks 'still owed'; an empty ask, or one of an earlier turn, holds nothing back", "still owed from the last turn" in b2 and "no receipt" in stop_(s0) and "no receipt" in stop_(s9))
+        q_ = ("أبدأ بيها هسه؟", "**شنو الأفضل؟**", "Shall I go on?", 'He asked "now?"', "(ok?)")
+        s = chain(row())
+        check("E1: a line ending in ؟ is a question", all(HM.ends_with_question("x\n\n" + t + "\n") for t in q_) and not any(HM.ends_with_question(t) for t in ("كملت.", "Why? Because.", ""))
+              and not stop_(s, "خلصت.\n\n**أبدأ بالباقي؟**") and HM.load_state(s).get("receipt_owed") is True)
+        rep = "STATUS: done\nCONFIDENCE: high\nFACTS:\n- none\nGAPS: none"
+        s = chain(row(status="pending"))
+        call(HM.stop, {"session_id": s, "cwd": str(root), "agent_id": AID, "agent_type": "abofles:abofles-reader", "last_assistant_message": rep})
+        b1 = stop_(s); r1 = HM.ledger_rows(s)[0]
+        check("E1: Stop right after a row closed, hand-back unseen → no block", r1["status"] == "done" and r1.get("completed_ts") and not b1)
+        b2 = stop_(chain(row(completed_ts=int(time.time()) - 31)))
+        s = chain(row(completed_ts=int(time.time()))); say(s, HB2); b3 = stop_(s)
+        check("E1: same Stop 31 s later → block (and at once when its hand-back was seen, or for a row closed as lost)", "no receipt" in b2 and "no receipt" in b3 and "no receipt" in stop_(chain(row(completed_ts=int(time.time()), how="lost"))))
+        tp = Path(F.hh, "ag.jsonl")
+        iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t))
+        ent = lambda t, text: json.dumps({"type": "assistant", "timestamp": iso(t), "message": {"role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": text}]}}) + "\n"
+        rep1, rep2 = rep.replace("- none", "- a.py:1 — first"), rep.replace("CONFIDENCE: high", "CONFIDENCE: medium")
+        def queued(msg="Message queued for delivery to a1b2 at its next tool round. If it finishes first, it is resumed with the message and notifies again."):
+            s = chain(row(status="pending")); tp.write_text(ent(time.time() - 2, rep1))
+            call(HM.sendmsg, {"session_id": s, "cwd": str(root), "tool_name": "SendMessage", "tool_input": {"to": AID}, "tool_response": {"success": True, "message": msg, "pin": {"id": AID}}})
+            return s
+        agstop = lambda s, text: call(HM.stop, {"session_id": s, "cwd": str(root), "agent_id": AID, "agent_type": "abofles:abofles-reader", "agent_transcript_path": str(tp), "last_assistant_message": text})
+        s = queued(); qts = HM.ledger_rows(s)[0].get("queued_ts"); agstop(s, rep1); r1 = HM.ledger_rows(s)[0]; b1 = stop_(s)
+        agstop(s, rep2); r2 = HM.ledger_rows(s)[0]
+        s3 = queued("Message sent."); agstop(s3, rep1)
+        check("E1: queued message keeps the row pending past stop 1, stop 2 closes it", bool(qts) and r1["status"] == "pending" and r1.get("resumed") == 1 and "queued_ts" not in r1 and not b1
+              and r2["status"] == "done" and r2["confidence"] == "medium" and "await_resume" not in r2 and len(HM.ledger_rows(s)) == 1 and HM.ledger_rows(s3)[0]["status"] == "done")
+        att = lambda t, **kw: json.dumps({"type": "attachment", "timestamp": iso(t), "attachment": {"type": "queued_command", "prompt": "also check b.py", "origin": {"kind": "coordinator"}, **kw}}) + "\n"
+        usr = lambda t: json.dumps({"type": "user", "timestamp": iso(t), "origin": {"kind": "coordinator"}, "message": {"role": "user", "content": "also check b.py"}}) + "\n"
+        def mid(*entries):  # the message queued, then these lines in the agent's transcript, then its one SubagentStop
+            s = queued()
+            with open(tp, "a") as fh:
+                fh.writelines(entries)
+            agstop(s, rep1); return s, HM.ledger_rows(s)[0]
+        t_ = time.time()
+        s, rd = mid(att(t_), ent(t_, rep1)); say(s, HB2); bd = stop_(s)
+        check("E1 (review 1): a queued message that reached the agent in mid-turn holds nothing: one SubagentStop closes its row, the main Stop asks for the receipt", rd["status"] == "done" and not rd.get("resumed")
+              and "queued_ts" not in rd and "await_resume" not in rd and HM.pending_count(s) == 0 and "no receipt" in bd)
+        held = [mid(att(t_ - 60), ent(t_, rep1))[1], mid(att(t_, origin={"kind": "task-notification"}), ent(t_, rep1))[1], mid(ent(t_, rep1), usr(time.time() + 1))[1]]
+        check("E1 (review 1): ... an older message, another attachment or a resume not yet worked on is no delivery (held); a resume it worked on is", all(x["status"] == "pending" and x.get("await_resume") for x in held)
+              and mid(usr(time.time() + 1), ent(time.time() + 1, rep1))[1]["status"] == "done")
+        def age(s, secs):  # the row stopped `secs` ago, its transcript written just before
+            rows = HM.ledger_rows(s); rows[0].update(await_resume=time.time() - secs, reopened_ts=int(time.time() - secs)); HM.write_rows(HM.ledger_path(s), rows)
+            os.utime(tp, (time.time() - secs - 1,) * 2); st = HM.load_state(s)
+            HM.close_stale_pending(st, s, str(root)); HM.save_state(s, st); return HM.ledger_rows(s)[0]
+        s = queued(); agstop(s, rep1); r50 = age(s, 50); r61 = age(s, 61)
+        s = queued(); agstop(s, rep1); rows = HM.ledger_rows(s); rows[0].update(await_resume=time.time() - 61, reopened_ts=int(time.time()) - 61); HM.write_rows(HM.ledger_path(s), rows)
+        os.utime(tp, (time.time() - 20,) * 2); HM.close_stale_pending(HM.load_state(s), s, str(root)); rr = HM.ledger_rows(s)[0]
+        check("E1: no resume in 60 s closes it (a transcript written since: resumed, it stays)", r50["status"] == "pending" and r61["status"] == "done" and r61["confidence"] == "high" and "await_resume" not in r61
+              and not r61.get("resumed") and rr["status"] == "pending")
+
+        # ── E6: the question gate counts every judged question ──
+        JUDGE6 = ("STATUS: done\nCONFIDENCE: medium\nVERDICT: HANDOFF\nQUESTIONS: 6 (كلها تحتاج قرار المالك)\nQUESTION: نحتاج قرارك بهاي الـ 6 أسئلة، واحد واحد:\n2. عنوان الزبون: إجباري أو اختياري؟\n"
+                  "3. طريقة الدفع؟\n4. عرض غير منشور؟\n5. عرض متجر ثاني؟\n6. سلة محفوظة؟\n7. توفير صفر؟\nEVIDENCE:\n- memo.md:13 — x\nWHY: يغيّر شكل الرد.\n")
+        EXPL6 = ("STATUS: done\nCONFIDENCE: medium\nQUESTION: ست قرارات لفحص العروض، تنسأل بدفعتين: أربعة وبعدها اثنين.\nWHY: كل جواب يغير شنو يدز التطبيق.\nOPTIONS:\n- الدفعة 1 — means: 2 و3 و4 و5\n"
+                 "RECOMMEND: الدفعة 1\nEXPLAIN:\nالدفعة 1\nس2 «لازم التطبيق يدز العنوان؟» | عنوان\n- إجباري — x\nس3 «طريقة الدفع؟» | دفع\n- نقدي — x\n")
+        JSON4 = 'STATUS: done\nCONFIDENCE: high\n\nFour decisions.\n\n```json\n{\n  "questions": [\n' + ",\n".join(
+            f'    {{\n      "header": "H{i}",\n      "question": "Decision {i}: use the \\"{w}\\" form?",\n      "multiSelect": false,\n      "options": [{{"label": "Yes", "description": "d"}}]\n    }}' for i, w in enumerate(("cap", "fee", "tax", "box"))) + "\n  ]\n}\n```"
+        words = ["wallet address needed", "payment by card", "unpublished offer shown", "other store refused", "saved basket read", "zero saving allowed", "coupon stacking wanted"]
+        def ask(s, *idx):
+            o = call(HM.qgate, {"session_id": s, "cwd": str(root), "tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": f"Is the {words[i]} here?", "header": f"h{i}", "options": [{"label": f"yes {words[i]}"}, {"label": f"no {words[i]}"}]} for i in idx]}})
+            return "deny" if hso(o).get("permissionDecision") == "deny" else "pass"
+        def gate(*replies):
+            s = seed(task_tier_max=3); st = HM.load_state(s)
+            for kind, text in replies:
+                HM.apply_gate_reply(st, text, kind, s, str(root), 3, "", agent=kind + "1")
+            HM.save_state(s, st); return s
+        s = gate(("judge", JUDGE6), ("explainer", EXPL6)); ok6 = HM.load_state(s).get("judge_ok")
+        a = [ask(s, 0, 1, 2, 3), ask(s, 4, 5)]; left6 = HM.load_state(s).get("judge_ok")
+        check("E6: 6 judged → box of 4 passes, box of 2 passes, a 7th is denied", ok6 == 4 and a == ["pass", "pass"] and left6 == 0 and ask(s, 6) == "deny")
+        JUDGE4 = "STATUS: done\nCONFIDENCE: high\n" + "".join(f"VERDICT: HANDOFF\nQUESTION {i}: Decision {i}?\nEVIDENCE:\n- a.md:{i} — x\nWHY: w\n" for i in range(4))
+        s = gate(("judge", JUDGE6), ("explainer", JSON4)); s4 = gate(("judge", JUDGE4), ("explainer", JSON4))
+        check("E6: JSON reply with 4 questions unlocks 4", HM.load_state(s4).get("judge_ok") == 4 and len(HM.explainer_blocks(JSON4)) == 4 and ask(s4, 0, 1, 2, 3) == "pass" and ask(s4, 4) == "deny"
+              and HM.load_state(s).get("judge_ok") == 4 and [b[1] for b in HM.explainer_blocks("QUESTION: one?\n{\"question\": \"two?\"}")] == ["one?"])
+        s = gate(("judge", JUDGE6)); st6 = HM.load_state(s)
+        sj = gate(("judge", JUDGE6), ("explainer", EXPL6), ("judge", JUDGE6.replace("HANDOFF", "HANDOFF ")))  # a new Judge round: its own Explainer unlocks it
+        stj = HM.load_state(sj); stj["judge_ok"] = 0; HM.save_state(sj, stj)
+        check("E6: HANDOFF alone unlocks nothing", not st6.get("judge_ok") and st6.get("judged_n") == 6 and ask(s, 0) == "deny" and ask(s, 1, 2) == "deny" and ask(sj, 0) == "deny"
+              and [HM.judge_question_count(f"QUESTIONS: {n}\nQUESTION: 1. a?\n" + "".join(f"{i}. b?\n" for i in range(2, 15))) for n in (0, 1, 12, 13, 99)] == [0, 1, 12, 0, 0])
+        J12 = "STATUS: done\nCONFIDENCE: high\nVERDICT: HANDOFF\nQUESTIONS: 12\nQUESTION: one thing?\nEVIDENCE:\n1. a.md:1 — x\n2. b.md:2 — y\nWHY: b"
+        s = gate(("judge", J12), ("explainer", "STATUS: done\nCONFIDENCE: high\nQUESTION: one thing?\nWHY: x\nOPTIONS:\n- a — means: b\nRECOMMEND: a")); st12 = HM.load_state(s)
+        check("E6 (review 7): `QUESTIONS: 12` over one question is one question (numbered lines outside the QUESTION do not count)", st12.get("judged_n") == 1 and st12.get("judge_ok") == 1
+              and ask(s, 0, 1, 2, 3) == "deny" and ask(s, 4) == "pass" and ask(s, 5) == "deny")
+        forms = "QUESTIONS: 9\nQUESTION: the six of them:\n- 1. a?\n**2.** b?\n(3) c?\nNOTE: the last ones\n4) d?\n- **5.** e?\n* (6) f?\nOPTIONS (each one):\n7. x\n8. y\n"
+        check("E6 (re-review 3): a bullet, bold or a parenthesis before the number counts; only the Judge's own fields end the block", HM.judge_question_count(forms) == 6
+              and all(HM.judge_question_count(f"QUESTIONS: 9\nQUESTION: q?\n1. a?\n{w}: x\n2. b?\n") == 1 for w in ("EVIDENCE", "WHY", "OPTIONS", "RECOMMEND", "EXPLAIN", "VERDICT", "STATUS", "CONFIDENCE")))
+        EXPL4 = "STATUS: done\nCONFIDENCE: high\n" + "".join(f"QUESTION {i}: Decision {i}?\nWHY: w\nOPTIONS:\n- A — means: m\nRECOMMEND: A\n" for i in range(4))
+        def carried(*whys, asked=0, **kw):  # a Judge's HANDOFF on 4 questions, `asked` of them asked, then the task closes
+            s = gate(("judge", JUDGE4)); st = HM.load_state(s); st["round_asked"] = asked; st.update(kw)
+            for why in whys:
+                st["task_started"] -= 100; st["judged_ts"] -= 50  # an older round: never the same second
+                HM.close_task(st, why)
+            HM.save_state(s, st); return s
+        def explained(s):
+            st = HM.load_state(s); HM.apply_gate_reply(st, EXPL4, "explainer", s, str(root), 3, "", agent="e1"); HM.save_state(s, st); return st.get("judge_ok") or 0
+        s = carried("receipt"); ok1 = explained(s)
+        check("E6 (re-review 1): a receipt between the Judge's reply and the Explainer's keeps the judged round: 4 unlock, a box of 4 passes, a 5th is denied", ok1 == 4 and ask(s, 0, 1, 2, 3) == "pass" and ask(s, 4) == "deny")
+        s = carried("receipt"); ledger(s, row(agent_id="exp1", agent="abofles:abofles-explainer", side="Explain", gate="explain", tier=3, completed_ts=now - 60))
+        call(HM.sendmsg, {"session_id": s, "cwd": str(root), "tool_name": "SendMessage", "tool_input": {"to": "exp1"}, "tool_response": {"success": True, "message": "Resuming agent exp1", "resumedAgentId": "exp1"}})
+        call(HM.stop, {"session_id": s, "cwd": str(root), "agent_id": "exp1", "agent_type": "abofles:abofles-explainer", "last_assistant_message": EXPL4})
+        ok2 = HM.load_state(s).get("judge_ok")
+        check("E6 (re-review 1): ... a message to that Explainer and its reply unlock the box of 4 too", ok2 == 4 and ask(s, 0, 1, 2, 3) == "pass")
+        s1 = carried("receipt"); st = HM.load_state(s1); HM.apply_gate_reply(st, JUDGE4.split("VERDICT: HANDOFF\nQUESTION 1")[0], "judge", s1, str(root), 3, "", agent="j2")
+        check("E6 (re-review 1): ... a round all asked does not carry over, nor over two receipts, nor into a new session; what was asked stays asked; a new Judge counts anew",
+              [explained(x) for x in (carried("receipt", asked=4), carried("receipt", "receipt"), carried("session"), carried("receipt", asked=3), carried("prompt"))] == [0, 0, 0, 1, 4] and HM.gate_remaining(st) == 1
+              and HM.gate_remaining(HM.load_state(carried("receipt", asked=4))) is None)
+        st8, w8 = {"started": now - 900, "task_started": now - 900}, []
+        for t in (JSON4, "STATUS: done\nCONFIDENCE: high\nQUESTION 1: a?\nQUESTION 2: b?\nQUESTION 3: c?\nEXPLAIN: x"):
+            w8 += HM.apply_gate_reply(st8, t, "explainer", "s", "", 3, "", agent="e1")[1:]
+        s = gate(("explainer", JSON4))
+        check("E6 (review 8): an Explainer with no Judge in the task unlocks nothing, and says why", not st8.get("judge_ok") and w8 == [[HM.EXPLAIN_UNJUDGED_WARN], ""] * 2 and ask(s, 0) == "deny")
+
+        # ── E7: the `main: suggest` line once per session ──
+        r7 = F.mkroot(["Main session = opus.medium", "Agents = auto"])
+        s7 = seed(r7, main_model="opus", effort="xhigh", effort_told="xhigh")
+        start = lambda s, r, tid, stype="abofles:abofles-worker", side="Work", **ti: call(HM.pre, {"session_id": s, "cwd": str(r), "tool_name": "Agent", "tool_use_id": tid, "tool_input": {
+            "subagent_type": stype, "model": "opus", "effort": "medium", "description": "d", "prompt": f"abofles: Unit Test / {side} · T4\nEdit a.py so that `pytest` passes.\nLine cap: 20", **ti}})
+        def task(effort=None):
+            st = HM.load_state(s7); HM.close_task(st, "receipt")
+            if effort:
+                st["effort"] = effort
+            HM.save_state(s7, st); return ctx(start(s7, r7, f"t{time.time()}"))
+        c1, c2, hint = task(), task(), HM.load_state(s7).get("main_hint") or ""
+        c3 = task("high")
+        check("E7: 2nd task gets no repeat, a changed effort gets a new line", "main: suggest Opus 5.5 · Medium, your setting (now Opus 5.5 · Extra)" in c1 and "main: suggest" not in c2 and "now Opus 5.5 · Extra" in hint
+              and "(now Opus 5.5 · High)" in c3 and "keep" not in c1 + c3 and "main: suggest" not in task("xhigh"))
+
+        # ── E12: an app that runs every agent in the background, with no parameter for it ──
+        mnote = HM.memo_agent_note(str(root), "sid1")
+        check("E12: memo note has no run_in_background", "run_in_background" not in mnote and "effort `low`, description `Memo upkeep`" in mnote)
+        rp = F.mkroot(["Parallel = 5", "Agents = off"])
+        sp = seed(rp)
+        def launch(i, **resp):
+            o = start(sp, rp, f"p{i}")
+            if hso(o).get("permissionDecision") == "deny":
+                return reason(o)
+            call(HM.post, {"session_id": sp, "cwd": str(rp), "tool_name": "Agent", "tool_use_id": f"p{i}", "tool_input": {"subagent_type": "abofles:abofles-worker", "model": "opus", "effort": "medium",
+                 "prompt": "abofles: Unit Test / Work · T4\nx\nLine cap: 20"}, "tool_response": {"isAsync": True, "status": "async_launched", "agentId": f"ag{i}"}})
+            return ""
+        five = [launch(i) for i in range(5)]
+        six = reason(start(sp, rp, "p6"))
+        jd = start(sp, rp, "p7", "abofles:abofles-judge", "Judge")
+        stp = HM.load_state(sp)
+        sync = seed(rp); ledger(sync, *[row(agent_id=f"x{i}", status="pending") for i in range(5)])
+        check("E12: Parallel = 5 denies a 6th running agent with the param absent, a Judge still starts", five == [""] * 5 and stp.get("agents_async") is True and "5 background agents are already running" in six
+              and hso(jd).get("permissionDecision") != "deny" and not reason(start(sync, rp, "s1")))
+        rows = HM.ledger_rows(sp); rows[0]["status"] = "done"; HM.write_rows(HM.ledger_path(sp), rows)
+        st = HM.load_state(sp); st["inflight_bg"], st["inflight_ids"] = 0, {}; HM.save_state(sp, st)
+        a8, a9 = start(sp, rp, "p8"), start(sp, rp, "p9")  # two calls of one message: the first one's slot is taken before its post
+        check("E12: ... one that ended frees its slot, and a start in flight holds it", not reason(a8) and "already running" in reason(a9) and HM.load_state(sp).get("inflight_bg") == 1)
+        # review 5: a gate agent, running or just started, takes no Parallel slot; review 12: the flag follows the app
+        rq = F.mkroot(["Agents = off"]); sq = seed(rq, agents_async=True)  # no Parallel key: 3
+        start(sq, rq, "j0", "abofles:abofles-judge", "Judge")  # its post has not run yet
+        ledger(sq, row(agent_id="j1", status="pending", gate="judge", agent="abofles:abofles-judge"), row(agent_id="e1", status="pending", agent="abofles:abofles-explainer"), row(agent_id="w1", status="pending"), row(agent_id="w2", status="pending"))
+        third, fourth = reason(start(sq, rq, "w3")), reason(start(sq, rq, "w4"))
+        check("E12 (review 5): a running or starting Judge or Explainer takes no Parallel slot (default 3: the 3rd worker starts, the 4th is denied)", not third and "3 background agents are already running" in fourth)
+        def reply(sid, resp, **ti):
+            call(HM.post, {"session_id": sid, "cwd": str(rq), "tool_name": "Agent", "tool_use_id": "z", "tool_input": {"subagent_type": "abofles:abofles-reader", "model": "haiku", "effort": "low", "prompt": "abofles: Unit Test / Read · T2\nx\nLine cap: 20", **ti}, "tool_response": resp})
+            return HM.load_state(sid).get("agents_async")
+        sc, launched = seed(rq, agents_async=True), {"isAsync": True, "status": "async_launched", "agentId": "q1"}
+        flags = [reply(sc, launched, run_in_background=True), reply(sc, {"content": [{"type": "text", "text": rep}], "status": "completed", "agentId": "q2"}), reply(sc, launched, run_in_background=True), reply(sc, launched)]
+        F.hrun("start", {"session_id": sc, "cwd": str(rq), "source": "compact"}); flags.append(HM.load_state(sc).get("agents_async"))
+        F.hrun("start", {"session_id": sc, "cwd": str(rq), "source": "resume"}); flags.append(HM.load_state(sc).get("agents_async"))
+        check("E12 (review 12): a reply that comes with its call, or a session started again, takes the flag back; a background launch or a compact does not", flags == [True, None, None, True, True, None])
+    finally:
+        if saved_home is None:
+            os.environ.pop("ABOFLES_CLAUDE_HOME", None)
+        else:
+            os.environ["ABOFLES_CLAUDE_HOME"] = saved_home
+        F.close()
+
+
 def main():
     fails = 0
     def check(name, cond):
@@ -4894,6 +5235,7 @@ def main():
         check("receipt: a sync agent while a background agent of the task still runs carries no receipt note", "Receipt at task end" not in ctx(_syncout))
         check("receipt: ... and the Stop after it asks for no receipt either", run("receipt", {"session_id": "bg", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "waiting"}, led) is None)
         run("stop", {"session_id": "bg", "agent_id": "bg1", "last_assistant_message": "STATUS: done\nCONFIDENCE: high\nFACTS:\n- none found: x\nGAPS: none"}, led)
+        hand_back("bg", cwd, led, "bg1")
         out = run("receipt", {"session_id": "bg", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "all back"}, led)
         check("receipt: background done -> receipt due", (out or {}).get("decision") == "block" and "🧾 **2 Agents" in out.get("reason", ""))
         tr = Path(cwd, 'main-tk.jsonl')
@@ -4920,6 +5262,7 @@ def main():
         run("post", dict(agent("sonnet", "medium", resp={"status": "async_launched", "agentId": "s1", "prompt": "p", "description": "t"}, cwd=cwd), session_id="tk", transcript_path=str(tr)), led)
         sub_tr("tk", "s1", "claude-sonnet-5-5", 0, 0, 500_000, 10_000)  # sonnet: 0.05 + 0.10 = $0.15 ; at opus: 0.10 + 0.20 = $0.30
         run("stop", {"session_id": "tk", "agent_id": "s1", "last_assistant_message": good}, led)
+        hand_back("tk", cwd, led, "s1")
         rows = [json.loads(l) for l in Path(led, "tk.jsonl").read_text().splitlines()]
         check("tokens: background row filled at SubagentStop", rows[-1].get("tokens") == 510_000 and rows[-1].get("usd") == 0.15 and rows[-1].get("status") == "done")
         out = run("receipt", {"session_id": "tk", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": False, "last_assistant_message": "done."}, led)
@@ -4982,6 +5325,7 @@ def main():
         sub_tr("rp", "rp1", "claude-sonnet-5-5", 0, 0, 0, 100_000, calls=1)  # one call written so far: $1.00
         for aid in ("rp1", "rp2"):  # rp2: a one-call agent whose transcript is not written yet
             run("stop", {"session_id": "rp", "agent_id": aid, "last_assistant_message": good}, led)
+        hand_back("rp", cwd, led, "rp1", "rp2")
         rows = [json.loads(l) for l in Path(led, "rp.jsonl").read_text().splitlines()]
         early = (rows[-2].get("tokens"), rows[-1].get("tokens"))
         sub_tr("rp", "rp1", "claude-sonnet-5-5", 0, 0, 0, 200_000, calls=2)  # the last message lands: $2.00
@@ -5175,9 +5519,9 @@ def main():
         check("gate: auto survives the task end, no question", allowed(run("pre", p1, led)))
         # parallel cap on background spawns (budget off so only the cap applies)
         Path(cwd, "CLAUDE.md").write_text("## abofles overrides\n- Agents = off\n")
-        for i in range(3):
-            run("post", dict(p1, tool_response={"status": "async_launched", "agentId": f"bg{i}", "prompt": "p", "description": "t"}), led)
         pb = dict(p1, tool_input=dict(p1["tool_input"], run_in_background=True))
+        for i in range(3):
+            run("post", dict(pb, tool_response={"status": "async_launched", "agentId": f"bg{i}", "prompt": "p", "description": "t"}), led)
         check("gate: 4th background agent denied (Parallel = 3)", "3 background agents are already running" in reason(run("pre", pb, led)))
         check("gate: a sync agent is not blocked by the parallel cap", pc_free(run("pre", p1, led)) is None)
         Path(cwd, "CLAUDE.md").unlink()
@@ -5385,7 +5729,7 @@ def main():
         check("main: second agent of the same task -> no line", "main:" not in ctx(out))
         json.dump(dict(json.loads(Path(state, "ml.json").read_text()), inflight=0, spawns_since_receipt=0), open(Path(state, "ml.json"), "w"))
         out = run("pre", dict(agent("haiku", "low", prompt="abofles: Unit Test / Read · T2\nq\nLine cap: 40", cwd=cwd), session_id="ml", transcript_path=str(trm)), led)
-        check("main: 🟡 task on Opus·High -> suggest Sonnet·Medium with the current setting", 'main: suggest Sonnet 5.5 · Medium for this 🟡 Normal task (now Opus 5.5 · High). Switch in the model picker, or say "keep".' in ctx(out) and "print this line next" in ctx(out))
+        check("main: 🟡 task on Opus·High -> suggest Sonnet·Medium with the current setting", 'main: suggest Sonnet 5.5 · Medium for this 🟡 Normal task (now Opus 5.5 · High). Switch in the model picker.' in ctx(out) and "keep" not in ctx(out) and "print this line next" in ctx(out))
         run("post", dict(agent("haiku", "low", prompt="abofles: Unit Test / Read · T2\nq\nLine cap: 40", resp=good, cwd=cwd), session_id="ml", transcript_path=str(trm)), led)
         mg = json.loads(Path(state, "ml.json").read_text()).get("guide") or {}
         check("guide: state carries root, ctx, task and the main suggestion for the band",
@@ -6202,8 +6546,11 @@ def main():
         run("stop", {"session_id": "ba6", "agent_id": "bj6", "last_assistant_message": "Understood."}, led)
         check("gate reply: the same stub from a background judge stays locked", gstate("ba6").get("judge_ok", 0) == 0 and any("no VERDICT" in w for w in next(r for r in ledrows("ba6") if r.get("agent_id") == "bj6").get("warnings") or []))
         exreply = lambda ex_: "STATUS: done\nCONFIDENCE: high\nQUESTION: q\nWHY: w\nOPTIONS:\n- A — means: m · then: t · pick when: p\nRECOMMEND: A — r\nEXPLAIN:" + ex_
+        handoff = lambda n=1: "STATUS: done\nCONFIDENCE: high\n" + "".join(f"VERDICT: HANDOFF\nQUESTION: judged {i}?\nEVIDENCE:\n- a.md:1 — x\nWHY: w\n" for i in range(n))  # an Explainer unlocks only what a Judge passed on (batch 9, review 8)
+        run("post", jpa("ba7", handoff(), "abofles:abofles-judge", "Judge", 3), led)
         out = run("post", jpa("ba7", exreply("\n• A: m → t"), "abofles:abofles-explainer", "Explain", 3), led)
         check("gate reply: an explainer with an EXPLAIN unlocks", gstate("ba7").get("judge_ok") == 1)
+        run("post", jpa("ba7", handoff(), "abofles:abofles-judge", "Judge", 3), led)
         out = run("post", jpa("ba7", exreply(""), "abofles:abofles-explainer", "Explain", 3), led)
         check("gate reply: an explainer with a QUESTION but no EXPLAIN unlocks (EXPLAIN is optional)", gstate("ba7").get("judge_ok") == 2 and "stays locked" not in ctx(out))
         out = run("post", jpa("ba7", "Understood, I will explain it.", "abofles:abofles-explainer", "Explain", 3), led)
@@ -6214,6 +6561,7 @@ def main():
             setst(sx_, gate="auto")
         numq = ("STATUS: done\nCONFIDENCE: high\nQUESTION 1 [IDMS file]: How should the reader read the file?\nWHY: w\nOPTIONS:\n- A — means: m · then: t · pick when: p\nRECOMMEND: A — r\n"
                 "QUESTION 2: Who reviews it?\nWHY: w2\nOPTIONS:\n- B — means: m · then: t · pick when: p\nRECOMMEND: B — r")
+        run("post", jpa("bq1", handoff(2), "abofles:abofles-judge", "Judge", 4), led)
         out = run("post", jpa("bq1", numq, "abofles:abofles-explainer", "Explain", 4), led)
         check("gate reply: an explainer with `QUESTION 1 [tag]:` and `QUESTION 2:` unlocks one question each, no stub warning", gstate("bq1").get("judge_ok") == 2 and "no QUESTION line" not in ctx(out))
         check("judge_fields / explainer_blocks: numbered, tagged and bold QUESTION lines parse; QUESTIONS: does not",
@@ -7713,6 +8061,7 @@ def main():
         check("pane: SubagentStop refreshes the payload: live empties, the row is graded", pn_["spawns"]["live"] == [] and pn_["spawns"]["rows"][-1]["status"] == "done" and pn_["spawns"]["rows"][-1]["confidence"] == "medium")
         check("pane: totals count every row; with no transcripts tokens and usd are 0", pn_["spawns"]["totals"]["spawns"] == 2 and pn_["spawns"]["totals"]["tokens"] == 0)
         # Receipt place = pane (the default with the mod): the Stop asks for the receipt recorded by memo.py receipt, and the recorded one closes the task
+        hand_back(ps, pd, led, "bgagent1")
         out_ = run("receipt", {"session_id": ps, "cwd": pd, "stop_hook_active": False, "last_assistant_message": "Done, tests pass."}, led)
         rs_ = (out_ or {}).get("reason", "")
         check("receipt place pane: the Stop asks for the receipt recorded by one command (memo.py receipt, a heredoc), not printed", "do NOT print" in rs_ and "memo.py" in rs_ and "receipt --session" in rs_ and "<<'EOF'" in rs_ and "🧾 **" in rs_ and "plain markdown" not in rs_)
@@ -8369,6 +8718,7 @@ def main():
         check("qgate (review): ... so does one whose option carries it", "question gate" in reason(run("qgate", qbox("sr2", "Abo Fles agent budget: raise it to 6?", opts=("Raise to 6", "Raise and deploy to prod")), led)))
         check("qgate (review): ... the plain budget question (budget words, numbers) still goes straight through", run("qgate", qbox("sr2", "Abo Fles agent budget: this task hit 5 agents. Raise it to 8, or finish in the main session?", opts=("Raise to 8", "Finish in main session")), led) is None)
         stx_ = {"task_started": now_ - 10}
+        SR.apply_gate_reply(stx_, "VERDICT: HANDOFF\n" + "".join(f"QUESTION {i}: Question number {i} here?\n" for i in range(1, 21)), "judge", tier=3)
         SR.apply_gate_reply(stx_, "VERDICT: ASK\n" + "".join(f"QUESTION {i}: Question number {i} here?\n" for i in range(1, 21)) + "EXPLAIN: x", "explainer")
         check("gate reply (review): an explainer reply with 20 QUESTION lines unlocks 4 at most (one full AskUserQuestion box)", stx_.get("judge_ok") == 4)
         stx_ = {"task_started": now_ - 10}
@@ -8393,10 +8743,10 @@ def main():
         SR.apply_gate_reply(stx_, j3_, "judge", tier=3, agent="j1")
         SR.apply_gate_reply(stx_, "QUESTION 1: a?\nQUESTION 2: b?\nEXPLAIN: x", "explainer", agent="e1")
         u1_ = stx_.get("judge_ok")
-        stx_["judge_ok"], stx_["round_asked"] = 1, 2  # the box asked both; a SendMessage to the explainer unlocked one for the third
+        stx_["judge_ok"], stx_["round_asked"] = 1, 2  # a box asked two (the explainer's reply unlocked all three judged, batch 9 E6); one unlock is left for the third
         SR.apply_gate_reply(stx_, "QUESTION 1: a?\nQUESTION 2: b?\nQUESTION 3: c?\nEXPLAIN: x", "explainer", agent="e1")
         check("gate reply: an explainer that answers a SendMessage with all its questions again unlocks none already asked or unlocked (DCMP 2026-11-09: a stale 'still unasked' Stop)",
-              u1_ == 2 and stx_.get("judge_ok") == 1 and SR.gate_remaining(stx_) == 1)
+              u1_ == 3 and stx_.get("judge_ok") == 1 and SR.gate_remaining(stx_) == 1)
         SR.apply_gate_reply(stx_, j3_, "judge", tier=3, agent="j1")
         check("gate reply: a Judge that replies again replaces its count of passed-on questions (3, not 6)", SR.gate_remaining(stx_) == 1 and stx_["judged_by"] == {"j1": 3})
         check("similar (review): both ways — an old question plus a new ask is no re-ask; a rewording is",
@@ -8687,6 +9037,7 @@ def main():
         close_p5_tests(check)
         close_8a_tests(check)
         close_8b_tests(check)
+        batch9_tests(check)
 
     print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
     sys.exit(1 if fails else 0)

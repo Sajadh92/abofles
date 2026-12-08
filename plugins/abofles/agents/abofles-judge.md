@@ -28,6 +28,7 @@ EXPLAIN: <ASK only, optional, ≤ 15 lines. Only what OPTIONS does not already s
 ## Rules
 
 - `ANSWERED` only when the evidence decides it, not when you merely have an opinion. A rule in code, a test that asserts it, a comment, a doc, a Jira acceptance criterion given in the prompt, or a memo decision all count. State the answer and cite the line.
+- Several questions: one block per question, each with its own `VERDICT:` line, then `QUESTION <n>: …` and the rest of its fields. Never a numbered list under one QUESTION, never JSON: the hook counts the `QUESTION` lines to know how many the session may ask. A `QUESTIONS: <n>` line (an old form) counts no further than the numbered lines under its QUESTION.
 - Tier **T1–T2** (the prompt says so): never `HANDOFF`. If not answered, write the full `ASK` block yourself.
 - Tier **T3–T4**: if not answered, return `HANDOFF` with QUESTION, EVIDENCE and WHY only — an Explainer with a stronger model writes the options from your evidence. Do not write OPTIONS/RECOMMEND/EXPLAIN.
 - Plain words: no internal names without a gloss (`TemplateCapabilities.CanRun` → "the check that decides who may run a template"). The user reads the QUESTION and the labels, not the code.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Batch 8C checks: bill.py, status.py, overrides.py, topic.py, claims.py, gen_matrix.py and hooks/run.py.
+"""Batch 8C checks: bill.py, status.py, overrides.py, topic.py, claims.py, gen_matrix.py and hooks/run.py; memo.py receipt and list (E4, E18).
 
     python3 scripts/test_scripts_b8.py      prints one line per failed check, then ALL PASS (exit 0) or N FAILED (exit 1)
 
@@ -7,6 +7,7 @@ Temp folders only: HOME, the ledgers, the states and the last-good copy all poin
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -199,6 +200,148 @@ shutil.rmtree(Path(TMP, "lg"))
 (hd / "abofles_hook.py").write_text(BROKEN_SAVE)
 subprocess.run([sys.executable, str(hd / "run.py")], capture_output=True, text=True, env=ENV)
 check("5 run.py: with no last-good yet, a broken save during the run creates none", not lg.exists())
+
+# E4. memo.py receipt: a receipt in a near form is put in the arrow form and recorded; prose is refused, the missing fields named
+sys.path.insert(0, str(HOOKS))
+import abofles_hook as H  # noqa: E402
+RP = Path(TMP, "rproj")
+RP.mkdir()
+
+
+def rsession(n):
+    sid = f"{n:08x}-0000-4000-8000-000000000000"
+    Path(TMP, "st", f"{sid}.json").write_text(json.dumps({"root": str(RP), "started": int(time.time()), "task_started": int(time.time()), "spawns_since_receipt": 1, "last_prompt_ts": 1}))
+    return sid
+
+
+def receipt(n, text):
+    """(the run, the stored receipt's text, the session's Journal) of `memo.py receipt` in a fresh session with one agent started."""
+    sid = rsession(n)
+    r = run("memo.py", "receipt", "--session", sid, stdin=text, cwd=RP)
+    return r, (H.load_state(sid).get("receipt_saved") or {}).get("text") or "", H.sess_read(str(RP), sid)["Journal"]
+
+
+# the four inputs that were refused in real sessions (line for line; the projects' own words replaced)
+REFUSED = {
+    "no 🧾 line, `done: x` lines": """done: step 6 built (16 routes list/edit/check/publish, snapshot), 1132 tests pass, docs 04 v0.9 + 03 notes + README, PDFs rebuilt; not committed
+why: step 6 per plan step6-plan.md
+check: verifier PASS 1124→1132 after fixes; QA code flows PASS; re-check: direct case PASS, cross case h4/h5 + h7/h8 FAIL (owner call)
+workflow: Plan ✓ · Work A,B,C,D ✓ · Verify ✓ · QA ✓ · Security ✗ (cross case open) · fix ✓ · docs ✓
+open: owner choice on cross case (drop vs generic+limit vs accept); low: list counts locked, Changed() echoes locked cells; 6 «اقتراح» rows review
+next: fix cross case per owner choice, then commit/push on ask""",
+    "own header, `- done: x` lines": """🧾 **Receipt** · step 6
+- done: step 6 built (16 routes list/edit/check/publish, snapshot), 1132 tests pass, docs 04 v0.9 + 03 notes + README, PDFs rebuilt; not committed
+- why: step 6 per plan step6-plan.md
+- check: verifier PASS; QA code flows PASS; re-check direct case PASS, cross case h4/h5 + h7/h8 FAIL (owner call)
+- workflow: Plan ✓ · Work A,B,C,D ✓ · Verify ✓ · QA ✓ · Security ✗ cross case open · fix ✓ · docs ✓
+- open: owner choice on cross case; low: list counts locked, Changed() echoes locked cells; 6 «اقتراح» rows review
+- next: fix cross case per owner choice, then commit/push on ask""",
+    "own header, `- `done`: x` lines": """🧾 **Abo Fles** · 1 Agent (Plan Fable 5.2 · Medium)
+- `done`: icon round 6: study and three icons in design/v6
+- `why`: user rejected round 5 and asked for another idea
+- `check`: preview.png viewed by the main session
+- `open`: owner picks an icon
+- `next`: owner's choice""",
+    "own header, arrows, no `open`": """🧾 **Abo Fles** · 1 Agent
+- `done` → Boards 4 v77 + 5 v16, tag «قبل» is now «بعد» (owner picked); republished (v51, v27); commit on origin/main
+- `workflow` → change · Normal → Work
+- `check` → tag rendered uncut on Board 4 in the browser
+- `next` → owner review""",
+}
+for n, (name, text) in enumerate(REFUSED.items(), 1):
+    r, stored, journal = receipt(0xE4000000 + n, text + "\n")
+    check(f"E4 receipt ({name}): recorded, exit 0", r.returncode == 0 and "receipt recorded" in r.stdout)
+    src = [l for l in text.splitlines() if not l.startswith("🧾")]
+    want = [f"- `{f}` → " for f in H.RC_FIELDS if any(l.lstrip("- `").startswith(f) for l in src)]
+    check(f"E4 receipt ({name}): stored in the arrow form under a 🧾 line", stored.startswith("🧾 ") and len(want) >= 4 and all(sum(l.startswith(w) for l in stored.splitlines()) == 1 for w in want))
+    rc = H.parse_receipt(stored) or {}
+    value = {m.group(1): m.group(2) for m in (re.match(r"[- `]*(\w+)`?(?::| →) (.+)$", l) for l in src)}
+    check(f"E4 receipt ({name}): every field keeps its words", len(value) >= 4 and all(rc.get(k) == v for k, v in value.items()))
+    check(f"E4 receipt ({name}): the memo's Journal has it", journal.count("done: " + rc.get("done", "?")[:15]) == 1)
+    check(f"E4 receipt ({name}): `open` is the given one, else none", rc.get("open") == ("none" if n == 4 else value.get("open")))
+    if n == 1:
+        check("E4 receipt: with no 🧾 line the task's computed header comes first", stored.startswith("🧾 **1 Agent ·") and len(stored.splitlines()) == 7)
+    if n == 4:
+        check("E4 receipt: the added `open` stands before `next`", [l.split("`")[1] for l in stored.splitlines()[1:]] == ["done", "workflow", "check", "open", "next"])
+
+for n, (name, text, code, names) in enumerate((
+        ("plain prose", "I fixed the cap and all the tests pass now. Nothing is open.", 2, ["`done`", "`check` or `why`", "`open`"]),
+        ("prose with one field word", "I ran it all.\nNext: deploy on Monday.", 2, ["`done`", "`check` or `why`", "`open`"]),
+        ("`done:` alone", "Done: I fixed the cap.", 2, ["`check` or `why`", "`open`"]),
+        ("empty", "", 2, ["`done`"]),
+        ("own header, `done` and `open` only", "🧾 **Receipt**\n- `done` → x\n- `open` → none", 3, ["`check` or `why`"]),
+        ("open items under another name are never replaced by none", "🧾 **Abo Fles** · x\n- `done` → x\n- `check` → y\n- `open items` → owner decision: cap?", 2, ["`open`"]),
+), 1):
+    r, stored, journal = receipt(0xE4100000 + n, text)
+    first = r.stdout.split("Record it again")[0]
+    miss = first.partition("missing: ")[2].rstrip(". ")
+    check(f"E4 receipt ({name}): refused, exit {code}, nothing stored", r.returncode == code and not stored and not journal)
+    check(f"E4 receipt ({name}): names exactly what is missing", miss.startswith(names[0]) if name == "empty" else miss.split(", ") == names)
+    check(f"E4 receipt ({name}): prints the form with the task's 🧾 line", any(l.startswith("🧾 **1 Agent ·") for l in r.stdout.splitlines()) and "\n- `done` → <" in r.stdout and "\n- `open` → <" in r.stdout)
+
+GOOD = "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` →\n  - check: the cap\n  - open: a file\n- `check` → ok\n- `open` → none"
+r, stored, _ = receipt(0xE4200001, GOOD)
+check("E4 receipt: a right receipt is stored as given (sub-bullets that look like fields too)", r.returncode == 0 and stored == GOOD)
+LONG = "🧾 **Receipt**\n- **Done:**\n" + "\n".join(f"  - file {i}" for i in range(14)) + "\n- **Check:** ok\n- **Open:** none"
+r, stored, _ = receipt(0xE4200002, LONG)
+check("E4 receipt: the model's own header over a long `done` list is recorded too", r.returncode == 0 and len((H.parse_receipt(stored) or {"items": {}})["items"].get("done", [])) == 14)
+NO_OPEN = GOOD.rsplit("\n", 1)[0]
+r, stored, _ = receipt(0xE4200003, NO_OPEN + "\n- `next` →\n  - owner review")
+check("E4 receipt: `open` → none is added inside the receipt, before `next` and its sub-bullets", r.returncode == 0 and (H.parse_receipt(stored) or {}).get("open") == "none" and stored.endswith("- `open` → none\n- `next` →\n  - owner review"))
+r, stored, _ = receipt(0xE4200004, GOOD + "\n\nAll tests pass.")
+check("E4 receipt: prose after a receipt that has its `open` changes nothing", r.returncode == 0 and (H.parse_receipt(stored) or {}).get("open") == "none")
+# an open item under another word is never recorded as `open` → none
+for n, (name, text) in enumerate(((f"{'own' if own else 'computed' if own is False else 'no'} header, {what}", head + "- `done` → x\n- `check` → y\n" + line)
+                                  for own, head in ((True, "🧾 **Abo Fles** · x\n"), (False, "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n"), (None, ""))
+                                  for what, line in (("`todo`", "- `todo` → migrate prod DB by hand"), ("`blocked`", "- `blocked` → waiting on owner: delete data?"), ("`follow-ups`", "- `follow-ups` → rotate the leaked key"),
+                                                     ("Still open:", "Still open: the owner must pick the cap before go-live"), ("prose", "\nI have NOT fixed it yet."))), 1):
+    r, stored, journal = receipt(0xE4300000 + n, text)
+    check(f"E4 receipt ({name}): refused, exit 2, names `open`, nothing stored", r.returncode == 2 and "missing: `open`." in r.stdout and not stored and not journal)
+
+# E18. memo.py list: at most 20,000 characters; a longer memo is read part by part
+LP = Path(TMP, "lproj")
+LP.mkdir()
+LSID = "e1800000-0000-4000-8000-000000000000"
+Path(TMP, "st", f"{LSID}.json").write_text(json.dumps({"root": str(LP), "started": int(time.time()), "last_prompt_ts": 1}))
+
+
+def decisions(n):
+    sec = H.memo_read(str(LP))
+    sec["Decisions"] = "\n".join(f"- 12-0{1 + i // 1000} {i // 60 % 24:02d}:{i % 60:02d} · by:you · question {i} about the «اقتراح» cap? → answer {i} " + "word " * 40 for i in range(n))
+    H.memo_write(str(LP), sec)
+    H.sess_write(str(LP), LSID, {"Now": "", "Journal": "", "Decisions": ""})
+
+
+lst = lambda *a: run("memo.py", "list", "--json", *a, "--session", LSID, cwd=LP)
+decisions(3)
+r = lst()
+small = json.loads(r.stdout) if r.returncode == 0 else {}
+check("E18: a small memo lists whole, every part a list, in compact JSON", all(isinstance(small.get(p), list) for p in ("items", "decisions", "sessions", "projects"))
+      and len(small["decisions"]) == 3 and r.stdout.count("\n") == 1 and '": ' not in r.stdout)
+decisions(140)
+whole = H.memo_apply(str(LP), "list", LSID, curator=True).value
+check("E18: (fixture) the memo is over 40 KB", len(json.dumps(whole, ensure_ascii=False)) > 40_000 and len(whole["decisions"]) == 140)
+r = lst()
+big = json.loads(r.stdout) if r.returncode == 0 else {}
+check("E18: a 40 KB memo lists in ≤ 20,000 chars and names the parts", 0 < len(r.stdout) <= 20_000 and big.get("counts") == {p: len(whole[p]) for p in ("items", "decisions", "sessions", "projects")}
+      and all(f"--part {p}" in big.get("hint", "") for p in big["counts"]))
+got, start, pages = [], 0, 0
+while start is not None and pages < 20:
+    r = lst("--part", "decisions", *(["--from", str(start)] if start else []))
+    page = json.loads(r.stdout) if r.returncode == 0 else {}
+    pages += 1
+    check(f"E18: page {pages} is ≤ 20,000 chars", 0 < len(r.stdout) <= 20_000)
+    got += page.get("decisions") or []
+    start = page.get("more_from")
+check("E18: --part decisions --from pages to the end, no row lost or repeated", 1 < pages < 20 and got == whole["decisions"])
+r = lst("--part", "sessions")
+page = json.loads(r.stdout) if r.returncode == 0 else {}
+check("E18: a part that fits has all its rows and no more_from", page.get("sessions") and len(page["sessions"]) == len(whole["sessions"]) and "more_from" not in page and "decisions" not in page)
+r = lst("--part", "decisions", "--from", "999")
+check("E18: --from past the end gives no rows and no more_from", r.returncode == 0 and json.loads(r.stdout).get("decisions") == [] and "more_from" not in r.stdout)
+for a in (["--part"], ["--part", "notes"], ["--from", "3"], ["--part", "items", "--from"], ["--part", "items", "--from", "x"], ["--part", "items", "--from", "-1"], ["--part=decisions"], ["--part", "items", "--from=3"], ["--part=items", "--from=3"], ["--part", "items", "--part", "sessions"]):
+    r = lst(*a)
+    check(f"E18: list {' '.join(a)}: usage + exit 2, no traceback", r.returncode == 2 and "usage" in r.stdout and "Traceback" not in r.stderr)
 
 shutil.rmtree(TMP, ignore_errors=True)
 if FAILS:
