@@ -4540,8 +4540,10 @@ def close_p5_tests(check):
         return w
     def fake_gh(name, body):
         b = Path(F.hh, "bin_" + name); b.mkdir(); g = b / "gh"
-        g.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$(dirname \"$0\")/argv\"\n" + body + "\n"); g.chmod(0o755)
+        g.write_text("#!/bin/sh\n[ \"$1\" = --warm ] && exit 0\nprintf '%s\\n' \"$@\" > \"$(dirname \"$0\")/argv\"\n" + body + "\n"); g.chmod(0o755)
+        warm.append(subprocess.run([str(g), "--warm"], capture_output=True, timeout=30).returncode == 0 and not (b / "argv").exists())  # macOS checks a new file at its first run: not inside gh's 2 s cap
         return g
+    warm = []
     try:
         # ── step 54: the five keys, with kind, options and default ──
         K = HM.OVERRIDE_KEYS
@@ -4615,6 +4617,8 @@ def close_p5_tests(check):
               all(b.returncode == 2 for b in bad) and (pw / "CLAUDE.md").read_text() == before)
 
         # ── step 57: Close PR check ──
+        fake_gh("warmed", "exit 1")
+        check("P5 PR check: the test's fake gh ran once (`--warm`: no work, no argv) before the checks with a time cap use it", warm == [True])
         W = repo("p5_pr")
         br = gitc(W, "symbolic-ref", "--short", "HEAD").stdout.strip()
         MM.GH = str(Path(F.hh, "no-such-gh"))
@@ -4993,6 +4997,285 @@ def batch9_tests(check):
         F.hrun("start", {"session_id": sc, "cwd": str(rq), "source": "compact"}); flags.append(HM.load_state(sc).get("agents_async"))
         F.hrun("start", {"session_id": sc, "cwd": str(rq), "source": "resume"}); flags.append(HM.load_state(sc).get("agents_async"))
         check("E12 (review 12): a reply that comes with its call, or a session started again, takes the flag back; a background launch or a compact does not", flags == [True, None, None, True, True, None])
+    finally:
+        if saved_home is None:
+            os.environ.pop("ABOFLES_CLAUDE_HOME", None)
+        else:
+            os.environ["ABOFLES_CLAUDE_HOME"] = saved_home
+        F.close()
+
+
+def batch10_tests(check):
+    """Fix backlog batch 10: `Fable by request` (the user's own words let a Work, Verify or reviewer agent run on Fable), `Context warn` (a warn-only mark
+    shows in the pane, no Stop block) and `Resume context` (after a break the block comes only when the work or the open items changed)."""
+    import contextlib
+    from datetime import datetime, timezone
+    F = _MemoFixture("batch10"); HM = F.HM
+    saved_home = os.environ.get("ABOFLES_CLAUDE_HOME")
+    ch = Path(F.hh, "claude-home"); ch.mkdir()
+    off_home = Path(F.hh, "claude-home-off"); off_home.mkdir()  # no settings, no plugin cache: no pane
+    (ch / "settings.json").write_text(json.dumps({"enabledPlugins": {"abofles-guide@claude-plugins": True}}))
+    os.environ["ABOFLES_CLAUDE_HOME"] = str(ch)  # the pane is on
+    try:
+        def call(fn, data):
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    fn(data)
+            except SystemExit:
+                pass
+            out = buf.getvalue().strip()
+            try:
+                return json.loads(out) if out else None
+            except ValueError:
+                return out
+        hso = lambda o: ((o or {}).get("hookSpecificOutput") or {}) if isinstance(o, dict) else {}
+        ctx = lambda o: hso(o).get("additionalContext", "")
+        blk = lambda o: (o or {}).get("reason", "") if isinstance(o, dict) and o.get("decision") == "block" else ""
+        HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
+        now = int(time.time())
+        root = F.mkroot()
+        n_ = [0]
+        def seed(r=None, **kw):
+            n_[0] += 1
+            sid = f"t{n_[0]:07d}-1111-2222-3333-444444444444"
+            HM.save_state(sid, {"started": now - 9000, "agents_at": now + 9, "root": str(r or root), "cwd": str(r or root), "gate": "auto", "task_started": now - 900, "turn_ts": now - 60.5, "sub_route": None, **kw})
+            return sid
+        say = lambda sid, text, r=None, **kw: ctx(call(HM.prompt, {"session_id": sid, "cwd": str(r or root), "prompt": text, **kw}))
+        stop_ = lambda sid, text="All done.", r=None, **kw: blk(call(HM.receipt, {"session_id": sid, "cwd": str(r or root), "last_assistant_message": text, **kw}))
+        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.5\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
+
+        # ── Fable by request: what counts as asking ──
+        # the wording corpus: one message per entry, `|` between them
+        yes = ("start a fable agent for the review|run a fable reviewer|a fable 5.2 review|who wrote this code use fable|why is it slow have fable check it|why aren't you using fable for the review"
+               "|منو كتب هذا الكود خلي فيبل يراجعه|ليش بطيء وخلي فيبل يشوفه|Fable|yes, Fable|Fable 5.2|review: fable, work: opus|fable does the work|no, fable|why opus? fable|instead use fable|use fable, no questions"
+               "|فيبل|نعم فيبل|الريفيو فيبل|فيبل للرفيو|المراجعة فيبل والشغل اوبس|هالمرة فيبل|لا، فيبل|ليش اوبس خلي فيبل|فيبل لا تسأل|فيبل ما اريد اسئلة"
+               "|use Fable for the review|Use Fable.|now work using fable not sub agent|use fable instead of opus|Fable please, not opus|no, use fable|not fable for the code but fable for the review"
+               "|don't use opus use fable|don't use it use fable|not opus, use fable|not opus, fable|why not use fable?|don't use fable. ok, use fable"
+               "|وفيبل يراجع|مو اوبس فيبل|لا تخلي اوبس خلي فيبل|ليش مو فيبل|خلي فيبل مو اوبس|لا خلي فيبل|غيّر الموديل الى فيبل|وبالفايبل|للفيبل|بعد ما تكمل خلي فيبل يراجع|بعد ما تخلص اعرضها لفيبل|اشتغل بفيبل بدون اي سب ايجنت"
+               "|من تكمل ارجع سوي تحليل وصلح المشاكل بالفيبل 5.2|بلانك وتحليلك ورفيوك خلي فيبل شغلك خلي اوبس قرائتك خليها سونت"
+               "|ورة متجمع الادلة اعرضها لفيبل يحلل ويخلي خطة للعمل وراها اوبس يشتغل وراها فيبل يراجع الشغل").split("|")
+        no = ("don't use fable|don’t use fable here|not fable|no fable|no more fable|without Fable please|never use the model fable|no need to use fable|do not run this with fable|use opus instead of fable|use opus, not `fable`"
+              "|fable: no|use fable? no, not fable|rather than fable, opus|stop using fable|ok enough with fable, back to opus|turn off fable|Fable no|fable is not needed|I do not want you to ever use Fable|use fable for the plan. no, not fable"
+              "|بدون فيبل|وبدون فيبل|مو فيبل|مو فيبل اوبس|مو ضروري فيبل|خلي اوبس مو فيبل|غير فيبل|لا تستخدم فيبل|متستخدم فيبل|ما اريد فيبل|ما اريد استخدم فيبل|ماريد فيبل|ما نحتاج فيبل|ماكو داعي لفيبل|لا حاجة لفيبل"
+              "|كافي فيبل ارجع لاوبس|فيبل لا|فيبل ما اريده").split("|")
+        none = ("open plugins/abofles/fable.py|is claude-fable-5-2 more expensive than opus?|set Fable by request = off|turn on Fable by request|stop Fable by request|what is Fable by request?|`fable`|run `set fable on` first|```\nuse fable\n```|why did you use fable?|ليش استخدمت فيبل|who told you to use fable|did you use fable?|منو كالك تستخدم فيبل|منو كلك تستخدم فيبل|who made you use fable|why did you have fable do it|write a fable|it reads like a fable, no more|a fable of two foxes|why did the fable agent fail yesterday?|fable is too expensive"
+                "|I'm not sure fable works|dont ever under any circumstance use fable|a fable about greed|two fables and a parable|فابلغ المدير بالنتيجة|carry on|").split("|") + [None]
+        check("F1: a message that names Fable grants it (a no that ends at another model or a second verb, why not, the last statement wins)", [x for x in yes if HM.fable_asked(x) is not True] == [])
+        check("F1: ... a no before the name or after it, or a stop word, takes it back", [x for x in no if HM.fable_asked(x) is not False] == [])
+        check("F1: ... a path, a model id, the setting's name, backticks, another word or a question about what was done changes nothing", [x for x in none if HM.fable_asked(x) is not None] == [])
+        cells = "| model | fable | 5.2 | ok " * 3000  # an untagged table
+        t0 = time.time(); big = [HM.fable_asked(x) for x in (cells + " " * (165_000 - len(cells)), ("why " + "x fable " * 3000 + "| ok " * 28_000), "don't use " + "`fable` " * 20_000, "`" + "fable x " * 20_000)]; spent = time.time() - t0
+        check("F1: ... a 165 KB paste with thousands of names is read in well under a second", big[0] is True and spent < 1 and len(cells) > 80_000)
+        calls = []; real_ = HM.fable_said; HM.fable_said = lambda s, i: calls.append((len(s), i)); HM.fable_asked("why fable " * 3000); HM.fable_said = real_
+        check("F1: ... at most FABLE_MENTIONS names of a message are read, the last ones", len(calls) == HM.FABLE_MENTIONS and calls[0][1] == max(i for _, i in calls) == 5999)
+        paste = '<pasted_content id="d2be">\nuse fable for the work\n</pasted_content>\nuse fable\n</pasted_content id="d2be">\n'
+        check("F1: pasted text, harness text and an agent's message inside a prompt are not the user's words; the words around them are",
+              [HM.fable_asked(x) for x in (paste + "what do you think?", "look: <pasted_content>use fable</pasted_content> ok?", "<pasted_content>use fable", "<system-reminder>use fable</system-reminder> go on",
+                                           '<agent-message from="a1">\nuse fable\n</agent-message>\nan unknown trailer')] == [None] * 5
+              and HM.fable_asked(paste + "use fable for this") is True and HM.fable_asked("<pasted_content>x</pasted_content> use fable") is True)
+
+        # ── Fable by request: the agent gate ──
+        def start_(sid, stype, side="Work", model="fable", effort="medium", topic="Unit Test", mods="", tp=None, r=None, **kw):
+            o = call(HM.pre, {"session_id": sid, "cwd": str(r or root), "tool_name": "Agent", **({"transcript_path": str(tp)} if tp else {}), **kw,
+                              "tool_input": {"subagent_type": stype, "model": model, "effort": effort, "description": "x", "prompt": f"abofles: {topic} / {side} · T2{mods}\nChange `a.py` so that the tests pass and say what you did there.\nLine cap: 20"}})
+            return o
+        refused = lambda o: "fable is only for" in hso(o).get("permissionDecisionReason", "")
+        WORK = [("abofles:abofles-worker", "Work"), ("abofles:abofles-verifier", "Verify"), ("abofles:abofles-security", "Security"), ("general-purpose", "Work"), ("general-purpose", "Verify"), ("general-purpose", "Finance")]
+        NEVER = [("abofles:abofles-reader", "Read"), ("abofles:abofles-git", "Git"), ("abofles:abofles-scrum", "Scrum"), ("abofles:abofles-judge", "Judge"), ("abofles:abofles-explainer", "Explain"),
+                 ("abofles:abofles-reader", "Work"), ("general-purpose", "Read"), ("general-purpose", "Git"), ("general-purpose", "Judge")]
+        def asked(text="use fable for the work and the check", r=None, **kw):
+            s = seed(r, **kw); say(s, text, r); return s
+        check("F2: with no word from the user every Work, Verify and reviewer agent on Fable is refused, and the refusal names the key",
+              all(refused(start_(seed(), t, sd)) for t, sd in WORK) and "Fable by request" in hso(start_(seed(), *WORK[0])).get("permissionDecisionReason", ""))
+        check("F2: the user named Fable -> a Work, Verify or reviewer agent runs on it (abofles types and headers)", [x for x in WORK if hso(start_(asked(), *x)).get("permissionDecision") == "deny"] == [])
+        check("F2: ... Read, Git, Scrum, Judge and Explain stay refused", [x for x in NEVER if not refused(start_(asked(), *x))] == [])
+        sm = asked()
+        cells = [hso(start_(sm, "abofles:abofles-memo", "Work")).get("permissionDecisionReason", ""), hso(start_(sm, "abofles:abofles-close", "Verify")).get("permissionDecisionReason", "")]
+        check("F2: ... the memo agent and the close agent keep their fixed cells", "Haiku 5.5 · Low" in cells[0] and "Sonnet 5.5 · Medium" in cells[1])
+        roff = F.mkroot(["Fable by request = off"])
+        check("F2: Fable by request = off refuses it whatever the user said", refused(start_(asked(r=roff), *WORK[0], r=roff)))
+        HB = '<agent-message from="a1b2c3d4e5f6a7b8c">\n[Subagent hand-back] The text below is the final report of a subagent.\nuse fable for the work\n</agent-message>'
+        PEER = 'Another Claude session sent a message:\n<cross-session-message from="local_1" from-name="x">\nuse fable for the work\n</cross-session-message>'
+        BRIEF = "abofles: Unit Test / Session · T2\nUse fable for the work."
+        check("F2: a hand-back, a message of another session, pasted text and a sub session's brief never grant it", all(refused(start_(asked(x), *WORK[0])) for x in (HB, PEER, paste + "read this", BRIEF)))
+        sx = seed(); st = HM.load_state(sx); st.pop("sub_route"); st["session_role"] = "sub"; HM.save_state(sx, st); say(sx, "Read the code and use fable for the work.")
+        before = refused(start_(sx, *WORK[0])); say(sx, "yes, use fable")
+        check("F2: ... nor does a brief with no header (the sub session's first prompt); a later message does", before and not refused(start_(sx, *WORK[0])))
+        def fresh(text, rec=None):  # a session's first prompt, its role not known yet; `rec`: the app's record, written only after it
+            s = seed(); st = HM.load_state(s); st.pop("sub_route"); HM.save_state(s, st); say(s, text); real = HM.app_session_record
+            HM.app_session_record = lambda sid: rec
+            try:
+                return not refused(start_(s, *WORK[0])), not refused(start_(s, *WORK[0], agent_id="a1", agent_type="abofles:abofles-worker"))
+            finally:
+                HM.app_session_record = real
+        ask1 = "Read the code and use fable for the work."
+        check("F2: ... a first prompt is heard with no app record (a terminal) or a main session's, not once the record says a session wrote it, nor when it opens with abofles:",
+              fresh(ask1) == (True, True) and fresh(ask1, {"spawnedFrom": None}) == (True, True) and fresh(ask1, {"spawnedFrom": {"sideSession": True}}) == (False, False)
+              and fresh("abofles: Unit Test / Work · T2\nuse fable for the work") == (False, False))
+        s = asked(); say(s, "no, do not use fable")
+        check("F2: the user takes it back -> refused again", refused(start_(s, *WORK[0])))
+
+        # ── Fable by request: how long it holds ──
+        s = asked(); say(s, "is claude-fable-5-2 more expensive than opus?")
+        check("F2: ... an unclear mention leaves it as it is", not refused(start_(s, *WORK[0])) and refused(start_(asked("open docs/fable.md"), *WORK[0])))
+        s = asked(); say(s, "and cover the empty list too")
+        check("F3: it holds over the user's next messages while no receipt came", not refused(start_(s, *WORK[0])))
+        def receipted():
+            s = asked(); st = HM.load_state(s); st["spawns_since_receipt"] = 1; HM.save_state(s, st); stop_(s, RCPT)
+            assert not HM.load_state(s).get("spawns_since_receipt")  # the receipt closed the task
+            return s
+        s = receipted(); after = refused(start_(s, *WORK[0])); say(s, HB); back = refused(start_(s, *WORK[0])); say(s, "thanks, go on")
+        check("F3: a receipt keeps it (a hand-back turn too), the first message typed after the receipt ends it", (after, back, refused(start_(s, *WORK[0]))) == (False, False, True))
+        s = receipted(); say(s, "now fable for the review again"); say(s, "and the docs")
+        check("F3: ... a message that names Fable again renews it", not refused(start_(s, *WORK[0])))
+        s = asked(); st = HM.load_state(s); HM.close_task(st, "session"); HM.save_state(s, st)
+        check("F3: a new session (/clear) ends it at once", refused(start_(s, *WORK[0])))
+        s = asked(); st = HM.load_state(s); st["close_on_prompt"] = True; HM.save_state(s, st); say(s, "next thing")
+        check("F3: with no receipt wanted, the message that closes the task ends it", refused(start_(s, *WORK[0])))
+
+        # ── Fable by request: typed while a turn runs (a queued_command row, no prompt hook) ──
+        def q_row(text, kind="human", side=False):
+            return json.dumps({"type": "attachment", "isSidechain": side, "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                               "attachment": {"type": "queued_command", "prompt": text, "commandMode": "prompt", "origin": {"kind": kind}}}, ensure_ascii=False) + "\n"
+        def queued(*rows, before=""):
+            tp = Path(F.hh, f"q{n_[0]}.jsonl"); tp.write_text(before); s = seed(transcript_path=str(tp)); say(s, "fix the cap", transcript_path=str(tp))
+            with open(tp, "a") as f:
+                f.write("".join(rows))
+            return s, tp
+        s, tp = queued(q_row("خلي فيبل يراجع"))
+        check("F4: a message typed while the turn runs grants it", not refused(start_(s, *WORK[0], tp=tp)))
+        say(s, HB, transcript_path=str(tp))
+        check("F4: ... and it holds in the hand-back turn after it", not refused(start_(s, *WORK[0], tp=tp)))
+        s, tp = queued(q_row("use fable")); say(s, HB, transcript_path=str(tp))
+        check("F4: ... also when no agent start read it in its own turn", not refused(start_(s, *WORK[0], tp=tp)))
+        check("F4: ... not a row of an agent, of a notification, of a side chain, a hand-back's text, or one from before the turn",
+              all(refused(start_(s, *WORK[0], tp=tp)) for s, tp in (queued(q_row("use fable", "coordinator")), queued(q_row("use fable", "task-notification")), queued(q_row("use fable", side=True)),
+                                                                    queued(q_row("<command-name>/x</command-name> use fable")), queued(before=q_row("use fable")), queued(q_row("use fable"), q_row("no, not fable")))))
+
+        s, tp = queued(q_row("use fable")); start_(s, *WORK[0], tp=tp); tp.unlink()
+        check("F4: the grant a message mid-turn gave is saved by the agent start that read it", HM.load_state(s).get("fable_user") and not refused(start_(s, *WORK[0], tp=tp)))
+        s, tp = queued(q_row("use fable")); st = HM.load_state(s); HM.fable_sync(st, str(tp)); one = st.pop("fable_user", None); HM.fable_sync(st, str(tp))
+        check("F4: ... each row is heard once (the cursor)", one and "fable_user" not in st and st["fable_scan"] == {"path": str(tp), "at": tp.stat().st_size})
+        s, tp = queued(q_row("use fable")[:60]); st = HM.load_state(s); HM.fable_sync(st, str(tp)); half = st.get("fable_user")
+        with open(tp, "a") as f:
+            f.write(q_row("use fable")[60:])
+        HM.fable_sync(st, str(tp))
+        check("F4: ... a row still being written is read when it is whole", not half and st.get("fable_user"))
+        s, tp = queued(q_row("use fable"))
+        check("F4: ... an agent's own Agent call reads no transcript for it", refused(start_(s, *WORK[0], tp=tp, agent_id="a1", agent_type="abofles:abofles-worker")) and not refused(start_(s, *WORK[0], tp=tp)))
+
+        # ── Fable by request: the notes ──
+        FIN = "Financial & Amount Calculations"
+        o = ctx(start_(asked(), "abofles:abofles-worker", topic=FIN))
+        check("F5: the route line handed back says User: Fable 5.2, and no off-cell note comes", "· User: Fable 5.2" in o and "Fable 5.2 · Medium" in o and "the cell is" not in o and "× the cell" not in o)
+        o = ctx(start_(asked(), "abofles:abofles-worker", topic=FIN, mods=" · User: Fable for the sums"))
+        check("F5: ... a User: modifier of the header is kept, not doubled", o.count("User: ") == 1 and "User: Fable for the sums" in o and "× the cell" not in o)
+        loud = ctx(start_(seed(), "abofles:abofles-reader", "Read", model="opus", topic=FIN))
+        quiet = ctx(start_(seed(), "abofles:abofles-reader", "Read", model="opus", topic=FIN, mods=" · User: Opus reads"))
+        tl = Path(F.hh, "said.jsonl"); tl.write_text(json.dumps({"type": "assistant", "message": {"id": "m1", "content": [{"type": "text", "text": f"🔍 `Read` → **{FIN}** · Opus 5.5 · Medium · Cap 20 · 🟡 Normal · User: Opus reads"}]}}) + "\n")
+        said = ctx(start_(seed(), "abofles:abofles-reader", "Read", model="opus", topic=FIN, tp=tl))
+        check("F5: a User: modifier (in the header or in the route line already printed) silences the off-cell note; without one it comes", "× the cell" in loud and "× the cell" not in quiet and "× the cell" not in said)
+
+        # ── Context warn ──
+        inst = Path(F.hh, "installed_plugins.json"); HM.INSTALLED_PLUGINS = inst
+        iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat().replace("+00:00", "Z")
+        record = lambda v, t=now - 86400: inst.write_text(json.dumps({"version": 2, "plugins": {"abofles-guide@x": [{"scope": "user", "version": v, "lastUpdated": iso(t)}]}}))
+        record("0.19.0")
+        usage = lambda n: json.dumps({"type": "assistant", "message": {"usage": {"input_tokens": 2, "cache_read_input_tokens": n - 2, "cache_creation_input_tokens": 0}}}) + "\n"
+        def pass_(s, n, r=None):
+            tp = Path(F.hh, f"cx-{s[:8]}.jsonl")
+            with open(tp, "a") as f:
+                f.write(usage(n))
+            return stop_(s, r=r, transcript_path=str(tp))
+        warned = lambda s: ((HM.load_state(s).get("guide") or {}).get("ctx") or {}).get("warned", "no key")
+        rc = F.mkroot(["Context marks = 200, 250, 300", "Context stop = 280"])
+        s = seed(rc); pass_(s, 150_000, rc); first = (pass_(s, 151_000, rc), warned(s))
+        out = pass_(s, 210_000, rc)
+        check("C1: Context warn = pane (the default): a warn-only mark blocks no Stop, the pane's data names it", first == ("", None) and (out, warned(s), HM.load_state(s)["context_warned_at"]) == ("", 200, 200))
+        seq = [(pass_(s, n, rc), warned(s)) for n in (220_000, 260_000)]
+        out = pass_(s, 285_000, rc)
+        check("C1: ... it stays, and moves up with the next mark; the Context stop mark still blocks the Stop and the pane line goes", seq == [("", 200), ("", 250)]
+              and "passed **280K tokens**" in out and "start no new work" in out and warned(s) is None)
+        check("C1: ... a mark above the stop is quiet again", (pass_(s, 305_000, rc), warned(s)) == ("", 300))
+        tp = Path(F.hh, f"cx-{s[:8]}.jsonl")
+        with open(tp, "a") as f:
+            f.write(usage(60_000))
+        st = HM.load_state(s); HM.refresh_guide(str(rc), st, s)
+        check("C1: ... a compacted context shows no passed mark, before the next Stop too, and the marks warn again", st["context_warned_at"] == 300 and st["guide"]["ctx"]["warned"] is None
+              and (pass_(s, 61_000, rc), warned(s)) == ("", None) and (pass_(s, 205_000, rc), warned(s)) == ("", 200))
+        s = seed(rc); out = pass_(s, 310_000, rc)
+        check("C1: one jump past the stop and a mark above it: the stop speaks, the mark shows in the pane at the next Stop", "passed **280K tokens**" in out and (pass_(s, 311_000, rc), warned(s)) == ("", 300))
+        rch = F.mkroot(["Context marks = 200, 250, 300", "Context stop = 280", "Context warn = chat"]); s = seed(rch)
+        check("C2: Context warn = chat prints the warning as before", "a warning only" in pass_(s, 210_000, rch) and warned(s) is None and pass_(s, 211_000, rch) == "")
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(off_home)
+        s = seed(rc); out = pass_(s, 210_000, rc); w = warned(s)
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(ch)
+        rg = F.mkroot(["Context marks = 200, 250, 300", "Guide = off"])
+        check("C2: pane with no pane installed (or with Guide = off, so no pane data) falls back to the chat warning", "a warning only" in out and w is None and "a warning only" in pass_(seed(rg), 210_000, rg))
+
+        old = []
+        for rec in (lambda: record("0.18.0"), lambda: record("0.9.9"), lambda: record("?"), lambda: record("0.19.0", now + 3600), lambda: inst.write_text("{}"), inst.unlink):
+            rec(); s = seed(rc); old.append("a warning only" in pass_(s, 210_000, rc) and warned(s) is None)
+        record("0.19.0"); s = seed(rc, agents_at=None); old.append("a warning only" in pass_(s, 210_000, rc))
+        check("C2: ... so does a pane mod older than 0.19.0, unknown, or installed after this session started", old == [True] * 7)
+        dev = Path(F.hh, "dev", "abofles-guide", ".claude-plugin"); dev.mkdir(parents=True); got_ = []
+        os.environ["CLAUDE_CODE_PLUGIN_DIRS"] = str(dev.parent.parent)
+        for v in ("0.18.0", "0.20.1", "1.0.0"):
+            (dev / "plugin.json").write_text(json.dumps({"version": v})); got_.append(HM.guide_mod_warns({}))
+        os.environ["CLAUDE_CODE_PLUGIN_DIRS"] = str(dev.parent); got_.append(HM.guide_mod_warns({})); os.environ.pop("CLAUDE_CODE_PLUGIN_DIRS")
+        check("C2: ... a mod run from CLAUDE_CODE_PLUGIN_DIRS goes by its own plugin.json", got_ == [False, True, True, True])
+
+        # ── Resume context ──
+        NOW = "Written   2026-12-01 10:00\nTask      cap the surcharge\nLeft      the tests\nNext      run the suite"
+        def project(*over):
+            r = F.mkroot(["Break = 15", "Memo agent = off", *over]); s = seed(r); F.put_sess(r, s, NOW); return r, s
+        def back(s, r, text="go on", **kw):
+            st = HM.load_state(s); st["last_activity"] = int(time.time()) - 3600; HM.save_state(s, st)
+            return HM.PANE_CONTEXT_NOTE in say(s, text, r, **kw)
+        def begin(s, r, src="startup"):
+            o = call(HM.start, {"session_id": s, "cwd": str(r), "source": src}); st = HM.load_state(s); st["gate"] = "auto"; HM.save_state(s, st); return HM.PANE_CONTEXT_NOTE in (o or "")
+        def own_receipt(s, r):
+            st = HM.load_state(s); st["spawns_since_receipt"] = 1; HM.save_state(s, st); stop_(s, RCPT, r)
+        other = "oth00000-1111-2222-3333-444444444444"
+        got = {}
+        for key in ("changes", "always"):
+            r, s = project(*([] if key == "changes" else ["Resume context = always"])); sent = begin(s, r); back(s, r); quiet = back(s, r); own_receipt(s, r)  # the first break: the guide line may differ from the start's
+            assert "the cap is in" in HM.session_memo_path(str(r), s).read_text()  # the receipt is in this session's memo: the block's text changed
+            got[key] = (sent, quiet, back(s, r))
+        check("R1: Resume context = changes (the default): the session's own receipt, then a break -> not sent again; always -> sent as before", got == {"changes": (True, False, False), "always": (True, False, True)})
+        r, s = project(); begin(s, r); stop_(s, r=r); same = back(s, r); m = HM.memo_read(str(r))
+        m["Needs you"] = f"1. [ ] 12-08 10:00 · owner decision: which cap? #0001 (s:{s[:8]} p:{HM.proj_tag(r)})"; HM.memo_write(str(r), m)
+        check("R1: a new open item in the memo since the last turn -> sent, once", (same, back(s, r), back(s, r)) == (False, True, False))
+        F.put_sess(r, other, NOW.replace("cap the surcharge", "the other thing"))
+        m = HM.memo_read(str(r)); m["Needs you"] += f"\n2. [ ] 12-08 10:05 · owner decision: which date? #0002 (s:{other[:8]} p:{HM.proj_tag(r)})"; HM.memo_write(str(r), m)
+        check("R1: another session's new item -> sent, once", (back(s, r), back(s, r)) == (True, False))
+        m = HM.memo_read(str(r)); m["Needs you"] += f"\n3. [ ] 12-08 10:06 · owner decision: which shop? #0003 (s:{other[:8]} p:{HM.proj_tag(r)})"; HM.memo_write(str(r), m)
+        say(s, "go on", r); own_receipt(s, r)
+        check("R1: another session's item that came while this session worked is not seen by its Stop, nor with its own receipt -> sent after the break, once", (back(s, r), back(s, r)) == (True, False))
+        m = HM.memo_read(str(r)); m["Needs you"] += f"\n4. [ ] 12-08 10:07 · owner decision: which colour? #0004 (s:{s[:8]} p:{HM.proj_tag(r)})"; HM.memo_write(str(r), m); stop_(s, r=r)
+        check("R1: ... this session's own item, written in its turn, is", back(s, r) is False)
+        rn = F.mkroot(["Break = 15", "Memo agent = off"]); sn = seed(rn); begin(sn, rn); own_receipt(sn, rn); first_ = back(sn, rn)
+        F.put_sess(rn, other, NOW); m = HM.memo_read(str(rn)); m["Needs you"] = f"1. [ ] 12-08 10:00 · owner decision: which date? #0001 (s:{other[:8]} p:{HM.proj_tag(rn)})"; HM.memo_write(str(rn), m); stop_(sn, r=rn)
+        check("R1: a session that started with no memo: its own receipt is no news, another session's item is", first_ is False and back(sn, rn) is True)
+        rh = F.mkroot(["Break = 15", "Memo agent = off"]); F.put_sess(rh, other, NOW); sh = seed(rh); begin(sh, rh); own_receipt(sh, rh)
+        check("R1: a session that started with only others' work: its own first Now is no news", back(sh, rh) is False)
+        F.put_sess(r, s, NOW.replace("run the suite", "ship it"))
+        check("R1: a Now written from outside the session -> sent; a hand-back after the break gets nothing", back(s, r, HB) is False and back(s, r) is True)
+        r, s = project(); starts = [begin(s, r, x) for x in ("startup", "resume", "clear", "compact")]
+        check("R2: every session start sends the block (startup, resume, clear, compact) and counts as the last send", starts == [True] * 4 and back(s, r) is False)
+        r, s = project(); F.put_sess(r, s, NOW.replace("10:00", "10:00 · from receipt")); begin(s, r); begin(s, r, "compact")
+        call(HM.postcompact, {"session_id": s, "cwd": str(r), "trigger": "manual", "compact_summary": "1. Primary Request and Intent:\n   Cap the refund.\n8. Current Work:\n   Writing the refund cap.\n9. Optional Next Step:\n   Test the refund cap.\n"})
+        wrote = "refund" in HM.sess_read(str(r), s)["Now"]
+        check("R2: the Now a compact writes is in Claude's summary already -> not sent after a break", wrote and back(s, r) is False)
+        r, s = project(); begin(s, r); unseen = lambda: HM.save_state(s, {k: v for k, v in HM.load_state(s).items() if k != "resume_seen"})
+        unseen(); back(s, r); unseen(); quiet = back(s, r); F.put_sess(r, s, NOW.replace("run the suite", "ship it")); unseen()
+        check("R2: a state from older hooks (no resume_seen) goes by the block's text as before", quiet is False and back(s, r) is True and HM.load_state(s).get("resume_seen"))
+        r, s = project(); begin(s, r); own_receipt(s, r); back(s, r)
+        check("R2: the pane's Resume card has the new data though nothing was sent", any("the cap is in" in x for x in HM.load_state(s)["pane"]["resume"]["last"]))
+        check("keys: the three keys, their options and defaults; an unknown value reads as the default",
+              [(HM.OVERRIDE_KEYS[k]["options"], HM.OVERRIDE_KEYS[k]["default"]) for k in ("Fable by request", "Context warn", "Resume context")] == [(["on", "off"], "on"), (["pane", "chat"], "pane"), (["changes", "always"], "changes")]
+              and [HM.select_override(str(F.mkroot([f"{k} = maybe"])), k) for k in ("Fable by request", "Context warn", "Resume context")] == ["on", "pane", "changes"])
     finally:
         if saved_home is None:
             os.environ.pop("ABOFLES_CLAUDE_HOME", None)
@@ -5473,7 +5756,9 @@ def main():
         Path(cwd, "CLAUDE.md").unlink()
         check("memo: removing `Resume = off` restores SessionStart(compact) block", "RESUME (context was just compacted)" in (run("start", {"session_id": "mm", "cwd": cwd, "source": "compact"}, led) or ""))
         stj = json.loads(stf.read_text()); stj["last_activity"] = int(time.time()) - 11 * 60; stf.write_text(json.dumps(stj))
+        Path(cwd, "CLAUDE.md").write_text("## abofles overrides\n- Resume context = always\n")  # nothing changed since the start's block: only `always` compares the text
         check("memo: removing `Resume = off` restores the away block", "abofles RESUME (the user was away 11 min)" in ctx(run("prompt", {"session_id": "mm", "cwd": cwd}, led)))
+        Path(cwd, "CLAUDE.md").unlink()
         _nm = run("start", {"session_id": "mm2", "cwd": state, "source": "startup"}, led) or ""
         check("memo: SessionStart with no memo -> no resume block (only the topic-lookup line)", "📍" not in _nm and "RESUME" not in _nm and all(l.startswith("abofles: topic lookup") for l in _nm.splitlines() if l.strip()))
         # agent gate: ask once, parse the answer, enforce the budget and the parallel cap
@@ -7886,7 +8171,8 @@ def main():
         HG.USER_CLAUDE_MD = Path(os.environ["ABOFLES_USER_CLAUDE_MD"]); put_md(pc, None)
         names = {k for k in HG.OVERRIDE_KEYS}
         check("OVERRIDE_KEYS: every simple key of overrides.md plus the three places, each with kind, options and default",
-              names >= {"Main session", "Session cap", "Context marks", "Receipt", "Break", "Agents", "Parallel", "Agent budgets", "Questions", "Language", "Guide", "Review gate", "Resume", "Pace", "Guide place", "Resume place", "Agents place"}
+              names >= {"Main session", "Session cap", "Context marks", "Receipt", "Break", "Agents", "Parallel", "Agent budgets", "Questions", "Language", "Guide", "Review gate", "Resume", "Pace", "Guide place", "Resume place", "Agents place",
+                        "Fable by request", "Context warn", "Resume context"}
               and all(v["kind"] in ("select", "number", "text", "list") and "default" in v and (v["kind"] == "select") == bool(v["options"]) for v in HG.OVERRIDE_KEYS.values())
               and all(HG.OVERRIDE_KEYS[k]["default"] == "pane" for k in ("Guide place", "Resume place", "Agents place")))
         forms = ["Unit Test / Work = haiku·medium", "Codebase Exploration & Onboarding / Read cap = 200", "Topic: Notifications & Messaging = T3", "Reviewers: FIN = finance, security, tester",
@@ -8113,13 +8399,13 @@ def main():
         mod(True)
         o_ = run("start", {"session_id": ps, "cwd": pd, "source": "compact"}, led)
         check("resume pane: startup/compact gives Claude the block as context only (no print-verbatim note)", isinstance(o_, str) and o_.count(HG.PANE_CONTEXT_NOTE) == 1 and "do not print it" in o_ and "📍 **Resume**" in o_ and "RESUME" not in o_ and "verbatim" not in o_)
-        away(); o_ = ctx(run("prompt", {"session_id": ps, "cwd": pd}, led))
+        put_md(pd, "- Resume context = always\n"); away(); o_ = ctx(run("prompt", {"session_id": ps, "cwd": pd}, led))
         check("resume pane: a prompt after a break gives Claude the block as context only (do-not-print prefix, as at start)", o_.count(HG.PANE_CONTEXT_NOTE) == 1 and "do not print it" in o_ and "📍 **Resume**" in o_ and "RESUME" not in o_ and "verbatim" not in o_)
         put_md(pd, "- Resume = off\n")
         o_ = run("start", {"session_id": ps, "cwd": pd, "source": "compact"}, led) or ""
         away(); o2_ = ctx(run("prompt", {"session_id": ps, "cwd": pd}, led))
         check("resume pane: Resume = off -> no note at all, at start or after a break", "📍" not in o_ and "resume context" not in o_ and "📍" not in o2_ and "RESUME" not in o2_)
-        put_md(pd, "- Resume place = output\n")
+        put_md(pd, "- Resume place = output\n- Resume context = always\n")
         o_ = run("start", {"session_id": ps, "cwd": pd, "source": "compact"}, led)
         check("resume output: Resume place = output -> today's print-verbatim note at start", isinstance(o_, str) and "abofles RESUME (context was just compacted)" in o_ and "verbatim, first in your reply" in o_ and HG.PANE_CONTEXT_NOTE not in o_)
         away(); o_ = ctx(run("prompt", {"session_id": ps, "cwd": pd}, led))
@@ -8225,7 +8511,8 @@ def main():
               and json.loads(r_.stdout)["files"]["user"] == str(uf) and {k["key"]: k for k in json.loads(r_.stdout)["keys"]}["Language"]["source"] == "user")
         check("overrides: no atomic leftovers (the .abofles-tmp file is renamed away)", not list(uf.parent.glob("*.abofles-tmp")) and not list(d1.glob("*.abofles-tmp")))
         bad = [({"Receipt": "everything"}, "Receipt"), ({"Receipt": "savings x"}, "Receipt"), ({"Break": "soon"}, "Break"), ({"Agents": "many"}, "Agents"), ({"Pace": "turbo"}, "Pace"),
-               ({"Agent budgets": "1, 2, 3"}, "Agent budgets"), ({"Context marks": "a, b"}, "Context marks"), ({"Nope": "1"}, "Nope"), ({"Language": "Ara\nbic"}, "Language")]
+               ({"Agent budgets": "1, 2, 3"}, "Agent budgets"), ({"Context marks": "a, b"}, "Context marks"), ({"Nope": "1"}, "Nope"), ({"Language": "Ara\nbic"}, "Language"),
+               ({"Fable by request": "yes"}, "Fable by request"), ({"Context warn": "band"}, "Context warn"), ({"Resume context": "off"}, "Resume context")]
         d6 = ovproj(); (d6 / "CLAUDE.md").write_text("## abofles overrides\n- Pace = fast\n"); b6_ = (d6 / "CLAUDE.md").read_bytes()
         rs_ = [ovrun(["set", "--scope", "project", "--cwd", str(d6)], {"set": dict(sets_, Parallel="4")}) for sets_, _ in bad]
         check("overrides set: invalid values (bad option, savings x, Break soon, Agents many, short budgets, non-numbers, unknown key, two lines) exit 2 with one line naming the key",
@@ -8278,7 +8565,7 @@ def main():
         check("README: ... and every COMPLEX_FORMS form (one row each)", len(form_marks) == len(HG.COMPLEX_FORMS) and all(re.search(r"^\| `" + re.escape(m), sec_, re.M) for m in form_marks))
         check("README: ... with defaults from the code, the pane editor, /abofles:pane and /abofles:history", all(f"| `{k}` |" in sec_ and (v["default"] in sec_ if v["default"] else True) for k, v in HG.OVERRIDE_KEYS.items()) and "/abofles:pane" in sec_ and "/abofles:history" in sec_ and "pane" in sec_.split("| `Main session`")[0])
         check("overrides.md: the six place forms are described and the form count matches the code", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
-              and f"Sixty-two forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 62)
+              and f"Sixty-five forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 65)
 
         # a receipt's Journal line keeps every field, and reads back
         rc_ = HG.parse_receipt("🧾 **1 Agent · 63K Tokens · $0.03**\n- `done` → the page\n- `why` → asked\n- `workflow` → Read ✓ · Work ✓\n- `check` → 181 pass\n- `open` → none\n- `next` → run /compact")
@@ -9038,6 +9325,7 @@ def main():
         close_8a_tests(check)
         close_8b_tests(check)
         batch9_tests(check)
+        batch10_tests(check)
 
     print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
     sys.exit(1 if fails else 0)

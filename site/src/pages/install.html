@@ -100,7 +100,7 @@
     <h2 id="trouble">Troubleshooting</h2>
     <ul>
       <li><strong>Agents start without a route line.</strong> Check the CLAUDE.md line above, then start a new session.</li>
-      <li><strong>An agent was refused.</strong> That's the hook doing its job: the message names the model and effort to pass. A missing <code>model</code> or <code>effort</code>, or Fable on a Read/Work/Verify agent, is always refused.</li>
+      <li><strong>An agent was refused.</strong> That's the hook doing its job: the message names the model and effort to pass. A missing <code>model</code> or <code>effort</code> is always refused. So is Fable on a Read agent, and on a Work or Verify agent unless you asked for Fable in your own message.</li>
       <li><strong>The pane shows an old version.</strong> Run <code>/reload-plugins</code> or press <strong>Reload</strong> on Home.</li>
       <li><strong>Still stuck?</strong> <a href="{{repo}}/issues" rel="noopener">Open an issue on GitHub</a> or send a DM to <a href="{{insta}}" rel="noopener">@abofles</a>.</li>
     </ul>

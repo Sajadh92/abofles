@@ -20,6 +20,7 @@ import {
   loadFolds,
   openPane,
   paneIsPlaced,
+  passedLine,
   plain,
   continueAfterCompact,
   noteCompact,
@@ -185,12 +186,14 @@ export const register: Register = on => {
     const openerRow = (g: Guide | null) => {
       const top = g?.items?.[0]
       const what = top ? `${top.p} ${words(top.text, 70)}` : g ? words(g.line.replace(/^\s*🧭\s*/, ''), 70) : ''
-      return (
+      const row = (
         <Box flexDirection="row" flexWrap="wrap" gap={1}>
           <Text>{what ? `Abo Fles · ${what}` : 'Abo Fles'}</Text>
           <Button key="pane" label="Open pane" variant="secondary" onPress={() => openPane($)} />
         </Box>
       )
+      const passed = g ? passedLine(g) : undefined // a passed context mark: the pane that says it is not up
+      return passed ? <Box flexDirection="column">{row}<Text dimColor>{passed}</Text></Box> : row
     }
     // The guide lives in the pane: the band stays empty while the pane is up, else one row that opens it.
     if (p !== null && p.places.guide === 'pane') return placed ? next(e) : openerRow(g)
@@ -204,7 +207,7 @@ export const register: Register = on => {
     const quiet = () => (wants && !placed && open !== false ? openerRow(g) : next(e))
     if (g === null || hideKeyOf(g) === (await getHiddenKey($))) return quiet()
     const v = viewOf(g)
-    if (v.done && !v.memo) return quiet()
+    if (v.done && !v.memo && !passedLine(g)) return quiet()
     const paneButton = p !== null ? <Button key="pane" label="Open pane" variant="secondary" onPress={() => openPane($)} /> : null
     return (
       <Box flexDirection="column">

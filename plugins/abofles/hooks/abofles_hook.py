@@ -689,10 +689,12 @@ OVERRIDE_KEYS = {
     "Session cap": {"kind": "number", "options": [], "default": ""},
     "Context marks": {"kind": "list", "options": [], "default": ", ".join(str(m) for m in (500, 600, 700, 750, 800, 850, 900, 950))},
     "Context stop": {"kind": "number", "options": [], "default": "500"},  # K tokens where the context watch stops the work, once (a mark of its own); the Context marks only warn and the work goes on; off = never stops
+    "Context warn": {"kind": "select", "options": ["pane", "chat"], "default": "pane"},  # where a warn-only context mark shows: pane = a line in the Abo Fles pane, the turn ends as usual; chat = a block Claude prints (it costs a turn); without the pane always chat
     "Receipt": {"kind": "select", "options": ["full", "short", "savings", "off"], "default": "full"},  # `savings` takes a threshold: `savings 30`
     "Break": {"kind": "number", "options": [], "default": "10"},  # minutes; `off` = never
     "Agents": {"kind": "select", "options": ["ask", "auto", "off"], "default": "ask"},  # or a fixed number N
     "Matrix": {"kind": "select", "options": ["quality", "economy"], "default": "quality"},  # quality: Opus writes, plans and analyses, Haiku/Sonnet read and verify; economy: the cells before 2.6 (Sonnet writes most code)
+    "Fable by request": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: a Work, Verify or reviewer agent may run on Fable after the user names it in their own message, until their first message after a receipt; off: Fable only analyses and plans
     "Parallel": {"kind": "number", "options": [], "default": "3"},
     "Sub sessions": {"kind": "number", "options": [], "default": "3"},  # open (not archived) sub sessions one session may have started; at the cap start_session is refused; off = no cap
     "Session routing": {"kind": "select", "options": ["on", "warn", "off"], "default": "on"},  # the start_session gate: on refuses a fresh start off its Session cell, warn only notes it, off says nothing
@@ -711,6 +713,7 @@ OVERRIDE_KEYS = {
     "Judge notes": {"kind": "select", "options": ["critical", "sensitive", "off"], "default": "critical"},  # which Judge answers also go to Needs you: critical = 🔴 only, sensitive = 🟠 too, off = none; all stay in the Decisions
     "Resume": {"kind": "select", "options": ["session", "project", "all", "off"], "default": "project"},
     "Pace": {"kind": "select", "options": ["normal", "fast"], "default": "normal"},
+    "Resume context": {"kind": "select", "options": ["changes", "always"], "default": "changes"},  # after a break: changes = the resume block goes to Claude only when its work or open items changed since this session last saw them; always = whenever the block's text differs from the last one sent
     "Guide place": {"kind": "select", "options": ["pane", "band"], "default": "pane"},
     "Resume place": {"kind": "select", "options": ["pane", "output"], "default": "pane"},
     "Agents place": {"kind": "select", "options": ["pane", "output"], "default": "pane"},
@@ -1028,13 +1031,19 @@ def reset_task(st):
 def close_task(st, why):
     """End the task — only a printed receipt (or the next real prompt, when no receipt is wanted) calls this. A spent
     nudge, a question to the user or a compact leave the task open. `why`: receipt, prompt or session (a new session or /clear). A Judge's round with
-    questions still to ask goes on into the next task (its Explainer may reply after the receipt), once: never a spent round, never over two tasks."""
+    questions still to ask goes on into the next task (its Explainer may reply after the receipt), once: never a spent round, never over two tasks.
+    A receipt keeps the user's Fable request until their next message (fable_hear: the next receipt may close one step of the job); any other end drops it."""
     left = why != "session" and not st.get("judged_carry") and gate_remaining(st)
     reset_task(st)
     if left:
         st["judged_ts"], st["judged_carry"] = st["task_started"], True
     st.pop("receipt_owed", None)
     st.pop("close_on_prompt", None)
+    if why == "receipt":
+        st["fable_end"] = time.time()
+    else:
+        st.pop("fable_user", None)
+        st.pop("fable_end", None)
 
 
 CONTEXT_MARKS = (500, 600, 700, 750, 800, 850, 900, 950)  # thousands of tokens: each one warns
@@ -1076,6 +1085,39 @@ def context_k(w):
 def context_stops(cwd, mark):
     """Whether passing `mark` (K tokens) stops the work — only the Context stop mark does — or only warns."""
     return mark == context_stop(cwd)
+
+
+GUIDE_WARNED_FROM = (0, 19, 0)  # the first abofles-guide that shows a passed context mark (guide data ctx.warned)
+
+
+def guide_mod_warns(st):
+    """True when the abofles-guide mod this session loaded shows a passed context mark: Claude Code's install record names GUIDE_WARNED_FROM or newer,
+    installed before this session's process started (st agents_at: a session open during an update keeps the older mod until a restart). A mod that
+    runs from CLAUDE_CODE_PLUGIN_DIRS has no record: its own plugin.json says. Anything unknown is False: the chat warns, as before."""
+    new = lambda v: bool(v) and tuple(int(n) for n in re.findall(r"\d+", str(v))[:3]) >= GUIDE_WARNED_FROM
+    try:
+        for d in os.environ.get("CLAUDE_CODE_PLUGIN_DIRS", "").split(os.pathsep):
+            for p in (Path(d), Path(d) / "abofles-guide") if d else ():
+                f = p / ".claude-plugin" / "plugin.json"
+                if p.name == "abofles-guide" and f.exists():
+                    return new(json.loads(f.read_text()).get("version"))
+        rows = [r for k, v in (json.loads(INSTALLED_PLUGINS.read_text()).get("plugins") or {}).items() if k.startswith("abofles-guide@") for r in v]
+        return bool(rows and st.get("agents_at")) and all(new(r.get("version")) and entry_ts({"timestamp": r.get("lastUpdated") or r.get("installedAt")}) <= st["agents_at"] for r in rows)
+    except Exception:
+        return False
+
+
+def context_warn(cwd, st):
+    """Where a warn-only context mark shows: `pane` (a line in the Abo Fles pane and its band, no Stop block) or `chat` (the block). `chat` too when
+    nothing would show it: the abofles-guide mod is off, unknown or too old (guide_mod_warns), or `Guide = off` (the line is part of the guide's data)."""
+    return select_override(cwd, "Context warn") if pane_enabled() and guide_on(cwd) and guide_mod_warns(st) else "chat"
+
+
+def context_warned(cwd, st, tokens):
+    """The warn-only mark (K) the pane's Context line names, or None: `Context warn = chat`, no mark passed, the stop mark (the chat said it), or a
+    context that a compact made smaller than the mark."""
+    w = st.get("context_warned_at") or 0
+    return w if w and tokens >= w * 1000 and not context_stops(cwd, w) and context_warn(cwd, st) == "pane" else None
 
 
 # ── Guide: what to do next, computed from the ledger, the memo, the state and the context size ───────────────
@@ -1441,7 +1483,7 @@ def refresh_guide(root, st, sid):
                 "left": max(0, budget - budget_used(st)) if budget is not None else None, "raised": (st.get("budget_raise") or {}).get("n", 0)}
     auto = memo_on_compact(root) == "auto"
     st["guide"] = {"line": line, "ts": int(time.time()), "root": root, "items": items,
-                   "ctx": {"tokens": tk, "mark": nxt, "auto": auto} if tk is not None else None,
+                   "ctx": {"tokens": tk, "mark": nxt, "auto": auto, "warned": context_warned(root, st, tk)} if tk is not None else None,
                    # a compact ran and the transcript has no size yet: the engine writes the boundary row after SessionStart and PostCompact. The mod fills in the engine's own figure.
                    "ctx_wait": {"marks": list(context_marks(root)), "auto": auto} if tk is None and st.get("ctx_precompact") is not None else None,
                    "task": task, "main": main_hint_short(st, root, sid) if work_spawns(st) else None, "all": guide_check_all(items, sid),
@@ -5234,6 +5276,7 @@ def postcompact(data):
         st = load_state(sid)
         if saved:
             st["memo_semantic_due"] = True
+            resume_seen_own(st, resume_seen_key(root, sid))  # the Now just written is the summary Claude already has
         remember_transcript(data, st)
         refresh_guide(root, st, sid)  # the context number and the Now in the pane: no turn ends with a compact
         save_state(sid, st)
@@ -5266,6 +5309,47 @@ PANE_CONTEXT_NOTE = "abofles: resume context (shown in the Abo Fles pane, do not
 def resume_key(block):
     """What makes two resume blocks the same: the text without its `· away N min` (that part changes every break)."""
     return hashlib.sha1(re.sub(r" · away [^·\n]*", "", block or "").encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def resume_seen_key(cwd, sid):
+    """Fingerprints of what the resume block tells Claude to act on (`Resume context = changes`): `own` this session's Now, Left, Next and open items;
+    `items` the other sessions' and projects' open items; `hint` the line about other sessions that a session with no Now of its own gets ("" = none). Not
+    the receipts, the dates, the tidy-up line or the guide. None when the memo cannot be read."""
+    h = lambda x: hashlib.sha1(json.dumps(x, ensure_ascii=False, default=str).encode("utf-8", "replace")).hexdigest()[:16]
+    item = lambda l: re.sub(r"^\s*\d+\.\s*", "", l)  # its number may move, the item stays the same
+    try:
+        d = resume_data(cwd, sid) or {}
+        mine = d.get("open_own") or []
+        rows, more = d.get("elsewhere") or ((), 0)
+        away = sorted([name, index_field(line, "task") or "", index_field(line, "next") or "", n, first or ""] for name, _, line, n, first in rows)
+        hint = [d.get("hint"), d.get("other_now")]
+        return {"own": h([*(d.get(k) or [] for k in ("now", "left", "next")), [item(l) for l in mine]]),
+                "items": h([[item(l) for l in d.get("open") or [] if l not in mine], d.get("others"), away, more]), "hint": h(hint) if any(hint) else ""}
+    except Exception:
+        return None
+
+
+def resume_news(seen, key):
+    """Is there something in `key` (resume_seen_key now) this session has not seen: the hint only when there is one now (the session's own first Now ends it)."""
+    return key["own"] != seen.get("own") or key["items"] != seen.get("items") or bool(key["hint"]) and key["hint"] != seen.get("hint")
+
+
+def resume_seen_own(st, key):
+    """This session's own part counts as seen (it wrote it); the rest only when a resume block was really sent. True when the state changed."""
+    seen = st.get("resume_seen")
+    if not key or not isinstance(seen, dict) or seen.get("own") == key["own"]:
+        return False
+    seen["own"] = key["own"]
+    return True
+
+
+def resume_seen_store(cwd, sid):
+    """The Stop hook's last act: this session's own work (its receipt, its Now, its open items) counts as seen. Takes the state lock."""
+    key = resume_seen_key(cwd, sid)
+    with state_lock(sid):
+        st = load_state(sid)
+        if resume_seen_own(st, key):
+            save_state(sid, st)
 
 
 def resume_note(block, why):
@@ -6380,7 +6464,8 @@ def context_watch(data, st):
     """Call under the state lock, from the Stop hook only: the warning shows at the end of a turn, when the model
     paused or finished — never at the start of a turn or between tool calls.
     Returns the advice text when a mark was just passed, else None. One warning per mark, never re-sent
-    (the highest crossed one when several are jumped at once); the marks re-arm after a compact."""
+    (the highest crossed one when several are jumped at once); the marks re-arm after a compact. `Context warn = pane`: a mark that
+    only warns returns None too, the pane's Context line says it (context_warned); the Context stop mark always returns its text."""
     if in_subagent(data):
         return None
     path = data.get("transcript_path") or ""
@@ -6403,6 +6488,8 @@ def context_watch(data, st):
     if warned >= mark:
         return None
     st["context_warned_at"] = mark
+    if not context_stops(root, mark) and context_warn(root, st) == "pane":
+        return None
     return context_block(tokens, mark, marks, in_task, memo_on_compact(root) == "auto", stops=context_stops(root, mark), stop=context_stop(root), btw=hint_on(root, "Side question hint"))
 
 
@@ -6715,13 +6802,21 @@ def route_line(ti, tier=None, parallel=False, extra=()):
     return " · ".join(parts + mods)
 
 
+def route_user_mod(ti):
+    """True when the prompt header carries a `User: <what the user asked>` modifier."""
+    return any(re.match(r"User\s*:", m, re.I) for m in route_mods(ti))
+
+
 ROUTE_WHY_MODS = ("User", "Scope", "Project Override", "Fallback", "User Cap")  # the modifiers that say why a call is off its cell
 
 
-def route_cell_note(ti, cwd):
+def route_cell_note(ti, cwd, granted=False):
     """(extra modifiers, note) for the route line hand-out from the topic's cell (route_cell): `Project Override` when the project's
     `Topic / Side` line set the cell and the call runs it; a note when the call runs off the cell and its header names no modifier that
-    says why — the hook cannot know what the user asked, so the model adds it. ((), None) when the cell is unknown."""
+    says why — the hook cannot know what the user asked, so the model adds it. `granted`: the user asked for Fable (fable_granted), so the modifier is
+    known: `User: Fable 5.2`, unless the header names a `User:` already. ((), None) when the cell is unknown."""
+    if granted:
+        return (() if route_user_mod(ti) else (f"User: {label('fable')}",)), None
     rc = route_cell(ti, cwd)
     if not rc:
         return (), None
@@ -6777,17 +6872,17 @@ def current_message(tp, tool_use_id=None, limit=400_000):
 
 
 def route_printed(texts, side, topic):
-    """True when a text already holds a route line for this side and topic: a line with the side word, the topic and an arrow, markdown
-    (bold, backticks) and case ignored — the model's own wording of the line counts, not only the hook's exact one."""
+    """The route line for this side and topic a text already holds (lower case, no markdown), or "": a line with the side word, the topic and an
+    arrow, markdown (bold, backticks) and case ignored — the model's own wording of the line counts, not only the hook's exact one."""
     if not topic or not side:
-        return False
+        return ""
     tl, sw = " ".join(topic.split()).lower(), re.compile(r"\b" + re.escape(side.lower()) + r"\b")
     for t in texts:
         for l in (t or "").splitlines():
             plain = " ".join(re.sub(r"[*`_]", "", l).split()).lower()
             if ("→" in plain or "->" in plain) and tl in plain and sw.search(plain):
-                return True
-    return False
+                return plain
+    return ""
 
 
 def plan_mode_note(cwd, tier, side):
@@ -6859,9 +6954,12 @@ def pre(data):
     if effort not in EFFORTS:
         problems.append(f"effort={effort or 'missing'} (need one of low|medium|high|xhigh|max)")
     own_type = stype.split(":")[-1].startswith("abofles-")  # an abofles agent type is its own side; any other type takes the side from its header
-    if model == "fable" and (any(s in stype for s in NO_FABLE) if own_type else hside not in ("Analyse", "Plan")):  # rule 4: no header names no Fable side
+    fable_off = model == "fable" and (any(s in stype for s in NO_FABLE) if own_type else hside not in ("Analyse", "Plan"))  # rule 4: no header names no Fable side
+    fable_user = fable_off and fable_granted(data, stype, hside)  # the user named Fable in their own message (Fable by request)
+    if fable_off and not fable_user:
         what = stype if own_type else f"the {hside} side" if hside else (stype or "this agent") + " with no abofles header"
         problems.append(f"fable is only for the Analyse and Plan sides; {what} is not one"
+                        + " (a Work, Verify or reviewer agent may run it once the user names Fable in their own message: `Fable by request`)"
                         + ("" if own_type or hside else " (name the side in the header `abofles: <Topic> / Analyse · T<n>`, or start the prompt with `abofles:skip`)"))
     if problems:
         deny(
@@ -6950,9 +7048,10 @@ def pre(data):
         said = [] if is_memo else texts_since_spawn(data, st)
         msg_texts, msg_agents = ([], 0) if is_memo else current_message(data.get("transcript_path") or st.get("transcript_path") or "", data.get("tool_use_id"))
         rl, rl_why = None, None
-        if not is_memo and not route_printed(msg_texts + said, route_side(ti), parse_header(prompt)[0]):  # printed already (this message, or since the last agent): no note
+        printed = "" if is_memo else route_printed(msg_texts + said, route_side(ti), parse_header(prompt)[0])
+        if not is_memo and not printed:  # printed already (this message, or since the last agent): no note
             try:
-                extra, rl_why = route_cell_note(ti, cwd)
+                extra, rl_why = route_cell_note(ti, cwd, granted=fable_user)
             except Exception:
                 extra, rl_why = (), None
             rl = route_line(ti, tier or st.get("task_tier_max"), parallel=msg_agents > 1, extra=extra)
@@ -6994,7 +7093,8 @@ def pre(data):
     lines = [x for x in (f"print the workflow line first, intent filled in, unless this message already shows it: {wl}" if wl else None, f"print this route line now, unless this message already shows it: {rl}" + (f" — {rl_why}" if rl_why else "") if rl else None,
                          f"new task — print this line next, exactly: `{show_ml}`" if show_ml else None, pm) if x]
     msgs = [m for m in (raise_note, en, ("abofles: " + "\n".join(lines)) if lines else None) if m]
-    tn = None if is_memo else topic_note(ti, cwd, sid)  # "Memo Upkeep" is no routing topic
+    asked = fable_user or route_user_mod(ti) or bool(re.search(r"·\s*user\s*:", printed))  # the user asked for this setting: no off-cell note
+    tn = None if is_memo else topic_note(ti, cwd, sid, user=asked)  # "Memo Upkeep" is no routing topic
     if tn:
         msgs.append(tn)
     if pc_note:
@@ -7054,6 +7154,177 @@ USER_RISK_RE = re.compile(
 USER_NAMED_RE = re.compile(
     r"\S/\S|`[^`\n]+`|\b\w+\.[A-Za-z][A-Za-z0-9]{0,7}\b|\b[A-Za-z][a-z0-9]+[A-Z][A-Za-z0-9]*\b|\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b")
 USER_DONE_AR_RE = re.compile(r"لما يخلص|يخلص لما|المفروض|النتيجة|لازم يرجع")
+
+# `Fable by request`: naming Fable in the user's own message asks for it, unless a word rule below says no (or that it is only talk).
+# Arabic words are written as fable_words() leaves them (no vowel marks, ا for أ إ آ, ه for ة, ي for ى).
+_set = lambda s: frozenset(s.split())
+FABLE_RE = re.compile(r"`?[وف]?(?:لل|[بلك]?(?:ال)?)(?:fable|ف[اي]{1,2}ب[يو]?ل)[\d.]*`?")  # a whole word, so no path and no model id; attached و ف ب ل ك ال
+FABLE_OTHER_RE = re.compile(r"[وف]?(?:لل|[بلك]?(?:ال)?)(?:haiku|sonnet|opus|هايكو|سون[ي]?ت|[او]+ب[و]?س)[\d.]*")  # another model's name
+FABLE_USE_EN = _set("use using run running try let make pick choose")  # the verbs that take a model
+FABLE_USE_AR = re.compile(r"[وف]?[حتيان]?(?:ستخدم|ستعمل|خل|خلي|شغل|سوي|جرب)\w{0,3}")
+FABLE_NO = _set("no not never don't dont doesn't won't without avoid stop drop skip remove quit disable off enough except instead-of "
+                "لا ما مو مش بدون بلا بلاش ماكو ماريد مريد منريد مانريد مااريد ماحتاج مانحتاج منحتاج كافي وقف بطل اترك عوف شيل الغي بدل غير")
+FABLE_NO_AR = re.compile(r"[لم]ت(?:ستخدم|ستعمل|خل|خلي|شغل)\w{0,3}")  # «متستخدم», «لتخلي»: the no and the verb in one word
+FABLE_NO_AFTER = re.compile(r"(?:[,:] )?(?:no|off|stop|لا|كافي)$|(?:is |it's )?(?:not|isn't|no longer) (?:needed|necessary|wanted|allowed)"
+                            r"|لا ت(?:ستخدم|ستعمل|خل)|(?:ما ?|م)(?:اريد|نريد|احتاج|نحتاج|ريد)ه?$")  # right after the name
+FABLE_NEXT_ONLY = _set("غير بدل off")  # a no only for the very next word («غير الموديل الى فيبل» is "change the model")
+FABLE_LINK = _set("the any more with to for on of it you me us i want need ever again please should going have agent "
+                  "اريد نريد احتاج نحتاج ابي اريدك داعي حاجه لازم ضروري اي اكو بعد ابد استخدام استعمال")  # words a no reaches over
+FABLE_CUT = _set(", : but and then so because if بس لكن ولكن")  # a new statement starts here
+FABLE_WHY = _set("why ليش ليه")
+FABLE_PAST = FABLE_WHY | _set("who did منو")  # a question or a complaint about what was done
+FABLE_NEW_ASK = re.compile(r"(?:who|why|منو|ليش|ليه) (?:(?!(?:did|does|do|to|you|we|they)\b)\S+ )*?(?:use|have|let|[وف]?خلي?) ")  # ... that ends at an order: "who wrote this use fable"; not "who told you to use fable"
+FABLE_SPAN = 8  # words read on each side of the name
+FABLE_MENTIONS = 50  # mentions read per message at most (the last ones)
+AR_MARKS_RE = re.compile(r"[\u0640\u064b-\u0652\u200e\u200f]")  # tatweel, vowel marks and direction marks: no letters
+NOT_TYPED_RE = re.compile(  # text inside a prompt that is not the user's words; a tag left open runs to the end
+    r'<pasted_content\b[^>]*?\bid="([^"\n]*)"[^>]*>.*?</pasted_content\s+id="\1"\s*>'  # the closing tag repeats the id: a closing tag in the pasted text ends nothing
+    r"|<pasted_content\b[^>]*>.*?(?:</pasted_content\b[^>]*>|\Z)"
+    r"|<(system-reminder|task-notification|agent-message|cross-session-message|user-prompt-submit-hook|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr)\b[^>]*>.*?(?:</\2>|\Z)"
+    r"|\[SYSTEM NOTIFICATION - NOT USER INPUT\].*\Z", re.S)
+
+
+def fable_words(text):
+    """The user's own words of a message as statements (lists of lower-case words; a comma and a colon are words): pasted text, harness text and
+    code (a fence, a code span of several words) left out."""
+    t = re.sub(r"```.*?(?:```|\Z)", "\n", NOT_TYPED_RE.sub("\n", str(text or "")), flags=re.S)
+    t = re.sub(r"`[^`\n]*`", lambda m: " " if " " in m.group() else m.group(), t)
+    t = AR_MARKS_RE.sub("", t).lower().translate(str.maketrans("أإآةى\u2018\u2019،", "اااهي'',"))
+    t = re.sub(r"\binstead of\b|\brather than\b", "instead-of", re.sub(r"([,:])", r" \1 ", t))
+    return [[w for w in (x.strip("\"'*«»“”[]{}") for x in s.split()) if w] for s in re.split(r"[!?؟;؛\n()—–]+|\.+(?!\w)", t)]
+
+
+def fable_no(no, between):
+    """Does a no (`no`, the word) reach the name over the words `between` them: True, False when another model or a second verb ends it first
+    ("don't use opus use fable", «لا تخلي اوبس خلي فيبل»), None when an unknown word leaves it open."""
+    used, unknown = bool(FABLE_NO_AR.fullmatch(no)), False
+    for k, w in enumerate(between):
+        arabic = bool(FABLE_USE_AR.fullmatch(w))
+        if FABLE_OTHER_RE.fullmatch(w) or no in FABLE_NEXT_ONLY:
+            return False
+        if arabic or w in FABLE_USE_EN:
+            if used or arabic and (unknown or not k and no in ("لا", "مو", "مش") and not w.startswith("ت")):  # «لا خلي فيبل»: no, let Fable do it
+                return False
+            used = True
+        elif not used and w not in FABLE_LINK:
+            unknown = True
+    return None if unknown else True
+
+
+def fable_said(s, i):
+    """What statement `s` says with Fable named at word `i`: True asks for it (naming it is enough), False says no, None is only talk: the setting's
+    name, a name in backticks, a fable, a question about what was done, or a no that may not reach the name."""
+    before = [w[1:] if w[:1] in "وف" and w[1:] in FABLE_NO else w for w in s[max(0, i - FABLE_SPAN):i]]  # «وبدون», «ومو»
+    after = [w for w in s[i + 1:i + 1 + FABLE_SPAN] if not re.fullmatch(r"[\d.]+", w)]
+    story = before[-1:] == ["a"] and (not after or after[0] in FABLE_CUT or after[0] in ("about", "of", "story", "tale"))
+    if story or after[:2] in (["by", "request"], ["is", "too"]):
+        return None
+    for j in range(len(before) - 1, -1, -1):
+        w, between = before[j], before[j + 1:]
+        if w in FABLE_CUT or w in FABLE_PAST and any(FABLE_OTHER_RE.fullmatch(x) for x in between):
+            break
+        if w in ("aren't", "isn't") and FABLE_WHY & set(before[max(0, j - 2):j]):
+            break  # why aren't you using it: why not
+        if w in FABLE_PAST:
+            if FABLE_NEW_ASK.match(" ".join(before[j:]) + " "):
+                break
+            return None
+        if (w in FABLE_NO or FABLE_NO_AR.fullmatch(w)) and not (w == "ما" and j and before[j - 1] in ("بعد", "قبل", "مثل", "كل", "ورا", "وره", "لحد")):  # «بعد ما تخلص»: after you finish
+            no = False if FABLE_WHY & set(before[max(0, j - 2):j]) else fable_no(w, between)  # why not
+            if no is not False:
+                return False if no else None
+            break
+    if FABLE_NO_AFTER.match(" ".join(after[:1] + after[1:][:next((k for k, w in enumerate(after[1:]) if w in FABLE_CUT), FABLE_SPAN)])):
+        return False
+    return None if "`" in s[i] else True
+
+
+def fable_asked(text):
+    """Does the user's message ask for Fable: True, False (it says not to use it), None (not named, or only talk: nothing changes). The last
+    clear statement wins."""
+    named = ((s, i) for s in reversed(fable_words(text)) for i in range(len(s) - 1, -1, -1) if FABLE_RE.fullmatch(s[i]))
+    said = (fable_said(s, i) for _, (s, i) in zip(range(FABLE_MENTIONS), named))
+    return next((x for x in said if x is not None), None)
+
+
+def fable_hear(st, text, ts):
+    """A message the user typed at `ts`: the first one after a receipt (st fable_end) ends the Fable grant, one that names Fable gives it (again),
+    one that says not to use it takes it back. Call under the state lock."""
+    g = st.get("fable_user")
+    if isinstance(g, dict) and (g.get("ts") or 0) <= (st.get("fable_end") or 0) < ts:
+        st.pop("fable_user", None)
+    asked = fable_asked(text)
+    if asked:
+        st["fable_user"] = {"ts": ts}
+    elif asked is False:
+        st.pop("fable_user", None)
+
+
+FABLE_SCAN_MAX = 8_000_000  # bytes of the transcript one fable_sync reads at most (the newest)
+
+
+def fable_sync(st, tp):
+    """Hear the messages the user typed while a turn ran: they reach Claude as `queued_command` rows of the main transcript, with no prompt hook.
+    Reads on from where it stopped (st fable_scan), at first from this turn's start. Call under the state lock; any failure hears nothing."""
+    try:
+        c = st.get("fable_scan") if isinstance(st.get("fable_scan"), dict) else {}
+        at = c.get("at") if c.get("path") == tp else st.get("turn_offset")
+        size = transcript_size(tp)
+        at = size if at is None or at > size else max(int(at), size - FABLE_SCAN_MAX)
+        with open(tp, "rb") as f:
+            f.seek(at)
+            chunk = f.read(size - at)
+        chunk = chunk[:chunk.rfind(b"\n") + 1]  # a row still being written is read next time
+        for line in chunk.splitlines():
+            if b'"queued_command"' not in line:
+                continue
+            try:
+                r = json.loads(line.decode("utf-8", "replace"))
+            except Exception:
+                continue
+            a = r.get("attachment") if isinstance(r.get("attachment"), dict) else {}
+            origin = a.get("origin") if isinstance(a.get("origin"), dict) else {}
+            p = a.get("prompt")
+            if isinstance(p, list):
+                p = "\n".join(str(x.get("text") or "") for x in p if isinstance(x, dict) and x.get("type") == "text")
+            if r.get("isSidechain") or a.get("type") != "queued_command" or origin.get("kind") != "human" or not isinstance(p, str):
+                continue
+            if prompt_kind(p) == "user":
+                fable_hear(st, prompt_body(p), entry_ts(r) or entry_ts(a) or time.time())
+        st["fable_scan"] = {"path": tp, "at": at + len(chunk)}
+    except Exception:
+        pass
+
+
+FABLE_REQUEST_TYPES = ("abofles-worker", "abofles-verifier") + tuple(f"abofles-{k}" for k in REVIEW_SIDES)  # the agents the user may ask to run on Fable
+FABLE_REQUEST_SIDES = ("Work", "Verify") + tuple(REVIEW_SIDES.values())  # the same by the header's side, on any other agent type
+
+
+def fable_granted(data, stype, hside):
+    """True when the user asked for Fable in their own message (`Fable by request = on`) and this agent is a Work, Verify or reviewer agent. The
+    grant only permits Fable: the model and the effort stay the call's."""
+    name = (stype or "").split(":")[-1]
+    if not (name in FABLE_REQUEST_TYPES if name.startswith("abofles-") else hside in FABLE_REQUEST_SIDES):
+        return False
+    sid = data.get("session_id", "")
+    try:
+        with state_lock(sid):
+            st = load_state(sid)
+            if not hint_on(project_root(data, st), "Fable by request"):
+                return False
+            if not in_subagent(data):
+                fable_sync(st, data.get("transcript_path") or st.get("transcript_path") or "")
+            if isinstance(st.get("fable_user"), dict) and st["fable_user"].get("first"):  # asked in the first prompt, before the session's role was known
+                st.pop("session_role_at", None)  # ask the app's record now, whenever it was last asked
+                if is_sub_session(st, sid):
+                    st.pop("fable_user")  # the parent session wrote that prompt
+                elif st.get("session_role"):
+                    st["fable_user"].pop("first")
+            if st:
+                save_state(sid, st)
+            return isinstance(st.get("fable_user"), dict)
+    except Exception:
+        return False
 
 
 def user_prompt_checkup(prompt):
@@ -7125,10 +7396,11 @@ def route_cell(ti, cwd, wf=None):
     return cell, src
 
 
-def topic_note(ti, cwd, sid):
+def topic_note(ti, cwd, sid, user=False):
     """A one-line note when the prompt header names a topic that is not in the index (with the nearest ones), or starts a
     model above the topic's cell on the first agent of that topic and side in this task (an escalation re-runs a side: silent).
-    Advice only — the cell may be above by a User, Scope or Project Override modifier the hook cannot see."""
+    Advice only — the cell may be above by a Scope or Project Override modifier the hook cannot see. `user`: the call carries a `User:` modifier, so
+    the model above the cell is what the user asked for and gets no note."""
     topic, side, tier = parse_header(ti.get("prompt") or "")
     if not topic or side not in ("Read", "Analyse", "Plan", "Work", "Git", "Scrum", "Verify"):
         return None
@@ -7149,7 +7421,7 @@ def topic_note(ti, cwd, sid):
     cell = route_cell(ti, cwd, wf)[0]
     cm, ce = (cell.replace("·", "·").split("·") + [""])[:2]
     cm, ce = cm.strip().lower(), ce.strip().lower()
-    if cm not in PRICE or model not in PRICE:
+    if user or cm not in PRICE or model not in PRICE:
         return None
     if PRICE[model] <= PRICE[cm]:
         return None
@@ -8289,10 +8561,12 @@ def start(data):
         print("abofles: the work memo was saved automatically on this compact (Memo on compact = auto) — /abofles:memo is optional now, only for a sharper Now.")
     if block and len(block) > RESUME_MAX:  # the whole SessionStart context stays under ~10,000 characters
         block = block[:RESUME_MAX].rsplit("\n", 1)[0] + "\n- `clipped` → the block was cut to fit; `/abofles:resume` prints all of it"
-    if block and sid:  # SessionStart and a compact always inject; a break prompt after them skips the same block
+    if sid and (block or not resume_off(root)):  # SessionStart and a compact always inject; a break prompt after them skips the same block
         with state_lock(sid):
             st3 = load_state(sid)
-            st3["resume_hash"] = resume_key(block)
+            if block:
+                st3["resume_hash"] = resume_key(block)
+            st3["resume_seen"] = resume_seen_key(root, sid)  # also with no memo yet: what comes later from another session is news
             save_state(sid, st3)
     if block and place(root, "resume") == "pane":
         print(f"{PANE_CONTEXT_NOTE}\n\n{block}")  # the pane shows it: Claude gets it as context and prints nothing
@@ -10070,6 +10344,8 @@ def prompt(data):
         mins = break_minutes(cwd)
         ptxt = prompt_body(data.get("prompt"))
         kind = prompt_kind(ptxt, handback_awaited(st, sid))
+        first = "sub_route" not in st
+        fable_sync(st, data.get("transcript_path") or st.get("transcript_path") or "")  # what the user typed while the last turn ran, before turn_offset moves on
         try:
             if "sub_route" not in st and kind == "user":
                 st["sub_route"] = sub_route_of(ptxt, cwd, sid)  # a sub session's first prompt is its brief: its header holds the tier and the routed setting (None: no header)
@@ -10095,6 +10371,13 @@ def prompt(data):
             loop_reset(st)  # the user spoke: every loop count starts over
             if st.get("close_on_prompt"):
                 close_task(st, "prompt")  # no receipt was wanted: the task ended with the last answer
+            try:
+                if not (parse_session_header(ptxt) or first and (ptxt.startswith("abofles:") or fable_asked(ptxt) and is_sub_session(st, sid))):  # a sub session's brief is the parent session's text
+                    fable_hear(st, ptxt, st["last_prompt_ts"])
+                    if first and isinstance(st.get("fable_user"), dict) and not st.get("session_role"):
+                        st["fable_user"]["first"] = True  # no app record yet (or never: a terminal): fable_granted asks again before it counts
+            except Exception:
+                pass
             if not st.get("spawns_since_receipt"):
                 st["connector_free"] = 0  # a new ask with no open task: its first fetch-by-key reads are free again
                 st["guard_task_warned"] = False  # ... and the direct-read guard may speak once in it
@@ -10114,9 +10397,12 @@ def prompt(data):
         g = refresh_guide(cwd, st, sid)  # also a row resolved by a script since the last hook: the ladder drops it now
         if last and mins and not notification and (time.time() - last) >= mins * 60 and not resume_off(cwd):
             away = int((time.time() - last) // 60)
-            block = resume_block(cwd, away, session_id=sid, guide=g)
-            if block and st.get("resume_hash") != resume_key(block):  # unchanged since the last injection of this session: not sent again (123 sends, 35% of injected chars)
+            seen = resume_seen_key(cwd, sid)
+            by_seen = bool(seen) and isinstance(st.get("resume_seen"), dict) and select_override(cwd, "Resume context") == "changes"  # a state from older hooks has no resume_seen: the block's hash decides
+            block = None if by_seen and not resume_news(st["resume_seen"], seen) else resume_block(cwd, away, session_id=sid, guide=g)
+            if block and (by_seen or st.get("resume_hash") != resume_key(block)):  # unchanged since the last injection of this session: not sent again (123 sends, 35% of injected chars)
                 st["resume_hash"] = resume_key(block)
+                st["resume_seen"] = seen
                 rn = f"{PANE_CONTEXT_NOTE}\n\n{block}" if place(cwd, "resume") == "pane" else resume_note(block, f"the user was away {span(away)}")  # place = pane: the pane shows it, Claude gets it as context and prints nothing (as at start)
         gn = st.pop("gate_note", None)  # a background Judge/Explainer reply that unlocked nothing (see close_row)
         gn = f"abofles: {gn}" if gn else None
@@ -10506,11 +10792,12 @@ def receipt(data):
             st["unasked_ts"] = st.get("judge_ok_ts")  # the unlock this Stop demanded: only its own unanswered demand spends it
         elif spent or not live:
             st.pop("unasked_ts", None)
+        mark0 = st.get("context_warned_at", 0)
         cw = context_watch(data, st)
         if cw:
             reasons.append(cw)
-        if st.get("receipt_owed") or spent:
-            refresh_guide(root, st, sid)  # the "receipt owed" item was just raised, or the spent unlock's "ask" item must go
+        if st.get("receipt_owed") or spent or st.get("context_warned_at", 0) != mark0:
+            refresh_guide(root, st, sid)  # the "receipt owed" item was just raised, the spent unlock's "ask" item must go, or a context mark was passed (the pane's Context line)
         save_state(sid, st)
     journal_retry(sid)  # a receipt a busy memo refused earlier goes in first, in its order
     if rc:
@@ -10519,6 +10806,7 @@ def receipt(data):
             st = load_state(sid)
             refresh_guide(root, st, sid)
             save_state(sid, st)
+    resume_seen_store(root, sid)  # after this Stop's own memo writes: the session's own receipt is no news to it
     if reasons:
         if len(reasons) == 1 and not cw:
             reasons[0] += " Nothing after it."

@@ -45,6 +45,7 @@ import {
   htmlSection,
   emptyPic,
   paneW,
+  passedLine,
   pic,
   hideKeyOf,
   idOf,
@@ -150,7 +151,9 @@ function guideNumbers(ui: Ui, g: Guide, v: GuideView, look: Look): JSX.Element[]
     const k = Math.round(g.ctx.tokens / 1000)
     rows.push(kv(ui, 'Context', g.ctx.mark == null ? `${k}K` : `${k}K / ${g.ctx.mark}K`))
     if (g.ctx.mark) rows.push(bar(ui, look, [{ pct: (100 * k) / g.ctx.mark, color: v.memo ? 'warning' : BLUE }], `Context ${Math.round((100 * k) / g.ctx.mark)}% of the next mark`))
+    const passed = passedLine(g)
     if (v.memo && v.done) rows.push(<Text size="caption" dimColor>{dueLine(v)}</Text>)
+    else if (passed) rows.push(<Text size="caption" color="warning">{passed}</Text>)
   } else if (g.ctx_wait) {
     rows.push(kv(ui, 'Context', 'Compacted'), <Text size="caption" dimColor>{COMPACT_WAIT}</Text>)
   }
@@ -235,8 +238,10 @@ function guideFacts(g: Guide, v: GuideView): { facts: Fact[]; alt: string[] } {
     const k = Math.round(g.ctx.tokens / 1000)
     const value = g.ctx.mark == null ? `${k}K` : `${k}K / ${g.ctx.mark}K`
     const meter = g.ctx.mark ? { pct: (100 * k) / g.ctx.mark, tone: (v.memo ? 'amber' : 'blue') as Tone } : undefined
-    facts.push({ label: 'Context', value, tone: v.memo ? 'amber' : undefined, meter, sub: due ? (v.memoAuto ? 'Run /compact. The memo saves itself.' : 'Save the memo, then /compact.') : undefined })
-    alt.push('Context', value, ...(meter ? [`Context ${Math.round(meter.pct)}% of the next mark`] : []), ...(due ? [due] : []))
+    const passed = passedLine(g)
+    const sub = due ? (v.memoAuto ? 'Run /compact. The memo saves itself.' : 'Save the memo, then /compact.') : passed
+    facts.push({ label: 'Context', value, tone: v.memo || passed ? 'amber' : undefined, meter, sub })
+    alt.push('Context', value, ...(meter ? [`Context ${Math.round(meter.pct)}% of the next mark`] : []), ...(due ? [due] : passed ? [passed] : []))
   } else if (g.ctx_wait) {
     facts.push({ label: 'Context', value: 'Compacted', sub: COMPACT_WAIT })
     alt.push('Context', 'Compacted', COMPACT_WAIT)
@@ -1022,7 +1027,7 @@ function homeHtml($: EngineInterface, ui: Ui, p: { resume: Pane['resume']; spawn
   const glance: Fact[] = []
   const gf = g && v ? guideFacts(g, v).facts : []
   const ctx = gf.find(f => f.label === 'Context')
-  if (ctx) glance.push({ ...ctx, sub: undefined })
+  if (ctx) glance.push({ ...ctx, sub: g ? passedLine(g) : undefined })
   const r = p?.resume ?? null
   if (r && r.needs_open > 0) glance.push({ label: 'Needs you', value: String(r.needs_open), tone: 'amber' })
   const s = p?.spawns ?? null
@@ -1074,7 +1079,7 @@ function homeHtml($: EngineInterface, ui: Ui, p: { resume: Pane['resume']; spawn
           b.more ? <Button key="detail:next" label={glyph(look, GLYPH.detail, 'Full details')} variant="secondary" onPress={() => openDetail($, 'guide')} /> : null,
         ]),
   ]
-  if (b.glance) body.push(pic(ui, look, b.glance, ['At a glance', ...glance.flatMap(f => [f.label, f.value])]))
+  if (b.glance) body.push(pic(ui, look, b.glance, ['At a glance', ...glance.flatMap(f => (f.label === 'Context' && f.sub ? [f.label, f.value, f.sub] : [f.label, f.value]))]))
   if (tasks) body.push(tasks) // where the work stands, step by step: under At a glance, above Running and the Agents spend
   if (running) body.push(running)
   if (b.spend && spend) body.push(pic(ui, look, b.spend, ['Agents', String(spend.spawns), ...spend.alt]))

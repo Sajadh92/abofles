@@ -462,6 +462,19 @@ test('Guide place pane: the band is one opener row while the pane is not up, and
   await band.unmount()
 })
 
+test('Context warn = pane with the pane not up: the opener row says a passed warn mark, and only then', async ($, on) => {
+  const at = (warned: number | null) => ({ guide: guideOf([item()], { ctx: { tokens: 612000, mark: 700, auto: true, warned } }), pane: panePayload() })
+  on('classic.PostCompact', () => ({}))
+  const w = await harness($, on, at(600), { canPlace: false })
+  const band = await mountBand($, 'desktop')
+  expect(await said(band, /^Passed 600K: run \/compact when the task ends\.$/)).toBe(true)
+  expect(await has(band, 'pane')).toBe(true)
+  w.state = at(null) as never
+  await $.classic.PostCompact({ trigger: 'manual', compact_summary: 'x' } as never)
+  expect(await said(band, /Passed/)).toBe(false)
+  await band.unmount()
+})
+
 test('Guide place pane with the pane closed by the command: the opener row comes back', async ($, on) => {
   await harness($, on, { guide: guideOf([item()]), pane: panePayload() })
   const band = await mountBand($, 'desktop')
@@ -481,6 +494,24 @@ test('the classic PostCompact refreshes the pane: the context number drops witho
   expect(await said(ui, /33K \/ 500K/)).toBe(true)
   expect(await said(ui, /462K/)).toBe(false)
   await ui.unmount()
+})
+
+test('Context warn = pane: a passed warn mark says so on every surface, and the line goes when the size is under it', async ($, on) => {
+  const at = (tokens: number, warned?: unknown) => ({ guide: guideOf([item()], { ctx: { tokens, mark: 700, auto: true, warned } }), pane: panePayload() })
+  on('classic.PostCompact', () => ({}))
+  const w = await harness($, on, at(612000, 600))
+  const reread = async (s: object) => { w.state = s as never; await $.classic.PostCompact({ trigger: 'manual', compact_summary: 'x' } as never) } // the mod reads its state file again
+  for (const surface of SURFACES) {
+    await reread(at(612000, 600))
+    const ui = await mountPane($, surface)
+    expect([surface, await said(ui, /^Passed 600K: run \/compact when the task ends\.$/)]).toEqual([surface, true])
+    if (surface === 'desktop') expect((await altLines(ui)).filter((l: string) => /Passed 600K/.test(l)).length).toBeGreaterThan(1) // Home and the Guide page
+    for (const s of [at(612000), at(612000, 'x'), at(40000, 600)]) {
+      await reread(s)
+      expect([surface, await said(ui, /Passed/)]).toEqual([surface, false])
+    }
+    await ui.unmount()
+  }
 })
 
 // The transcript a compact runs over: a test has no core to hand it in.
@@ -968,6 +999,17 @@ for (const surface of SURFACES) {
     expect(await said(ui, /offers \/rewind/)).toBe(true)
     expect(await said(ui, /names \/btw/)).toBe(true)
     expect(await said(ui, /\/code-review ultra: you run it, billed/)).toBe(true)
+    await ui.unmount()
+  })
+
+  test(`${surface}: Context warn, Resume context and Fable by request sit in Session and Agents with a help line each`, async ($, on) => {
+    const sel = (key: string, options: string[], d: string) => ({ key, kind: 'select', options, value: d, source: 'default', default: d })
+    const keys = [sel('Context warn', ['pane', 'chat'], 'pane'), sel('Resume context', ['changes', 'always'], 'changes'), sel('Fable by request', ['on', 'off'], 'on')]
+    await harness($, on, ovState(keys, []))
+    const ui = await mountEditor($, surface)
+    expect(await said(ui, /^More$/)).toBe(false)
+    for (const k of keys) expect(await has(ui, `sel:${k.key}`)).toBe(true)
+    for (const re of [/Marks that only warn/, /only when it changed/, /when you name it/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
     await ui.unmount()
   })
 

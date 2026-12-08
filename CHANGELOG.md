@@ -2,6 +2,14 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.17.0 · abofles-guide 0.19.0 — 2026-12-08
+
+- abofles: **ask for Fable by name and you get it.** Fable was refused for writing and reviewing even when you asked for it. Now, when your own message names Fable ("Fable", "use Fable for the review", «خلي فيبل يراجع»), a Work, Verify or reviewer agent may run on it. This holds until your first message after a receipt; name Fable again to renew it, or say "not Fable" to end it. A question such as "why did you use Fable?" changes nothing. Blocks the app marks as pasted, and messages from agents or other sessions, do not count. Read, Git, Scrum, Judge, Explainer, Memo and Close agents still never run on Fable. `Fable by request = off` brings the old rule back.
+- abofles: **no note about the model you asked for.** An agent whose route line says `User: …` no longer gets the note that it runs above its usual model.
+- abofles, abofles-guide: **context warnings move to the pane.** Each context mark that only warns stopped the turn once to print a block. With the Abo Fles pane on, it now shows as a line under Context (in the band above the prompt box when the pane is closed) and the turn ends as usual. The `Context stop` mark still speaks in the chat. `Context warn = chat` prints every warning again; without the pane, or with an abofles-guide older than 0.19.0, nothing changes. A session open during the update keeps the chat warning until it restarts.
+- abofles: **the resume after a break comes only when something changed.** Claude got the whole resume block again after most breaks, mostly because of the session's own receipts. Now it comes only when there is news: another session's open item, or work changed between your turns. The session's own receipts are no news. A new session and a `/compact` still send it, and the pane's Resume card always shows the newest. `Resume context = always` brings the old way back.
+- abofles-guide: **the overrides editor shows the three new keys.** `Context warn` and `Resume context` sit in Session, `Fable by request` in Agents.
+
 ## abofles 2.16.1 — 2026-12-08
 
 - abofles: **an agent's reply no longer reads as your message.** When an agent handed back its work, the plugin often took that turn for something you typed: it reset the loop guard's counts, added the open-task-list note and the resume block again, and marked a close check out of date. Now only your own words do that. A message from another session and the automatic turn after a compact no longer count as yours either.

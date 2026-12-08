@@ -131,8 +131,8 @@ draft is kept). It edits the simple keys of the `## abofles overrides` block (th
 
 - Each setting has its own target, so a project value and an all-projects value can sit side by side. The project file wins
   over the user file when both set a key.
-- The keys in folding groups: **Session** (Main session, Sub session, Session cap, Context marks, Context stop, Break, Pace, Continue after compact, Side question hint), **Agents** (Agents,
-  Matrix, Parallel, Sub sessions, Session routing, Budget raise, Loop guard, Git guard, Poll guard, Prompt checkup, Agent budgets, Questions, Review gate, Review memory, Rewind hint, Plan mode hint, Batch hint, Ultra review hint), **Memo** (Judge notes, Memo agent, Memo agent every, Memo on compact, Archive items, Archive sessions, Other items, Memo repair), **Output** (Receipt, Guide, Resume, Language), **Where it shows**
+- The keys in folding groups: **Session** (Main session, Sub session, Session cap, Context marks, Context stop, Context warn, Break, Resume context, Pace, Continue after compact, Side question hint), **Agents** (Agents,
+  Matrix, Fable by request, Parallel, Sub sessions, Session routing, Budget raise, Loop guard, Git guard, Poll guard, Prompt checkup, Agent budgets, Questions, Review gate, Review memory, Rewind hint, Plan mode hint, Batch hint, Ultra review hint), **Memo** (Judge notes, Memo agent, Memo agent every, Memo on compact, Archive items, Archive sessions, Other items, Memo repair), **Output** (Receipt, Guide, Resume, Language), **Where it shows**
   (Guide place, Resume place, Agents place, Running place, Tasks place, Tasks nudge, Update check, Tasks hide, Receipt place, Close place), **Close** (Close check, Close git, Close agent,
   Close PR check); a key the table adds later goes to **More**. `Close: <name> = <rule>` lines go in **Other overrides**. Each group's summary says
   `default`, how many keys a file sets, or how many are edited.

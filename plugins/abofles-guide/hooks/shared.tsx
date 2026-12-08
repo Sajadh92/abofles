@@ -643,6 +643,7 @@ export function cleanGuide(raw: unknown): Guide | null {
   let ctx: Guide['ctx'] = null
   if (isObj(raw.ctx) && isNum(raw.ctx.tokens) && (raw.ctx.mark == null || isNum(raw.ctx.mark))) {
     ctx = { tokens: raw.ctx.tokens, mark: raw.ctx.mark ?? null, auto: raw.ctx.auto === true }
+    if (isNum(raw.ctx.warned) && raw.ctx.warned > 0) ctx.warned = raw.ctx.warned
   }
   const wait = isObj(raw.ctx_wait) && Array.isArray(raw.ctx_wait.marks) ? { marks: raw.ctx_wait.marks.filter(isNum), auto: raw.ctx_wait.auto === true } : null
   let task: Guide['task'] = null
@@ -1086,10 +1087,15 @@ export function needsMemo(ctx: Guide['ctx']): boolean {
   return ctx.mark == null || ctx.mark * 1000 - ctx.tokens <= 50000
 }
 
+// A warn-only context mark was passed (`Context warn = pane`): the warning the chat no longer gives. Gone once the size is under the mark again.
+export const passedLine = (g: Guide): string | undefined => (g.ctx?.warned != null && g.ctx.tokens >= g.ctx.warned * 1000 ? `Passed ${g.ctx.warned}K: run /compact when the task ends.` : undefined)
+
 // The dim second line: `ctx 412K / 500K · task 3 spawns · $0.41 · budget 2 left · suggest Opus 5.5 · Medium`.
 export function meterOf(g: Guide): string {
   const parts: string[] = []
   if (g.ctx) parts.push(g.ctx.mark == null ? `ctx ${Math.round(g.ctx.tokens / 1000)}K` : `ctx ${Math.round(g.ctx.tokens / 1000)}K / ${g.ctx.mark}K`)
+  const passed = passedLine(g)
+  if (passed) parts.push(passed)
   if (g.task) {
     parts.push(`task ${g.task.spawns} agents`, `$${g.task.usd.toFixed(2)}`)
     if (g.task.left != null) parts.push(`budget ${g.task.left} left`)
@@ -1104,12 +1110,13 @@ export function keyOf(line: string): string {
   return (line.match(/[🔴🟠🟡⏳🧠💰✅]/gu) ?? []).join('') || line
 }
 
-// What Hide compares: the ids of the shown items, plus the memo mark when the memo is due. A hidden band comes back
-// when an item appears or goes, or when a newly crossed mark makes the memo due again; not when only wording changes.
+// What Hide compares: the ids of the shown items, plus the memo mark when the memo is due and the context mark passed. A hidden band comes back
+// when an item appears or goes, when a newly crossed mark makes the memo due again or is passed; not when only wording changes.
 export function hideKeyOf(g: Guide): string {
   const items = Array.isArray(g.items) ? g.items : []
   const ids = items.length > 0 ? items.map(idOf).join('|') : keyOf(g.line)
-  return needsMemo(g.ctx ?? null) ? `${ids}|memo:${g.ctx?.mark ?? 'past'}` : ids
+  const passed = passedLine(g) ? `|passed:${g.ctx?.warned}` : ''
+  return (needsMemo(g.ctx ?? null) ? `${ids}|memo:${g.ctx?.mark ?? 'past'}` : ids) + passed
 }
 
 // The prompt the Use and Copy buttons hand over: the guide line as an instruction the assistant acts on.

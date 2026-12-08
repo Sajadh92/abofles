@@ -12,7 +12,7 @@ export type Guide = {
   ts: number
   root: string
   items: GuideItem[]
-  ctx: { tokens: number; mark: number | null; auto?: boolean } | null // mark in K tokens; null: past the last mark; auto: a compact saves the memo by itself
+  ctx: { tokens: number; mark: number | null; auto?: boolean; warned?: number | null } | null // mark in K tokens; null: past the last mark; auto: a compact saves the memo by itself; warned: the last warn-only mark passed, in K (Context warn)
   ctx_wait?: { marks: number[]; auto: boolean } | null // a compact ran and the hooks have no size yet: every mark in K tokens, for the mod's own figure; absent in older state files
   task: { spawns: number; usd: number; budget: number | null; left: number | null; raised?: number } | null // raised: automatic agent-budget raises this task
   all?: { n: number; fill: string } | null // 2+ items open: what Check all puts in the prompt box; absent in older state files

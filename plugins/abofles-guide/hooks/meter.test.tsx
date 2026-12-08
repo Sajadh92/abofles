@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { hideKeyOf, meterOf } from './shared'
+
 type Item = { p: string; text: string; fill: string; resolve: string[] | null }
 const FAIL: Item = { p: '🔴', text: 'open FAIL', fill: 'fix the FAIL now', resolve: null }
 const OK: Item = { p: '✅', text: 'nothing open', fill: '', resolve: null }
@@ -55,6 +57,24 @@ test('the meter shows context, task cost and the main suggestion', async ($, on)
   expect(await ui.find({ type: 'Text', text: '$0.41' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'budget 2 left · suggest Opus 5.5 · Medium' })).toBeDefined()
   await ui.unmount()
+})
+
+const PASSED = 'Passed 600K: run /compact when the task ends.'
+
+test('Context warn = pane: the band says a passed warn mark on its dim line, with nothing open too; not below the mark, and Hide comes back at the next mark', async ($, on) => {
+  const at = (items: Item[], ctx: object) => ({ line: `🧭 ${items[0]!.p} ${items[0]!.text}`, ts: 1, root: '/p', items, ctx, task: null, main: null })
+  const ctx = { tokens: 612000, mark: 700, auto: true, warned: 600 }
+  for (const items of [[FAIL], [OK]]) {
+    expect(meterOf(at(items, ctx) as never)).toBe(`ctx 612K / 700K · ${PASSED}`)
+    expect(meterOf(at(items, { ...ctx, tokens: 40000 }) as never)).toBe('ctx 40K / 700K')
+    expect(meterOf(at(items, { ...ctx, warned: null }) as never)).toBe('ctx 612K / 700K')
+  }
+  const ui = await mount($, on, at([OK], ctx))
+  expect(await ui.find({ type: 'Text', text: PASSED })).toBeDefined()
+  expect(await ui.find({ key: 'use' })).toBeUndefined()
+  await ui.unmount()
+  expect(hideKeyOf(at([OK], ctx) as never)).not.toBe(hideKeyOf(at([OK], { ...ctx, warned: null }) as never))
+  expect(hideKeyOf(at([OK], ctx) as never)).toBe(hideKeyOf(at([OK], { ...ctx, tokens: 620000 }) as never))
 })
 
 test('Memo is drawn within 50K of the mark, even with nothing open', async ($, on) => {
