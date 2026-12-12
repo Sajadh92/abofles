@@ -5284,6 +5284,132 @@ def batch10_tests(check):
         F.close()
 
 
+def batch11_tests(check):
+    """Fix backlog batch 11 (Claude Code 2.1.323–2.1.346): before 2.1.339 a Stop of a turn with no text got the reply before it, read here as
+    this turn's no more (S1–S4); an agent's effort is never stored as the session's (E1); the hook input's `model` names the main model (M1);
+    an older model id the app can switch to keeps its own name (L1)."""
+    import contextlib
+    F = _MemoFixture("batch11"); HM = F.HM
+    saved_home = os.environ.get("ABOFLES_CLAUDE_HOME")
+    os.environ["ABOFLES_CLAUDE_HOME"] = str(Path(F.hh, "claude-home"))  # no settings, no plugin cache: no pane
+    try:
+        def call(fn, data):
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    fn(data)
+            except SystemExit:
+                pass
+            out = buf.getvalue().strip()
+            try:
+                return json.loads(out) if out else None
+            except ValueError:
+                return out
+        HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
+        now = int(time.time())
+        root = F.mkroot(["Memo agent = off"])
+        n_ = [0]
+        def seed(**kw):
+            n_[0] += 1
+            sid = f"b11{n_[0]:05d}-1111-2222-3333-444444444444"
+            tp = Path(F.hh, f"{sid}.jsonl"); tp.write_text("")
+            HM.save_state(sid, {"started": now - 9000, "agents_at": now + 9, "root": str(root), "cwd": str(root), "gate": "auto", "task_started": now - 900,
+                                "turn_ts": now - 60.5, "turn_offset": 0, "transcript_path": str(tp), "sub_route": None, **kw})
+            return sid, tp
+        def write(tp, *texts, model="claude-opus-5-5"):  # one main-thread assistant message per text; "" = a tool call only (a turn with no text)
+            with open(tp, "a") as f:
+                for t in texts:
+                    content = [{"type": "text", "text": t}] if t else [{"type": "tool_use", "id": "tu1", "name": "Bash", "input": {}}]
+                    f.write(json.dumps({"type": "assistant", "message": {"role": "assistant", "model": model, "content": content}}) + "\n")
+        def turn(sid, tp):  # the user's next prompt: a new turn, its text starts at the transcript's end
+            call(HM.prompt, {"session_id": sid, "cwd": str(root), "prompt": "go on", "transcript_path": str(tp)})
+        def task(sid, tp):  # an agent started: a receipt is owed, the transcript so far is before it
+            st = HM.load_state(sid); st["spawns_since_receipt"] = 1; st["last_spawn_offset"] = tp.stat().st_size; HM.save_state(sid, st)
+        stop = lambda sid, tp, text, **kw: call(HM.receipt, {"session_id": sid, "cwd": str(root), "transcript_path": str(tp), "last_assistant_message": text, **kw})
+        open_ = lambda sid: HM.load_state(sid).get("spawns_since_receipt", 0)
+        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.5\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
+
+        def chk(name, cond):  # each check on its own: a name the hook does not have (an older hook) fails that check, not the batch
+            try:
+                ok = bool(cond())
+            except Exception:
+                ok = False
+            check(name, ok)
+
+        # ── S: an earlier turn's reply handed to Stop ──
+        s, tp = seed(); task(s, tp); write(tp, RCPT); stop(s, tp, RCPT); first = open_(s)
+        turn(s, tp); write(tp, ""); task(s, tp); stop(s, tp, RCPT)
+        chk("S1: the last turn's receipt handed to the Stop of a turn with no text closes no task", lambda: first == 0 and open_(s) == 1)
+        stop(s, tp, RCPT, stop_hook_active=True)
+        chk("S1: ... nor at the Stop after its refusal: the stale reply keeps the turn it came in", lambda: open_(s) == 1 and HM.load_state(s)["stop_msg"]["turn"] == now - 60.5)
+        s2, tp2 = seed(); stop(s2, tp2, "All done.")
+        d2 = {"session_id": s2, "transcript_path": str(tp2), "last_assistant_message": "All done."}
+        chk("S2: the same turn's Stop again with the same reply (not in the transcript yet) is this turn's",
+            lambda: HM.stop_msg_stale(d2, HM.load_state(s2)) is False and "All done." in HM.close_turn_texts(d2, HM.load_state(s2)))
+        s3, tp3 = seed(); task(s3, tp3); write(tp3, RCPT); stop(s3, tp3, RCPT); turn(s3, tp3); write(tp3, RCPT); task(s3, tp3); stop(s3, tp3, RCPT)
+        chk("S3: a real reply equal to the last turn's, written in this turn's transcript, is this turn's: its receipt closes the task", lambda: open_(s3) == 0)
+        s4, tp4 = seed(); task(s4, tp4); write(tp4, RCPT); stop(s4, tp4, RCPT); turn(s4, tp4); keep = HM.load_state(s4).get("stop_msg"); stop(s4, tp4, None)
+        chk("S4: a Stop with no reply records nothing; a state with no stop_msg (older hooks) or a bad one reads every reply as this turn's",
+            lambda: keep and HM.load_state(s4).get("stop_msg") == keep
+            and HM.stop_msg_stale({"last_assistant_message": "x", "transcript_path": str(tp4)}, {"turn_ts": 2, "turn_offset": 0}) is False
+            and HM.stop_msg_stale({"last_assistant_message": "x", "transcript_path": str(tp4)}, {"turn_ts": 2, "turn_offset": 0, "stop_msg": "junk"}) is False
+            and HM.stop_msg_stale({"last_assistant_message": "x"}, {"turn_ts": 2, "stop_msg": {"h": HM.stop_msg_hash("x"), "turn": 1}}) is False)
+        PH = "All set: this session is ready to archive."
+        tp5 = Path(F.hh, "ph.jsonl"); write(tp5, PH); off = tp5.stat().st_size; write(tp5, "")
+        d5 = {"transcript_path": str(tp5), "last_assistant_message": PH}
+        old = lambda **kw: {"turn_ts": 2.0, "turn_offset": off, "transcript_path": str(tp5), "stop_msg": {"h": HM.stop_msg_hash(PH), "turn": 1.0}, **kw}
+        chk("S5: the close check reads no ready-to-archive phrase from the last turn's reply; this turn's own is read",
+            lambda: HM.close_ready_phrase("\n\n".join(HM.close_turn_texts(d5, old()))) == "" and HM.close_ready_phrase("\n\n".join(HM.close_turn_texts(d5, old(turn_ts=1.0)))) != "")
+        chk("S6: a turn_offset past the transcript's end (the file was replaced) reads the reply as this turn's",
+            lambda: HM.stop_msg_stale(d5, old()) is True and HM.stop_msg_stale(d5, old(turn_offset=tp5.stat().st_size + 1)) is False)
+
+        # ── E: an agent's effort ──
+        s, tp = seed(effort="medium")
+        AG = {"agent_id": "ag1", "agent_type": "abofles:abofles-worker", "effort": {"level": "low"}}
+        st = HM.load_state(s); HM.remember_transcript(dict(AG, session_id=s, transcript_path=str(tp)), st); direct = st.get("effort")
+        call(HM.start, dict(AG, session_id=s, cwd=str(root), source="resume", transcript_path=str(tp)))
+        call(HM.post, dict(agent("haiku", "low", resp="STATUS: done\nCONFIDENCE: high\nFACTS:\n- none\nGAPS: none", cwd=str(root)), session_id=s, transcript_path=str(tp), **AG))
+        st = HM.load_state(s); main_ = {}; HM.remember_transcript({"session_id": s, "effort": {"level": "high"}}, main_)
+        chk("E1: an agent's effort (remember_transcript, start, post inside an agent) leaves the session's as it was; the main session's is stored",
+            lambda: direct == "medium" and st.get("effort") == "medium" and main_.get("effort") == "high")
+
+        # ── M: the hook input's model ──
+        tpm = Path(F.hh, "m.jsonl"); write(tpm, "hi", model="claude-opus-5-5")
+        def mm(data, before=None):
+            st_ = {"main_model": before} if before else {}
+            HM.refresh_main_model(data, st_)
+            return st_.get("main_model")
+        ST, PT = {"hook_event_name": "Stop"}, {"hook_event_name": "PostToolUse"}
+        got = [mm(dict(ST, model="claude-fable-5-2")), mm({"transcript_path": str(tpm), **PT}), mm(dict(PT, model={"id": "claude-sonnet-5-5", "display_name": "Sonnet 5.5"})),
+               mm(dict(ST, model="<synthetic>", transcript_path=str(tpm))), mm(dict(ST, model="claude-sonnet-5-5", transcript_path=str(tpm))),
+               mm(dict(PT, model="claude-haiku-5-5", agent_id="ag1"), "opus")]
+        chk("M1: `model` names the main model with no transcript, as a string or an {id} object; absent or unknown reads the transcript; it wins over the transcript; never inside an agent",
+            lambda: got == ["fable", "opus", "sonnet", "opus", "sonnet", "opus"])
+        s, tp = seed(); write(tp, "hi", model="claude-opus-5-5"); stop(s, tp, "hi", model="claude-sonnet-5-5", hook_event_name="Stop")
+        chk("M1: ... at a Stop too", lambda: HM.load_state(s).get("main_model") == "sonnet")
+        s, tp = seed(); write(tp, "hi", model="claude-opus-5-5"); call(HM.start, {"session_id": s, "cwd": str(root), "source": "resume", "transcript_path": str(tp), "hook_event_name": "SessionStart", "model": "claude-fable-5-2"})
+        got2 = [mm({"model": "claude-fable-5-2", "transcript_path": str(tpm)}), mm(dict(ST, model="opusplan", transcript_path=str(tpm))),
+                mm(dict(ST, model="opusplan")), mm(dict(PT, model="default", transcript_path=str(tpm)))]
+        chk("M2: `model` counts only on tool, permission and Stop hooks (a SessionStart's, or one with no event, reads the transcript); a setting (`opusplan`, `default`) names no model",
+            lambda: HM.load_state(s).get("main_model") == "opus" and got2 == ["opus", "opus", None, "opus"])
+
+        # ── L: older model ids ──
+        L = HM.label
+        chk("L1: an older id keeps its own name (Opus 5, Fable 5, Sonnet 5, Fable 5.1), dated ids too; the current ids and aliases are unchanged",
+            lambda: [L("claude-opus-5"), L("claude-opus-5-20260301"), L("claude-opus-5[1m]"), L("claude-fable-5"), L("claude-sonnet-5"), L("claude-fable-5-1"), L("claude-fable-5-1-20260101")]
+            == ["Opus 5", "Opus 5", "Opus 5", "Fable 5", "Sonnet 5", "Fable 5.1", "Fable 5.1"]
+            and [L("claude-opus-5-5"), L("claude-opus-5-5-20261101"), L("claude-sonnet-5-5"), L("claude-fable-5-2"), L("opus", "xhigh"), L("claude-haiku-5-5")]
+            == ["Opus 5.5", "Opus 5.5", "Sonnet 5.5", "Fable 5.2", "Opus 5.5 · Extra", "Haiku 5.5"])
+        chk("L2: a newer id than the listed one is not the older model: claude-opus-5-6 is no Opus 5, claude-fable-5-3 no Fable 5, claude-sonnet-5-7 no Sonnet 5",
+            lambda: (L("claude-opus-5-6"), L("claude-fable-5-3"), L("claude-sonnet-5-7")) == ("Opus 5.5", "Fable 5.2", "Sonnet 5.5"))
+    finally:
+        if saved_home is None:
+            os.environ.pop("ABOFLES_CLAUDE_HOME", None)
+        else:
+            os.environ["ABOFLES_CLAUDE_HOME"] = saved_home
+        F.close()
+
+
 def main():
     fails = 0
     def check(name, cond):
@@ -9326,6 +9452,7 @@ def main():
         close_8b_tests(check)
         batch9_tests(check)
         batch10_tests(check)
+        batch11_tests(check)
 
     print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
     sys.exit(1 if fails else 0)

@@ -2,6 +2,13 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.17.1 — 2026-12-12
+
+- abofles: **an old reply no longer closes a new task.** On Claude Code before 2.1.339, a turn that ended with no text of its own handed the plugin the reply of the turn before. An old receipt could then close the new task, and an old "ready to archive" line could be checked again. Now the plugin sees that it is the same reply from an earlier turn and skips it. A reply you get twice on purpose still counts once it is in the conversation.
+- abofles: **an agent's effort no longer becomes the session's.** A hook that ran inside an agent could store the agent's effort as your session's, so the `main:` line named the wrong effort. Now only the main session sets it.
+- abofles: **the model comes straight from Claude Code.** From Claude Code 2.1.345 the plugin reads your session's model from what Claude Code passes to it, and reads the conversation only on older versions.
+- abofles: **older models keep their own name.** When Claude Code switches a flagged message to an older model (Opus 5.5 to Opus 5), the plugin's lines now say "Opus 5", "Fable 5" or "Sonnet 5" for those models, not the newer name. Fable 5.1 already had its own name.
+
 ## abofles 2.17.0 · abofles-guide 0.19.0 — 2026-12-08
 
 - abofles: **ask for Fable by name and you get it.** Fable was refused for writing and reviewing even when you asked for it. Now, when your own message names Fable ("Fable", "use Fable for the review", «خلي فيبل يراجع»), a Work, Verify or reviewer agent may run on it. This holds until your first message after a receipt; name Fable again to renew it, or say "not Fable" to end it. A question such as "why did you use Fable?" changes nothing. Blocks the app marks as pasted, and messages from agents or other sessions, do not count. Read, Git, Scrum, Judge, Explainer, Memo and Close agents still never run on Fable. `Fable by request = off` brings the old rule back.

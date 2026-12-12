@@ -260,13 +260,24 @@ EFFORT = {"low": 0.5, "medium": 1, "high": 1.5, "xhigh": 2.5, "max": 4}
 # How the Claude app names them — use in every line shown to the user. Agent call params stay lowercase.
 MODEL_LABEL = {"haiku": "Haiku 5.5", "sonnet": "Sonnet 5.5", "opus": "Opus 5.5", "fable": "Fable 5.2"}
 EFFORT_LABEL = {"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra", "max": "Max"}
+# older ids the app can still run (2.1.345 switches a flagged message from Opus 5.5 to Opus 5, Fable 5.2 to 5.1), by their PRICE_USD key (price_id):
+# a dated id keeps its own name (`claude-opus-5-5-20261101` is Opus 5.5, `claude-opus-5-20260101` is Opus 5)
+OLD_MODEL_LABEL = {"claude-opus-5": "Opus 5", "claude-fable-5": "Fable 5", "claude-sonnet-5": "Sonnet 5", "claude-fable-5-1": "Fable 5.1"}
+OLD_ID_TAIL = re.compile(r"(-\d{8})?(\[[^\]]*\])?")  # what may follow an OLD_MODEL_LABEL id: a date, `[1m]`; `claude-opus-5-6` is no Opus 5
+
+
+def old_label(k):
+    """The OLD_MODEL_LABEL name of an older id (dated, or with `[1m]`), else None."""
+    pid = price_id(k) or ""
+    return OLD_MODEL_LABEL.get(pid) if pid in OLD_MODEL_LABEL and OLD_ID_TAIL.fullmatch(k[len(pid):]) else None
 
 
 def label(model, effort=None):
     """`opus`, `xhigh` -> `Opus 5.5 · Extra`; unknown names are capitalised as they are."""
     k = (model or "").lower()
-    # a full model id (`claude-opus-5-5`) names its alias; the older Fable id keeps its own version in the name
-    m = MODEL_LABEL.get(k) or ("Fable 5.1" if "fable-5-1" in k else MODEL_LABEL.get(alias_of(k) or "")) or (model or "?").capitalize()
+    # a full model id (`claude-opus-5-5`) names its alias; an older id (OLD_MODEL_LABEL) keeps its own version in the name
+    m = (MODEL_LABEL.get(k) or old_label(k) or ("Fable 5.1" if "fable-5-1" in k else MODEL_LABEL.get(alias_of(k) or ""))
+         or (model or "?").capitalize())
     return f"{m} · {EFFORT_LABEL.get((effort or '').lower(), effort.capitalize())}" if effort else m
 
 
@@ -6652,18 +6663,38 @@ def remember_transcript(data, st):
     if data.get("cwd") and not in_subagent(data):
         st["cwd"] = data["cwd"]  # lets the CLIs find *this* project's session among several open ones
     e = session_effort(data)
-    if e:
-        st["effort"] = e
+    if e and not in_subagent(data):
+        st["effort"] = e  # inside an agent the hook's effort is the agent's own (2.1.333), never the session's
     st["last_activity"] = int(time.time())
 
 
+HOOK_MODEL_EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "PermissionDenied", "Stop", "SubagentStop")  # 2.1.345: tool, permission and Stop hooks
+
+
+def hook_model(data):
+    """The model id the hook input names (`model`, Claude Code 2.1.345+: a string, or an object with an `id`) on the events 2.1.345 gives it
+    to (HOOK_MODEL_EVENTS), else None. Only a full id (`claude-…`) counts: a setting such as `opusplan` or `default` names no model that ran,
+    the transcript's message model does (main_model)."""
+    if data.get("hook_event_name") not in HOOK_MODEL_EVENTS:
+        return None  # a SessionStart `model` of an older Claude Code is the setting, not the model of this turn
+    m = data.get("model")
+    if isinstance(m, dict):
+        m = m.get("id")
+    m = m.strip() if isinstance(m, str) else ""
+    return m if m.lower().startswith("claude-") else None
+
+
 def refresh_main_model(data, st):
-    """Read the main session's model from its transcript (1MB tail) — only at start, post and Stop, not on every read."""
+    """The main session's model: the hook input's `model` (hook_model), else read from its transcript (1MB tail) — only at start, post and
+    Stop, not on every read. Inside an agent neither is the session's."""
+    if in_subagent(data):
+        return
+    mm = alias_of(hook_model(data))
     tp = data.get("transcript_path") or st.get("transcript_path")
-    if tp and not in_subagent(data):
+    if not mm and tp:
         mm = main_model(tp)
-        if mm:
-            st["main_model"] = mm
+    if mm:
+        st["main_model"] = mm
 
 
 def effort_note(data, st):
@@ -10645,6 +10676,35 @@ def receipt_fallback(text):
     return rc
 
 
+def stop_msg_hash(text):
+    """The sha1 (16 hex) of a Stop's reply, white space folded: st stop_msg keeps it, not the text."""
+    return hashlib.sha1(" ".join((text or "").split()).encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def stop_msg_stale(data, st, texts=None):
+    """True when the Stop's last_assistant_message is an earlier turn's reply: before Claude Code 2.1.339 a turn with no text hands Stop the
+    reply before it. Stale = the text the last Stop recorded (st stop_msg, its sha1), recorded in another turn, and not among this turn's
+    transcript texts (`texts`, else read from turn_offset). With no transcript or no turn_offset it is this turn's. Never raises."""
+    try:
+        last = data.get("last_assistant_message") or ""
+        sm = st.get("stop_msg")
+        if not last or not isinstance(sm, dict) or sm.get("h") != stop_msg_hash(last):
+            return False
+        if (sm.get("turn") or 0) == (st.get("turn_ts") or 0):
+            return False  # this turn's Stop again (after a refusal): its own reply
+        tp = data.get("transcript_path") or st.get("transcript_path") or ""
+        if not tp or st.get("turn_offset") is None or not os.path.isfile(tp):
+            return False
+        if int(st.get("turn_offset") or 0) > transcript_size(tp):
+            return False  # the transcript was replaced since the prompt: this turn's text cannot be found
+        if texts is None:
+            texts = assistant_texts_after(tp, max(int(st.get("turn_offset") or 0), transcript_size(tp) - 400_000))
+        norm = " ".join(last.split())
+        return all(" ".join(t.split()) != norm for t in texts)  # written in this turn: a real reply equal to the last turn's
+    except Exception:
+        return False
+
+
 def close_turn_texts(data, st):
     """What the main session said this turn: its assistant texts since the prompt (st turn_offset; the transcript's last 400 KB at most), the final
     reply, and a receipt `memo.py receipt` recorded this turn."""
@@ -10653,7 +10713,7 @@ def close_turn_texts(data, st):
     if tp and st.get("turn_offset") is not None:
         out += assistant_texts_after(tp, max(int(st.get("turn_offset") or 0), transcript_size(tp) - 400_000))
     last = data.get("last_assistant_message") or ""
-    if last and last not in out:
+    if last and last not in out and not stop_msg_stale(data, st, out):  # an earlier turn's reply (Claude Code < 2.1.339) is not this turn's
         out.append(last)
     saved = st.get("receipt_saved") or {}
     if saved.get("text") and (saved.get("ts") or 0) >= (st.get("turn_ts") or 0) - 5:
@@ -10690,11 +10750,14 @@ def receipt(data):
     if in_subagent(data):
         return
     sid = data.get("session_id", "")
-    text = data.get("last_assistant_message") or ""
+    st0 = load_state(sid)
+    raw = data.get("last_assistant_message") or ""
+    stale = stop_msg_stale(data, st0)  # Claude Code < 2.1.339: a turn with no text hands Stop the reply before it; its receipt is not this turn's
+    text = "" if stale else raw
     reasons = []
     if not (has_receipt(text) or looks_like_receipt(text)):  # Receipt place = pane: the receipt was recorded this turn by `memo.py receipt`
-        saved = load_state(sid).get("receipt_saved") or {}
-        if saved.get("text") and not saved.get("closed") and (saved.get("ts") or 0) >= (load_state(sid).get("turn_ts") or 0) - 5:
+        saved = st0.get("receipt_saved") or {}
+        if saved.get("text") and not saved.get("closed") and (saved.get("ts") or 0) >= (st0.get("turn_ts") or 0) - 5:
             text = saved["text"]  # a recorded receipt that closed its task at once (`closed`) was journaled then
     own = has_receipt(text)
     foreign = not own and looks_like_receipt(text)  # the model's own header: it closes the task like the computed one, the journal gets the computed header
@@ -10705,6 +10768,8 @@ def receipt(data):
         if "started" not in st:
             return
         st["last_activity"] = int(time.time())
+        if raw and not stale:
+            st["stop_msg"] = {"h": stop_msg_hash(raw), "turn": st.get("turn_ts") or 0}  # stop_msg_stale: a stale one keeps the turn it came in
         if close_new:
             st["close"] = close_new  # Close check = auto: this Stop's inventory, stored like memo.py close-check stores it
         if ready:
