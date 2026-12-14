@@ -212,7 +212,7 @@ def footer():
   </div>
   <div class="legal">
     <span>Abo Fles {F['version']} · guide {F['guide_version']} · MIT license</span>
-    <span>Independent open-source project. Not made or endorsed by Anthropic.</span>
+    <span>A product of <a href="https://jamkhana.com" rel="noopener">Jamkhana LLC</a> · Not made or endorsed by Anthropic.</span>
   </div>
 </div></footer>'''
 
