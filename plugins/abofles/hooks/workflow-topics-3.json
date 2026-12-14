@@ -1,0 +1,6807 @@
+{
+ "topics": {
+  "AWS SES, Pinpoint & Messaging Services": {
+   "group": "AWS",
+   "area": "Network, Edge & Operations",
+   "tier": 2,
+   "signals": "SES, Pinpoint, email AWS, SES sandbox, SES verified identity, bounce SES, SNS SMS",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 888
+  },
+  "AWS Transfer, DataSync & Storage Gateway": {
+   "group": "AWS",
+   "area": "Network, Edge & Operations",
+   "tier": 3,
+   "signals": "AWS Transfer Family, SFTP AWS, DataSync, Storage Gateway, migration storage, file transfer AWS",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 889
+  },
+  "AWS Service Quotas, Limits & Regions": {
+   "group": "AWS",
+   "area": "Network, Edge & Operations",
+   "tier": 3,
+   "signals": "service quota, limit increase, AWS limit, region availability, quota exceeded AWS, account limit",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 890
+  },
+  "Azure Entra ID (AAD), App Registrations & RBAC": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 4,
+   "signals": "Entra ID, Azure AD, app registration, service principal, managed identity, Azure RBAC, tenant Azure, conditional access",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 891
+  },
+  "Azure App Service & Web Apps": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 3,
+   "signals": "App Service, Web App, deployment slot, app settings Azure, Kudu, App Service plan, always on, swap slot",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 892
+  },
+  "Azure Functions & Durable Functions": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 3,
+   "signals": "Azure Functions, Durable Functions, function app, trigger binding, host.json, consumption plan, orchestrator function",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 893
+  },
+  "Azure Blob Storage, Files & Queues": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 4,
+   "signals": "Blob Storage, storage account, container blob, SAS token, Azure Files, Azure Queue, access tier blob, lifecycle blob",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 894
+  },
+  "Azure SQL, Managed Instance & Cosmos DB": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 4,
+   "signals": "Azure SQL, SQL Managed Instance, Cosmos DB, elastic pool, DTU, vCore, geo replication Azure SQL, RU Cosmos",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 895
+  },
+  "Azure Key Vault & Managed Identities": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 4,
+   "signals": "Key Vault, managed identity, secret Key Vault, certificate Key Vault, access policy, RBAC Key Vault, Key Vault reference",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 896
+  },
+  "Azure Networking (VNet, NSG, Front Door, App Gateway)": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 4,
+   "signals": "VNet, NSG, Front Door, Application Gateway, private endpoint, Azure Firewall, Azure DNS, Load Balancer Azure, WAF Azure",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 897
+  },
+  "AKS & Container Apps": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 3,
+   "signals": "AKS, Container Apps, ACR, AKS node pool, Azure Kubernetes, Container Instances, KEDA",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 898
+  },
+  "Azure Service Bus, Event Grid & Event Hubs": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 3,
+   "signals": "Service Bus, Event Grid, Event Hubs, topic subscription Azure, session Service Bus, dead letter Azure",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 899
+  },
+  "Azure Monitor, Application Insights & Log Analytics": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 3,
+   "signals": "Application Insights, Log Analytics, KQL, Azure Monitor, alert rule Azure, workbook, App Insights sampling",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 900
+  },
+  "Azure DevOps Pipelines, Repos & Boards": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 3,
+   "signals": "Azure DevOps, azure-pipelines.yml, Azure Repos, Boards, release pipeline, service connection, variable group, agent pool",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 901
+  },
+  "Bicep, ARM Templates & Azure IaC": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 3,
+   "signals": "Bicep, ARM template, Azure IaC, resource group deploy, what-if, az deployment",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 902
+  },
+  "Azure Cost Management & Reservations": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 2,
+   "signals": "Azure cost, Cost Management, budget Azure, reservation Azure, Azure Hybrid Benefit, cost analysis",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 903
+  },
+  "Azure CLI, PowerShell & Subscriptions": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 3,
+   "signals": "az cli, Azure PowerShell, subscription, resource group, az login, tenant switch, Azure portal",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 904
+  },
+  "Azure Static Web Apps & CDN": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 2,
+   "signals": "Static Web Apps, Azure CDN, Azure Front Door CDN, static hosting Azure, SWA config",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 905
+  },
+  "Azure Backup, Site Recovery & DR": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 4,
+   "signals": "Azure Backup, Site Recovery, recovery vault, geo redundant, DR Azure, restore Azure",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 906
+  },
+  "Azure Communication Services & Notification Hubs": {
+   "group": "AZG",
+   "area": "Azure",
+   "tier": 2,
+   "signals": "Communication Services, Notification Hubs, email Azure, SMS Azure, push Azure",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 907
+  },
+  "GCP IAM, Projects & Service Accounts": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 4,
+   "signals": "GCP IAM, service account GCP, project GCP, workload identity, IAM binding, organization GCP, gcloud auth",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 908
+  },
+  "Cloud Run, Cloud Functions & App Engine": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 3,
+   "signals": "Cloud Run, Cloud Functions, App Engine, gcloud run deploy, revision, concurrency Cloud Run, min instances",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 909
+  },
+  "GKE & Kubernetes on GCP": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 3,
+   "signals": "GKE, Autopilot, node pool GKE, Kubernetes GCP, GKE upgrade, workload identity GKE",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 910
+  },
+  "Cloud Storage (GCS) Buckets & Access": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 4,
+   "signals": "GCS, Cloud Storage, gs://, bucket GCP, signed URL GCS, uniform access, object lifecycle GCS",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 911
+  },
+  "Cloud SQL, Spanner & Firestore": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 4,
+   "signals": "Cloud SQL, Spanner, Firestore, Cloud SQL proxy, Firestore rules, Firestore index, Datastore, AlloyDB",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 912
+  },
+  "BigQuery Datasets, Queries & Cost": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 3,
+   "signals": "BigQuery, dataset, BigQuery cost, slots, partitioned table BigQuery, scheduled query, bq, BigQuery SQL",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 913
+  },
+  "Pub/Sub & Cloud Tasks": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 3,
+   "signals": "Pub/Sub, subscription GCP, Cloud Tasks, Cloud Scheduler, ack deadline, push subscription, ordering key",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 914
+  },
+  "Cloud Load Balancing, Cloud CDN & Cloud Armor": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 4,
+   "signals": "Cloud Load Balancing, Cloud CDN, Cloud Armor, backend service, URL map, GCP WAF, SSL certificate GCP",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 915
+  },
+  "VPC, Firewall Rules & Private Access (GCP)": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 4,
+   "signals": "VPC GCP, firewall rule GCP, Private Google Access, VPC connector, Cloud NAT, shared VPC",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 916
+  },
+  "Cloud Logging, Monitoring & Trace (GCP)": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 3,
+   "signals": "Cloud Logging, Cloud Monitoring, Stackdriver, log sink, alerting policy GCP, Cloud Trace, log based metric",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 917
+  },
+  "Cloud Build, Artifact Registry & Deploy": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 3,
+   "signals": "Cloud Build, cloudbuild.yaml, Artifact Registry, Cloud Deploy, GCP pipeline, build trigger GCP",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 918
+  },
+  "Secret Manager & KMS (GCP)": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 4,
+   "signals": "Secret Manager GCP, Cloud KMS, secret version, key ring, CMEK",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 919
+  },
+  "Firebase Auth, Firestore Rules & Hosting": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 4,
+   "signals": "Firebase, Firebase Auth, Firestore rules, Firebase Hosting, Realtime Database, security rules, Firebase project",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 920
+  },
+  "Firebase Cloud Messaging, Remote Config & Analytics": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 2,
+   "signals": "FCM, Firebase Remote Config, Firebase Analytics, Firebase Crashlytics, Firebase console",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 921
+  },
+  "GCP Billing, Budgets & Committed Use": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 2,
+   "signals": "GCP billing, budget GCP, committed use discount, billing account, cost GCP, sustained use",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 922
+  },
+  "gcloud CLI, Terraform for GCP & Deployment Manager": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 3,
+   "signals": "gcloud, gcloud config, Terraform GCP, Deployment Manager, google provider, project id",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 923
+  },
+  "Multi-cloud & Cloud Migration Strategy": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 4,
+   "signals": "multi cloud, cloud migration, lift and shift, re-platform, migrate to cloud, cloud exit, provider comparison",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 924
+  },
+  "Other Clouds (DigitalOcean, Hetzner, Oracle Cloud, Vercel, Netlify, Render, Fly.io)": {
+   "group": "AZG",
+   "area": "GCP & Firebase",
+   "tier": 3,
+   "signals": "DigitalOcean, Hetzner, OCI, Vercel, Netlify, Render, Fly.io, Railway, Heroku, Linode, PaaS hosting",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 925
+  },
+  "Cloudflare DNS, Proxy & Zone Settings": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 3,
+   "signals": "Cloudflare, cloudflare DNS, orange cloud, proxied, zone, SSL mode Cloudflare, Full strict, always HTTPS",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 926
+  },
+  "Cloudflare Workers, Pages & KV": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 3,
+   "signals": "Cloudflare Workers, Pages, Workers KV, Durable Objects, wrangler, edge function, D1, R2 binding",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 927
+  },
+  "Cloudflare R2 Object Storage": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 3,
+   "signals": "R2, Cloudflare R2, S3 compatible, R2 bucket, public bucket R2, R2 presigned",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 928
+  },
+  "Cloudflare WAF, Rules & Bot Management": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 4,
+   "signals": "Cloudflare WAF, firewall rule, WAF rule, rate limiting rule, bot fight mode, managed challenge, Turnstile, page rule",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 929
+  },
+  "Cloudflare Caching, Purge & Cache Rules": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 2,
+   "signals": "Cloudflare cache, purge cache, cache rule, cache everything, edge TTL, bypass cache, cache status",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 930
+  },
+  "Cloudflare Tunnels & Zero Trust Access": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 4,
+   "signals": "cloudflared, Cloudflare Tunnel, Zero Trust, Access policy, WARP, Argo tunnel, expose localhost",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 931
+  },
+  "Cloudflare Images, Stream & Optimization": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 2,
+   "signals": "Cloudflare Images, Polish, Mirage, Rocket Loader, Auto Minify, Stream, image resizing Cloudflare",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 932
+  },
+  "Cloudflare Load Balancing & Health Checks": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 3,
+   "signals": "Cloudflare load balancer, origin pool, health check Cloudflare, steering, failover origin",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 933
+  },
+  "Cloudflare Email Routing, Registrar & Domains": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 2,
+   "signals": "Email Routing, Cloudflare Registrar, domain transfer, nameserver change, DNSSEC Cloudflare",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 934
+  },
+  "Cloudflare Errors (52x, 1020) & Troubleshooting": {
+   "group": "EDGE",
+   "area": "Cloudflare",
+   "tier": 3,
+   "signals": "522, 521, 524, 525, 1020, error Cloudflare, origin unreachable, Cloudflare down, bypass Cloudflare test",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 935
+  },
+  "CDN Configuration & Origin Shielding": {
+   "group": "EDGE",
+   "area": "CDN, DNS & TLS",
+   "tier": 3,
+   "signals": "CDN, origin shield, edge cache, CDN config, Fastly, Akamai, CloudFront, cache key, purge CDN",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 936
+  },
+  "DNS Records, Propagation & TTL": {
+   "group": "EDGE",
+   "area": "CDN, DNS & TLS",
+   "tier": 3,
+   "signals": "DNS record, A record, CNAME, MX, TXT, TTL DNS, propagation, nameserver, DNS lookup, dig, nslookup",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 937
+  },
+  "Domains, Subdomains & Registrars": {
+   "group": "EDGE",
+   "area": "CDN, DNS & TLS",
+   "tier": 2,
+   "signals": "domain, subdomain, registrar, domain expiry, WHOIS, apex domain, www redirect, domain transfer",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 938
+  },
+  "TLS Certificates, Renewal & HTTPS Setup": {
+   "group": "EDGE",
+   "area": "CDN, DNS & TLS",
+   "tier": 4,
+   "signals": "TLS cert, HTTPS setup, certbot, Let's Encrypt, cert renewal, expired certificate, SSL error, chain",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 939
+  },
+  "HSTS, TLS Versions & Cipher Suites": {
+   "group": "EDGE",
+   "area": "CDN, DNS & TLS",
+   "tier": 3,
+   "signals": "HSTS, TLS 1.2, TLS 1.3, cipher suite, SSL Labs, weak cipher, preload list",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 940
+  },
+  "Email Authentication DNS (SPF, DKIM, DMARC)": {
+   "group": "EDGE",
+   "area": "CDN, DNS & TLS",
+   "tier": 3,
+   "signals": "SPF, DKIM, DMARC, email DNS, mail deliverability DNS, BIMI, MX setup",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 941
+  },
+  "Anycast, GeoDNS & Traffic Steering": {
+   "group": "EDGE",
+   "area": "CDN, DNS & TLS",
+   "tier": 3,
+   "signals": "anycast, GeoDNS, latency routing, traffic steering, failover DNS, weighted DNS",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 942
+  },
+  "Load Balancers & Health Checks (general)": {
+   "group": "EDGE",
+   "area": "Load Balancing & Proxies",
+   "tier": 3,
+   "signals": "load balancer, health check, round robin, least connections, sticky session, draining, L4 L7",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 943
+  },
+  "Reverse Proxies (nginx, Caddy, Traefik, HAProxy, YARP)": {
+   "group": "EDGE",
+   "area": "Load Balancing & Proxies",
+   "tier": 3,
+   "signals": "nginx, Caddy, Traefik, HAProxy, YARP, reverse proxy, proxy_pass, upstream, location block",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 944
+  },
+  "nginx Configuration & Rewrites": {
+   "group": "EDGE",
+   "area": "Load Balancing & Proxies",
+   "tier": 3,
+   "signals": "nginx.conf, server block, rewrite, try_files, proxy headers, client_max_body_size, nginx 413, nginx 502",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 945
+  },
+  "API Gateways & Edge Routing (Kong, Envoy, Apigee)": {
+   "group": "EDGE",
+   "area": "Load Balancing & Proxies",
+   "tier": 3,
+   "signals": "Kong, Envoy, Apigee, Tyk, gateway plugin, route gateway, edge routing",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 946
+  },
+  "Rate Limiting & Throttling at the Edge": {
+   "group": "EDGE",
+   "area": "Load Balancing & Proxies",
+   "tier": 3,
+   "signals": "edge rate limit, nginx limit_req, gateway throttling, per IP limit, 429, burst",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 947
+  },
+  "WebSockets & Long Connections through Proxies": {
+   "group": "EDGE",
+   "area": "Load Balancing & Proxies",
+   "tier": 3,
+   "signals": "websocket proxy, Upgrade header, proxy_read_timeout, idle timeout LB, long connection, sticky websocket",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 948
+  },
+  "Timeouts, Buffers & Request Size Limits": {
+   "group": "EDGE",
+   "area": "Load Balancing & Proxies",
+   "tier": 3,
+   "signals": "proxy timeout, 504 gateway timeout, buffer size, request body limit, header too large, 413, 431",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 949
+  },
+  "Forwarded Headers, Real IP & Client Identification": {
+   "group": "EDGE",
+   "area": "Load Balancing & Proxies",
+   "tier": 3,
+   "signals": "X-Forwarded-For, X-Real-IP, Forwarded header, trusted proxies, real client IP, scheme behind proxy",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 950
+  },
+  "Redirects, Canonical Hosts & URL Rewriting": {
+   "group": "EDGE",
+   "area": "Load Balancing & Proxies",
+   "tier": 2,
+   "signals": "redirect 301, canonical host, www to non www, trailing slash, URL rewrite, HTTP to HTTPS redirect",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 951
+  },
+  "HTTP/1.1, HTTP/2 & HTTP/3 Behaviour": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 2,
+   "signals": "HTTP/2, HTTP/3, QUIC, multiplexing, head of line, HTTP version, ALPN, server push",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 952
+  },
+  "TCP, UDP, Ports & Sockets": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 3,
+   "signals": "TCP, UDP, port, socket, ephemeral port, port in use, EADDRINUSE, SO_REUSEADDR, connection reset",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 953
+  },
+  "Firewalls, Security Groups & Port Exposure": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 4,
+   "signals": "firewall, open port, ufw, iptables, port exposure, inbound rule, allowlist IP, nftables",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 954
+  },
+  "VPN, Private Networking & Bastions": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 4,
+   "signals": "VPN, WireGuard, OpenVPN, bastion, jump host, private network, site to site, Tailscale",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 955
+  },
+  "Zero Trust & Identity-aware Proxies": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 4,
+   "signals": "zero trust, identity aware proxy, BeyondCorp, device posture, access proxy, IAP",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 956
+  },
+  "IP Addressing, NAT & Subnetting": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 3,
+   "signals": "IP address, CIDR, subnet, NAT, static IP, elastic IP, IPv6, private IP range",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 957
+  },
+  "mTLS & Service-to-service Authentication": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 4,
+   "signals": "mTLS, mutual TLS, client certificate, service identity, SPIFFE, cert based auth",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 958
+  },
+  "Network Troubleshooting Tools (curl, dig, tcpdump, mtr)": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 2,
+   "signals": "curl -v, dig, tcpdump, mtr, traceroute, netstat, ss, Wireshark, telnet port, openssl s_client",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 959
+  },
+  "DDoS Protection & Traffic Scrubbing": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 4,
+   "signals": "DDoS, volumetric attack, traffic scrubbing, Shield, under attack mode, SYN flood, mitigation",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 960
+  },
+  "Latency, Bandwidth & Geographic Distribution": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 2,
+   "signals": "latency region, bandwidth, geographic distribution, edge location, RTT, nearest region",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 961
+  },
+  "Email Infrastructure (SMTP servers, relays, bounces)": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 3,
+   "signals": "SMTP server, mail relay, Postfix, bounce handling, mail queue, port 25, SMTP auth",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 962
+  },
+  "SFTP, FTP & File Transfer Protocols": {
+   "group": "EDGE",
+   "area": "Network & Protocols",
+   "tier": 3,
+   "signals": "SFTP, FTP, FTPS, SCP, rsync, file transfer, SFTP server, key based SFTP",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 963
+  },
+  "Linux Server Administration": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 3,
+   "signals": "Linux, Ubuntu, Debian, CentOS, RHEL, server admin, apt, yum, dnf, sysadmin",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 964
+  },
+  "systemd Services, Units & Boot": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 3,
+   "signals": "systemd, unit file, systemctl, service file, enable on boot, restart policy, journalctl, daemon",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 965
+  },
+  "SSH Access, Keys & Hardening": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 4,
+   "signals": "SSH, ssh key, authorized_keys, sshd_config, disable password auth, fail2ban, port 22, ssh agent",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 966
+  },
+  "Users, Groups, sudo & File Permissions": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 4,
+   "signals": "chmod, chown, permissions, sudo, sudoers, user group, umask, setuid, file ownership, 755",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 967
+  },
+  "Cron Jobs, Timers & Scheduled Tasks (OS)": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 3,
+   "signals": "crontab, cron job, systemd timer, scheduled task Windows, at, anacron, cron log, cron env",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 968
+  },
+  "Disk, Partitions, Mounts & Storage": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 3,
+   "signals": "disk space, df, du, partition, mount, fstab, LVM, inode, disk full server, swap",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 969
+  },
+  "Processes, Memory & CPU on the Host": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 3,
+   "signals": "top, htop, process, OOM killer, load average, zombie process, kill, nice, ulimit, memory server",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 970
+  },
+  "Environment Variables, Shells & Dotfiles": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 2,
+   "signals": "environment variable, PATH, .bashrc, .zshrc, export, shell profile, env file server, locale server",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 971
+  },
+  "Package Managers & System Updates": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 3,
+   "signals": "apt upgrade, unattended upgrades, yum update, security patch OS, kernel update, reboot required, snap",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 972
+  },
+  "Log Files, Rotation & journald": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 2,
+   "signals": "/var/log, logrotate, journald, syslog, rsyslog, log rotation, disk from logs, log file size",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 973
+  },
+  "Windows Server, IIS & PowerShell": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 3,
+   "signals": "Windows Server, IIS, app pool, web.config, PowerShell, Windows service, Task Scheduler, Event Viewer, RDP",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 974
+  },
+  "macOS & Developer Workstation Setup": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 1,
+   "signals": "macOS, Homebrew, workstation setup, dev machine, dotfiles, Xcode command line tools, zsh setup",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 975
+  },
+  "Shell Scripting & Automation (bash, PowerShell)": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 2,
+   "signals": "bash script, shell script, PowerShell script, set -e, pipefail, script automation, cron script",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 976
+  },
+  "Time Sync, Locale & Timezone on Servers": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 3,
+   "signals": "NTP, chrony, server time, timezone server, clock drift, locale server, UTC server",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 977
+  },
+  "Kernel, sysctl & OS Limits": {
+   "group": "SRV",
+   "area": "Linux & OS",
+   "tier": 3,
+   "signals": "sysctl, file descriptor limit, ulimit -n, somaxconn, kernel parameter, open files, TCP tuning OS",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 978
+  },
+  "VPS, Dedicated & Shared Hosting": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 3,
+   "signals": "VPS, dedicated server, shared hosting, cPanel, Plesk, hosting provider, DigitalOcean droplet, Hetzner server, hosting",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 979
+  },
+  "Web Server Setup (nginx, Apache, IIS, Caddy)": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 3,
+   "signals": "Apache, httpd, .htaccess, virtual host, nginx setup, Caddyfile, IIS site, web server config, server block",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 980
+  },
+  "Static Site Hosting & Object-storage Websites": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 2,
+   "signals": "static hosting, S3 website, GitHub Pages, Netlify, Vercel static, Cloudflare Pages, SPA fallback, index.html routing",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 981
+  },
+  "Application Servers & Process Managers (pm2, gunicorn, PHP-FPM, Kestrel)": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 3,
+   "signals": "pm2, gunicorn, uvicorn workers, PHP-FPM, Kestrel, supervisor, Passenger, Puma, worker count, process manager",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 982
+  },
+  "Deploying to a Server (SSH deploy, rsync, systemd restart)": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 3,
+   "signals": "deploy to server, rsync deploy, scp deploy, git pull on server, restart service deploy, release folder, symlink current",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 983
+  },
+  "Server Provisioning & Hardening Checklist": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 4,
+   "signals": "provision server, hardening, CIS benchmark, disable root, firewall default deny, fail2ban, baseline server",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 984
+  },
+  "Server Monitoring & Resource Alerts": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 3,
+   "signals": "server monitoring, CPU alert, disk alert, Netdata, node exporter, uptime server, Zabbix, Nagios",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 985
+  },
+  "Server Backups & Snapshots": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 4,
+   "signals": "server backup, snapshot server, restic, borg, rsnapshot, backup cron, offsite backup, restore server",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 986
+  },
+  "Mail, DNS & Auxiliary Services on a Host": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 3,
+   "signals": "mail server host, local DNS, dnsmasq, bind, Postfix host, Dovecot, auxiliary services",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 987
+  },
+  "Hosting Costs, Plans & Provider Choice": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 2,
+   "signals": "hosting cost, plan, provider choice, VPS vs cloud, cheap hosting, bandwidth cost, egress",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 988
+  },
+  "Managed Hosting Panels (cPanel, Plesk, RunCloud, Forge, Coolify, Dokku)": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 3,
+   "signals": "cPanel, Plesk, RunCloud, Laravel Forge, Ploi, Coolify, Dokku, CapRover, panel hosting",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 989
+  },
+  "Edge & On-prem Servers, Appliances": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 3,
+   "signals": "on prem, on-premise, appliance, local server, branch server, hardware server, data center",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 990
+  },
+  "Game, Media & Streaming Servers": {
+   "group": "SRV",
+   "area": "Hosting & Web Servers",
+   "tier": 3,
+   "signals": "game server, media server, streaming server, RTMP, HLS, FFmpeg server, Plex, dedicated game host",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 991
+  },
+  "Localhost Setup & Running the App Locally": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 2,
+   "signals": "localhost, run locally, local dev, npm run dev, dotnet run, local server, port 3000, local host, dev server, start the app",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 992
+  },
+  "Local Ports, Hosts File & Loopback Issues": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 2,
+   "signals": "port conflict, port already in use, hosts file, 127.0.0.1, 0.0.0.0, loopback, localhost vs 127.0.0.1, bind address",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 993
+  },
+  "Local HTTPS, Self-signed Certs & mkcert": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 2,
+   "signals": "local https, self signed, mkcert, dev certificate, dotnet dev-certs, trust certificate local, https localhost",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 994
+  },
+  "Local Databases & Services via Docker Compose": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 2,
+   "signals": "docker compose local, local postgres, local redis, compose up, dev dependencies, local stack, devcontainer services",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 995
+  },
+  "Dev Containers, Codespaces & Reproducible Envs": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 2,
+   "signals": "devcontainer, Codespaces, Gitpod, reproducible environment, Nix, asdf, mise, version manager",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 996
+  },
+  "Environment Files & Local Secrets (.env, user-secrets)": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 3,
+   "signals": ".env local, .env.example, user secrets, dotnet user-secrets, local secret, direnv, env per developer",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 997
+  },
+  "Hot Reload, Watch Mode & Dev Tooling": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 1,
+   "signals": "hot reload, watch mode, HMR, nodemon, dotnet watch, live reload, dev tooling, fast refresh",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 998
+  },
+  "Tunnels & Exposing Localhost (ngrok, cloudflared)": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 3,
+   "signals": "ngrok, cloudflared tunnel, expose localhost, webhook local testing, localtunnel, public URL for local",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 999
+  },
+  "Local Emulators & Mocks for Cloud Services": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 2,
+   "signals": "LocalStack, Azurite, Firebase emulator, DynamoDB local, Cosmos emulator, cloud emulator, pubsub emulator",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1000
+  },
+  "Seed, Reset & Fixture Scripts for Local Data": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 2,
+   "signals": "seed script, reset database local, make seed, demo data local, fixture load, local data setup",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1001
+  },
+  "IDE, Editor & Debug Configuration": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 1,
+   "signals": "VS Code settings, launch.json, Rider, Visual Studio, IntelliJ, editor config, debug config, tasks.json",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1002
+  },
+  "Windows/WSL, macOS & Linux Dev Differences": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 2,
+   "signals": "WSL, Windows path, line endings, CRLF, case sensitive filesystem, macOS vs Linux, PowerShell vs bash, file watcher limit",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1003
+  },
+  "Monorepo Local Tooling & Workspaces": {
+   "group": "SRV",
+   "area": "Local Development Host",
+   "tier": 2,
+   "signals": "workspaces, pnpm workspace, Nx local, Turborepo local, run all packages, link local package, yarn workspaces",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1004
+  },
+  "CI/CD & Build Pipelines": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 2,
+   "signals": "GitHub Actions, pipeline, build, artifact, deploy step, CI, CD, workflow yaml",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1005
+  },
+  "GitHub Actions Workflows": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 2,
+   "signals": "GitHub Actions, workflow, runner, matrix, actions/checkout, workflow_dispatch, reusable workflow, secrets GitHub Actions",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1006
+  },
+  "GitLab CI, Jenkins, CircleCI & TeamCity": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 2,
+   "signals": "GitLab CI, .gitlab-ci.yml, Jenkins, Jenkinsfile, CircleCI, TeamCity, Bitbucket Pipelines, Buildkite",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1007
+  },
+  "Build Caching, Artifacts & Pipeline Speed": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 2,
+   "signals": "build cache, pipeline speed, cache dependencies, artifact upload, slow pipeline, parallel jobs CI, incremental build",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1008
+  },
+  "Pipeline Secrets, OIDC & Deploy Credentials": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 4,
+   "signals": "CI secrets, OIDC CI, deploy key, service connection, masked variable, secret in logs, GITHUB_TOKEN permissions",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1009
+  },
+  "Branch Protection, Required Checks & Merge Rules": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 2,
+   "signals": "branch protection, required check, merge queue, status check, CODEOWNERS, approvals required, rulesets",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1010
+  },
+  "Deployment Pipelines, Environments & Approvals": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 3,
+   "signals": "deploy pipeline, environment approval, staging deploy, production deploy, manual gate, environment protection",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1011
+  },
+  "Self-hosted Runners & Build Agents": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 3,
+   "signals": "self hosted runner, build agent, runner scaling, ephemeral runner, agent pool, runner image",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1012
+  },
+  "Monorepo CI (affected builds, path filters)": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 2,
+   "signals": "affected, path filter, monorepo CI, nx affected, changed files CI, selective build",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1013
+  },
+  "CI for Mobile, Desktop & Native Builds": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 3,
+   "signals": "mobile CI, native build CI, macOS runner, signing in CI, Android build CI, Xcode CI",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1014
+  },
+  "Pipeline as Code Patterns & Templates": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 2,
+   "signals": "pipeline template, composite action, reusable pipeline, YAML anchors, DRY pipeline, shared pipeline library",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1015
+  },
+  "Release Automation (semantic-release, changesets, tagging)": {
+   "group": "OPS",
+   "area": "CI/CD",
+   "tier": 2,
+   "signals": "semantic-release, changesets, auto tag, release please, version bump CI, changelog generation",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1016
+  },
+  "Docker, Containers & Orchestration": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 3,
+   "signals": "Dockerfile, compose, Kubernetes, image, container, docker, k8s",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1017
+  },
+  "Dockerfile Best Practices & Multi-stage Builds": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 2,
+   "signals": "Dockerfile, multi stage, layer caching, image size, .dockerignore, non root user, base image, build args",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1018
+  },
+  "Docker Compose for Services & Environments": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 2,
+   "signals": "docker compose, compose file, depends_on, healthcheck compose, profiles, compose networks, volumes compose",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1019
+  },
+  "Container Registries & Image Tagging": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 3,
+   "signals": "registry, ECR, GHCR, Docker Hub, ACR, image tag, latest tag, immutable tag, image digest, retention registry",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1020
+  },
+  "Kubernetes Workloads (Deployments, Jobs, StatefulSets)": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 3,
+   "signals": "Deployment, StatefulSet, Job, CronJob, DaemonSet, pod, replica, rollout, kubectl",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1021
+  },
+  "Kubernetes Config (ConfigMaps, Secrets, env)": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 4,
+   "signals": "ConfigMap, Kubernetes Secret, env from, sealed secrets, external secrets, secret mount, kustomize config",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1022
+  },
+  "Kubernetes Networking (Services, Ingress, NetworkPolicy)": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 3,
+   "signals": "Service, Ingress, ingress controller, NetworkPolicy, ClusterIP, NodePort, LoadBalancer k8s, DNS k8s, cert-manager",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1023
+  },
+  "Kubernetes Resources, Autoscaling & Scheduling": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 3,
+   "signals": "requests limits, HPA, VPA, autoscaler, node affinity, taints, OOMKilled, CPU throttling, PodDisruptionBudget",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1024
+  },
+  "Kubernetes Storage & Persistent Volumes": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 4,
+   "signals": "PersistentVolume, PVC, StorageClass, volume k8s, stateful storage, CSI, backup PV",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1025
+  },
+  "Helm Charts & Kustomize": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 3,
+   "signals": "Helm, chart, values.yaml, helm upgrade, Kustomize, overlay, chart templating, helm rollback",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1026
+  },
+  "GitOps (ArgoCD, Flux)": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 3,
+   "signals": "GitOps, ArgoCD, Flux, sync, app of apps, drift detection, reconciliation, declarative deploy",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1027
+  },
+  "Kubernetes Operations (upgrades, RBAC, probes, debugging pods)": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 4,
+   "signals": "cluster upgrade, k8s RBAC, liveness probe, readiness probe, CrashLoopBackOff, kubectl logs, describe pod, evicted",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1028
+  },
+  "Service Mesh & Sidecar Operations": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 3,
+   "signals": "Istio ops, Linkerd ops, sidecar injection, mesh mTLS ops, envoy sidecar, mesh upgrade",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1029
+  },
+  "Container Security & Runtime Hardening": {
+   "group": "OPS",
+   "area": "Containers & Orchestration",
+   "tier": 4,
+   "signals": "container security, read only filesystem, drop capabilities, seccomp, Pod Security, image signing, runtime security",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1030
+  },
+  "Infra as Code & Cloud Config": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 3,
+   "signals": "Terraform, IAM, cloud, VPC, bucket policy, serverless config, IaC",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1031
+  },
+  "Terraform Modules, State & Workspaces": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 4,
+   "signals": "Terraform, module, tfstate, remote state, workspace, terraform plan, apply, lock state, provider version",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1032
+  },
+  "Terraform Drift, Imports & Refactoring State": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 4,
+   "signals": "drift, terraform import, moved block, state mv, state rm, refactor terraform, resource replaced",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1033
+  },
+  "Pulumi, CDK & Programmatic IaC": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 3,
+   "signals": "Pulumi, CDK, CDKTF, programmatic infra, stack Pulumi, IaC in TypeScript",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1034
+  },
+  "Ansible, Chef & Configuration Management": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 3,
+   "signals": "Ansible, playbook, inventory, role Ansible, Chef, Puppet, SaltStack, idempotent config",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1035
+  },
+  "Environment Parity & Config Drift (dev, staging, prod)": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 3,
+   "signals": "environment parity, config drift, staging differs, environment config, per environment values, prod only setting",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1036
+  },
+  "Environment & Config Files": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 2,
+   "signals": "appsettings, .env, config, feature config, per-environment, configuration file",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1037
+  },
+  "Secrets Management in Deployments": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 4,
+   "signals": "secrets deployment, secret injection, Vault agent, external secrets operator, sops, encrypted env, secret rotation deploy",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1038
+  },
+  "Infrastructure Testing & Policy as Code": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 3,
+   "signals": "Terratest, tflint, checkov, tfsec, OPA policy infra, Conftest, infra test, Sentinel",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1039
+  },
+  "Cost Tagging, FinOps & Cloud Spend Reviews": {
+   "group": "OPS",
+   "area": "Infrastructure as Code",
+   "tier": 2,
+   "signals": "FinOps, cost tag, cloud spend, cost review, unused resources, right sizing, idle resources, savings",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1040
+  },
+  "Release, Versioning & Changelog": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 1,
+   "signals": "release notes, semver, tag, changelog, version bump, release",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1041
+  },
+  "Deployment Strategies (blue/green, canary, rolling)": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 3,
+   "signals": "blue green, canary, rolling deploy, deployment strategy, traffic shift, progressive delivery, Argo Rollouts",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1042
+  },
+  "Feature Flags & Rollouts": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "feature flag, toggle, canary, gradual rollout, A/B, LaunchDarkly, Unleash, flag cleanup",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1043
+  },
+  "Rollback Plans & Deployment Safety": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 4,
+   "signals": "rollback plan, deployment safety, revert, rollback database, safe deploy, deploy checklist, backward compatible deploy",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1044
+  },
+  "Database Changes in Deployments (migrations in pipeline)": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 4,
+   "signals": "migration in pipeline, run migrations deploy, migration job, migrate before deploy, schema deploy order, init container migration",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1045
+  },
+  "Release Trains, Freeze Windows & Cadence": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "release train, code freeze, release cadence, release calendar, hotfix window, release branch",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1046
+  },
+  "Zero-downtime Deploys & Connection Draining": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 3,
+   "signals": "zero downtime deploy, connection draining, graceful restart, overlapping versions, session persistence deploy, warm instance",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1047
+  },
+  "Artifact Management & Package Publishing": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "artifact repository, Nexus, Artifactory, publish package, npm publish, NuGet push, PyPI, package registry, versioned artifact",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1048
+  },
+  "Git Workflow, Branching & Merging": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "git flow, trunk based, branching strategy, merge conflict, rebase, cherry pick, release branch, main branch",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1049
+  },
+  "Merge Conflict Resolution": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 3,
+   "signals": "merge conflict, resolve conflict, resolve merge conflict, conflict markers, <<<<<<<, rebase conflict, cherry-pick conflict, git mergetool, both sides, merge base, ours theirs",
+   "reviewers": {
+    "3": [
+     "ops",
+     "tester"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1050
+  },
+  "History Rewrite & Force Push": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 4,
+   "signals": "force push, force-with-lease, rewrite history, git reset hard, filter-repo, filter-branch, BFG, amend pushed commit, squash pushed, remove secret from history, git reflog",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1051
+  },
+  "Multi-Session & Multi-Agent Git Coordination (worktrees, branch claims)": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 3,
+   "signals": "git worktree, worktrees, parallel sessions, multi agent git, branch per session, branch claim, two sessions same repo, concurrent branches, git agent",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1052
+  },
+  "Pull Requests & Code Review Flow (gh)": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "pull request, open PR, draft PR, gh pr, gh pr create, PR description, PR checks, merge PR, squash merge, PR template",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1053
+  },
+  "Tags, Releases & Changelogs": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "git tag, annotated tag, gh release, release notes, release tag, changelog entry, tag a release, push tags, release draft",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1054
+  },
+  "Git Operations & Repository Hygiene": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "git history, large files git, LFS, submodule, .gitignore, git clean, orphan branch, repository size, force push",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1055
+  },
+  "Pre-commit Hooks & Local Quality Gates": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 1,
+   "signals": "pre-commit, husky, lint-staged, git hook, commit lint, local gate, format on commit",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1056
+  },
+  "Dependency Updates Automation (Dependabot, Renovate)": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "Dependabot, Renovate, auto update PR, dependency bot, grouped updates, update schedule",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1057
+  },
+  "Packages & Libs Updates": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "upgrade package, bump version, breaking change, changelog, lockfile, update dependency",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "ov": {
+    "Analyse": "sonnet·high"
+   },
+   "n": 1058
+  },
+  "Build Systems & Compilation Pipelines": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 2,
+   "signals": "build system, MSBuild, Gradle build, Maven build, Make, CMake, Bazel, build configuration, build target",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1059
+  },
+  "Software Supply Chain in CI (SBOM, signing, provenance)": {
+   "group": "OPS",
+   "area": "Release Management",
+   "tier": 4,
+   "signals": "SBOM, cosign, SLSA, provenance, artifact signing, attestations, supply chain CI",
+   "reviewers": {
+    "3": [
+     "ops",
+     "security"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1060
+  },
+  "Logging Design, Levels & What to Log": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 2,
+   "signals": "logging, log level, what to log, info vs debug, log noise, logging, log message, Serilog, NLog, log4j, winston, pino",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1061
+  },
+  "Structured Logging & Log Schemas": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 2,
+   "signals": "structured logging, JSON logs, log fields, log schema, enrichers, message template, log properties",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1062
+  },
+  "Correlation IDs & Request Tracing in Logs": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 3,
+   "signals": "correlation id, trace id in logs, request id, propagate id, log context, scope logging",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1063
+  },
+  "Sensitive Data in Logs & Log Redaction": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 4,
+   "signals": "PII in logs, log redaction, mask in logs, password in log, token in log, secret logged, log scrubbing",
+   "reviewers": {
+    "3": [
+     "ops",
+     "compliance"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "compliance"
+    ]
+   },
+   "n": 1064
+  },
+  "Log Aggregation (ELK, Loki, Datadog, Splunk, CloudWatch)": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 3,
+   "signals": "ELK, Elastic stack, Loki, Datadog logs, Splunk, CloudWatch Logs, Graylog, Seq, log aggregation, Fluent Bit, Filebeat, Logstash",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1065
+  },
+  "Log Queries & Search (KQL, LogQL, Lucene)": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 2,
+   "signals": "log query, KQL, LogQL, Lucene query, Kibana, search logs, Logs Insights query, grep in aggregated logs",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1066
+  },
+  "Log Retention, Volume & Cost": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 3,
+   "signals": "log retention, log volume, log cost, ingestion cost, sampling logs, log tiering, drop noisy logs",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1067
+  },
+  "Audit Logs & Security Event Logging (ops)": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 3,
+   "signals": "audit log ops, security events, login events log, admin action log, SIEM feed, tamper evident",
+   "reviewers": {
+    "3": [
+     "ops",
+     "compliance"
+    ],
+    "4": [
+     "ops",
+     "security",
+     "compliance"
+    ]
+   },
+   "n": 1068
+  },
+  "Application Logging Frameworks & Configuration": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 2,
+   "signals": "Serilog config, NLog config, log4net, logback, winston transport, pino config, Python logging config, sinks",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1069
+  },
+  "Log Shipping, Agents & Sidecars": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 3,
+   "signals": "log shipper, Fluent Bit, Fluentd, Vector, Promtail, logging sidecar, agent config, log forwarding",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1070
+  },
+  "Log-based Alerts & Anomaly Detection": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 3,
+   "signals": "log alert, error rate from logs, pattern alert, anomaly detection logs, log monitor, alert on exception count",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1071
+  },
+  "Debug Logging in Production & Dynamic Log Levels": {
+   "group": "OBS",
+   "area": "Logging",
+   "tier": 3,
+   "signals": "debug logs in prod, dynamic log level, change log level at runtime, verbose logging temporary, log level per namespace",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1072
+  },
+  "Monitoring, Alerts & Health Checks": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 2,
+   "signals": "health endpoint, alert, uptime, Grafana, dashboard, SLO, monitoring",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1073
+  },
+  "Metrics Design (counters, gauges, histograms, cardinality)": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 3,
+   "signals": "metric, counter, gauge, histogram, cardinality, label explosion, metric naming, RED, USE",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1074
+  },
+  "Prometheus, Grafana & Alertmanager": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 3,
+   "signals": "Prometheus, Grafana, Alertmanager, PromQL, scrape, exporter, recording rule, Grafana alert, Mimir, Thanos",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1075
+  },
+  "Operational Dashboards & Panels": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 2,
+   "signals": "dashboard, Grafana dashboard, panel, dashboards, ops dashboard, status dashboard, service dashboard, Kibana dashboard, Datadog dashboard",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1076
+  },
+  "Business & Product Metrics Dashboards (ops side)": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 2,
+   "signals": "business metrics dashboard, signups per hour, orders per minute, revenue dashboard live, product metrics panel",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1077
+  },
+  "Alerting Rules, Thresholds & Noise Reduction": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 3,
+   "signals": "alert rule, threshold, alert fatigue, noisy alert, alert routing, severity alert, silence, inhibition",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1078
+  },
+  "SLIs, SLOs & Error Budgets": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 3,
+   "signals": "SLI, SLO, error budget, burn rate, availability target, SLO alert, reliability target",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1079
+  },
+  "APM & Application Performance Monitoring (Datadog, New Relic, App Insights, Elastic APM)": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 3,
+   "signals": "APM, Datadog APM, New Relic, Application Insights APM, Elastic APM, Dynatrace, transaction trace, apdex",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1080
+  },
+  "Uptime Monitoring & Status Pages": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 2,
+   "signals": "uptime monitor, status page, UptimeRobot, Better Stack, Statuspage, downtime notification, external check",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1081
+  },
+  "Synthetic Monitoring & Browser Checks": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 2,
+   "signals": "synthetic monitoring, browser check, scripted check, Checkly, Datadog synthetics, canary script",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1082
+  },
+  "Infrastructure Metrics (hosts, containers, DB, queues)": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 3,
+   "signals": "host metrics, node exporter, container metrics, cAdvisor, DB metrics exporter, queue depth metric, disk metric",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1083
+  },
+  "Custom Instrumentation & Metrics SDKs": {
+   "group": "OBS",
+   "area": "Metrics & Dashboards",
+   "tier": 2,
+   "signals": "custom metric, instrument code metrics, Micrometer, prom-client, OpenTelemetry metrics, StatsD, meter",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1084
+  },
+  "Distributed Tracing (OpenTelemetry, Jaeger, Tempo, Zipkin)": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 3,
+   "signals": "distributed tracing, OpenTelemetry, OTel, Jaeger, Tempo, Zipkin, span, trace context, W3C traceparent, collector",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1085
+  },
+  "Trace Sampling, Propagation & Context Loss": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 3,
+   "signals": "sampling, head sampling, tail sampling, context propagation, lost trace context, async trace, baggage",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1086
+  },
+  "Error Tracking (Sentry, Rollbar, Bugsnag)": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 2,
+   "signals": "Sentry, Rollbar, Bugsnag, error tracking, issue grouping, release health, source maps upload, breadcrumbs, Sentry DSN",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1087
+  },
+  "Exception Grouping, Noise & Ignore Rules": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 2,
+   "signals": "error grouping, fingerprint, ignore error, noisy exception, alert on new issue, error volume",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1088
+  },
+  "Profiling in Production & Continuous Profiling": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 3,
+   "signals": "continuous profiling, Pyroscope, production profiler, Datadog profiler, async-profiler prod, dotnet-trace prod",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1089
+  },
+  "Observability Pipelines & Cost Control (OTel Collector, Vector)": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 3,
+   "signals": "OTel Collector, Vector, observability pipeline, drop attributes, sampling pipeline, telemetry cost, cardinality control",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1090
+  },
+  "Observability for Serverless & Edge": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 3,
+   "signals": "Lambda logs, serverless tracing, edge logs, Cloudflare logs, cold start metric, function metrics",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1091
+  },
+  "Frontend & Mobile Telemetry (RUM, crash, session replay)": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 2,
+   "signals": "RUM, session replay, LogRocket, FullStory, Sentry replay, frontend telemetry, mobile telemetry, user session trace",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1092
+  },
+  "Runbooks, Dashboards-as-Code & Observability Hygiene": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 2,
+   "signals": "runbook, dashboard as code, Grafana provisioning, jsonnet, observability hygiene, orphan dashboards, alert ownership",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1093
+  },
+  "Health Checks Design (deep vs shallow, dependencies)": {
+   "group": "OBS",
+   "area": "Tracing & Errors",
+   "tier": 3,
+   "signals": "health check design, deep health check, dependency check, degraded status, health check storm, health timeout",
+   "reviewers": {
+    "3": [
+     "ops"
+    ],
+    "4": [
+     "ops",
+     "security"
+    ]
+   },
+   "n": 1094
+  },
+  "ETL / ELT Pipelines & Orchestration": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "ETL, ELT, pipeline, Airflow, Dagster, Prefect, DAG, orchestration, data pipeline, batch job",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1095
+  },
+  "dbt Models, Tests & Transformations": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "dbt, model, dbt test, incremental model, macro, dbt run, transformation layer, staging model",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1096
+  },
+  "Data Warehouses (BigQuery, Snowflake, Redshift, Synapse)": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "warehouse, Snowflake, BigQuery warehouse, Redshift, Synapse, Databricks SQL, fact table load, warehouse cost",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1097
+  },
+  "Data Lakes, Lakehouse & File Formats (Parquet, Delta, Iceberg)": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "data lake, lakehouse, Parquet, Delta Lake, Iceberg, Hudi, partitioned files, object storage analytics",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1098
+  },
+  "Spark, Databricks & Distributed Processing": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "Spark, PySpark, Databricks, cluster job, shuffle, partition skew, Spark SQL, Dataproc, EMR",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1099
+  },
+  "Streaming Analytics (Flink, Kafka Streams, ksqlDB)": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "Flink, Kafka Streams, ksqlDB, streaming analytics, windowing, watermark, late data, stream join",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1100
+  },
+  "Change Data Capture & Replication to Analytics": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "CDC to warehouse, Fivetran, Airbyte, Debezium analytics, replicate to BigQuery, sync tables, connector",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1101
+  },
+  "Data Modeling (star schema, dimensions, facts, SCD)": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "star schema, dimension, fact table, slowly changing dimension, SCD type 2, data vault, grain, surrogate key dim",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1102
+  },
+  "Incremental Loads, Backfills & Idempotent Pipelines": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "incremental load, backfill pipeline, idempotent pipeline, watermark column, rerun safe, late arriving data, dedupe load",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1103
+  },
+  "Data Quality, Validation & Freshness Checks": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "data quality, Great Expectations, Soda, freshness, null rate, schema drift, anomaly in data, dq test",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1104
+  },
+  "Schema Evolution & Data Contracts": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "schema evolution, data contract, breaking schema change, producer contract, column renamed, versioned schema",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1105
+  },
+  "Data Catalog, Lineage & Governance": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "data catalog, lineage, OpenLineage, DataHub, Amundsen, governance, data owner, glossary",
+   "reviewers": {
+    "3": [
+     "data",
+     "compliance"
+    ],
+    "4": [
+     "data",
+     "qa",
+     "compliance"
+    ]
+   },
+   "n": 1106
+  },
+  "Data Access Control & Row/Column Masking (analytics)": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 4,
+   "signals": "column masking, row access policy, analytics permissions, PII in warehouse, data sharing, dynamic masking",
+   "reviewers": {
+    "3": [
+     "data",
+     "compliance"
+    ],
+    "4": [
+     "data",
+     "qa",
+     "compliance"
+    ]
+   },
+   "n": 1107
+  },
+  "Data Retention, Partition Expiry & Archival (analytics)": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "partition expiry, table expiration, archive analytics, retention warehouse, cold data, storage cost analytics",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1108
+  },
+  "Pipeline Monitoring, SLAs & Failure Handling": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 3,
+   "signals": "pipeline failed, pipeline SLA, data late, DAG failure, retry task, alert pipeline, run history",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1109
+  },
+  "Data Migration Between Systems (one-off loads)": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 4,
+   "signals": "data migration, one off load, migrate data, mapping fields, cutover data, legacy export import, reconciliation counts",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1110
+  },
+  "Spreadsheet, CSV & Excel Data Handling": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 2,
+   "signals": "CSV parsing, Excel, openpyxl, pandas read_csv, delimiter, encoding CSV, Excel export analytics, Google Sheets",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1111
+  },
+  "Python Data Stack (pandas, Polars, NumPy, notebooks)": {
+   "group": "DATA",
+   "area": "Pipelines & Storage",
+   "tier": 2,
+   "signals": "pandas, Polars, NumPy, Jupyter, notebook, dataframe, groupby, merge dataframes, pyarrow",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1112
+  },
+  "BI Dashboards (Power BI, Metabase, Looker, Tableau, Superset)": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "Power BI, Metabase, Looker, Tableau, Superset, Redash, BI dashboard, DAX, LookML, report builder",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1113
+  },
+  "Metabase Setup, Questions & Embedding": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "Metabase, Metabase question, Metabase dashboard, Metabase embedding, signed embed, Metabase model, Metabase permissions, Metabase SQL question",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1114
+  },
+  "Power BI, Looker & Tableau Modeling": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "Power BI model, DAX measure, LookML explore, Tableau extract, BI semantic model, relationship BI, row level security BI",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1115
+  },
+  "Reporting SQL & Analytical Queries": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 3,
+   "signals": "report query, analytical SQL, aggregate report, cohort SQL, retention query, funnel SQL, date trunc, rollup",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1116,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Metric Definitions & Semantic Layer": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 3,
+   "signals": "metric layer, semantic layer, metric definition, single source of truth metric, Cube, MetricFlow, consistent KPI",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1117
+  },
+  "Analytics & Tracking Events": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "tracking event, analytics, funnel, Amplitude, GA, event schema, Mixpanel, Segment, PostHog",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1118
+  },
+  "Event Taxonomy, Naming & Tracking Plans": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "tracking plan, event taxonomy, event naming, properties schema, snake_case events, event governance",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1119
+  },
+  "Attribution, Campaigns & Marketing Analytics": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "attribution, UTM, campaign analytics, marketing analytics, conversion attribution, ad spend, ROAS",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1120
+  },
+  "Product Analytics (funnels, retention, cohorts)": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "funnel analysis, retention, cohort, DAU, MAU, activation, product analytics, churn analysis",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1121
+  },
+  "A/B Testing & Experiment Analysis": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 3,
+   "signals": "A/B test analysis, experiment, significance, p value, sample size, variant metrics, experimentation platform",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1122
+  },
+  "Report Scheduling, Delivery & Subscriptions": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "scheduled report, report email, report subscription, export schedule, daily report, report delivery",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1123
+  },
+  "Dashboard Performance & Query Cost (BI)": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "slow dashboard, BI query cost, extract vs live, caching BI, aggregate table, dashboard load time",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1124
+  },
+  "Data Export APIs & Customer-facing Analytics": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 3,
+   "signals": "customer analytics, embedded analytics, export API, tenant dashboard data, embedded dashboard, analytics API",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1125,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Forecasting, Trends & Statistical Analysis": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 3,
+   "signals": "forecast, trend, moving average, seasonality, regression analysis, statistics, time series forecast",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1126
+  },
+  "Data Visualization Correctness (axes, aggregation, bias)": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 3,
+   "signals": "wrong aggregation, double counting, axis truncation, misleading chart, join fan out, average of averages",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1127
+  },
+  "Geospatial Analytics & Maps Data": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "geospatial analytics, map data, heatmap, geocoding, H3, GeoJSON, location analytics",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1128
+  },
+  "Logs & Events as Data (clickstream, telemetry analytics)": {
+   "group": "DATA",
+   "area": "Analytics & BI",
+   "tier": 2,
+   "signals": "clickstream, telemetry analytics, events table, sessionization, log analytics warehouse, raw events",
+   "reviewers": {
+    "3": [
+     "data"
+    ],
+    "4": [
+     "data",
+     "qa"
+    ]
+   },
+   "n": 1129
+  },
+  "AI / LLM Integration": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 2,
+   "signals": "prompt, LLM, Claude API, tool use, embeddings, agent loop, OpenAI API, LLM integration",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "ov": {
+    "Analyse": "opus·medium"
+   },
+   "n": 1130
+  },
+  "Prompt Engineering & System Prompts": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 2,
+   "signals": "prompt engineering, system prompt, few shot, prompt template, instruction, prompt format, chain of thought",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1131
+  },
+  "Agents, Tool Use & Function Calling": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 3,
+   "signals": "agent, tool use, function calling, tool schema, agent loop, multi agent, orchestration agents, subagent, planner executor",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1132
+  },
+  "RAG, Chunking & Retrieval Quality": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 3,
+   "signals": "RAG, retrieval, chunking, chunk size, reranker, hybrid search, context window retrieval, citations",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1133
+  },
+  "Embeddings & Vector Databases": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 3,
+   "signals": "embeddings, vector database, pgvector, Pinecone, Qdrant, Weaviate, Milvus, Chroma, cosine similarity, embedding model",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1134
+  },
+  "Structured Output, JSON Mode & Parsing LLM Replies": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 2,
+   "signals": "structured output, JSON mode, schema output, parse LLM output, tool result parsing, invalid JSON from model, zod LLM",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1135
+  },
+  "Streaming, Token Limits & Context Management": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 2,
+   "signals": "streaming tokens, context window, token limit, truncation, summarization memory, conversation history, max tokens",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1136
+  },
+  "LLM Cost, Caching & Model Selection": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 2,
+   "signals": "token cost, prompt caching, model selection, cheaper model, cost per request, batch API, rate limits LLM, model routing",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1137
+  },
+  "Hallucination, Grounding & Citations": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 3,
+   "signals": "hallucination, grounding, cite sources, factuality, refuse when unsure, verification step, answer with evidence",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1138
+  },
+  "Evals, Benchmarks & Regression Testing for LLMs": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 3,
+   "signals": "evals, eval set, LLM as judge, benchmark prompts, regression eval, golden answers, promptfoo, eval harness",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1139
+  },
+  "Guardrails, Safety & Prompt Injection": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 4,
+   "signals": "prompt injection, jailbreak, guardrails, content filter, PII in prompts, data exfiltration via tool, safety policy, indirect injection",
+   "reviewers": {
+    "3": [
+     "qa",
+     "security"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1140
+  },
+  "LLM Observability & Tracing (LangSmith, Langfuse)": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 2,
+   "signals": "LangSmith, Langfuse, LLM tracing, prompt logging, token usage tracking, trace LLM calls, Helicone",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1141
+  },
+  "Conversational Memory & Personalization": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 3,
+   "signals": "memory, long term memory, user profile memory, personalization LLM, memory store, forget, memory privacy",
+   "reviewers": {
+    "3": [
+     "qa",
+     "compliance"
+    ],
+    "4": [
+     "qa",
+     "security",
+     "compliance"
+    ]
+   },
+   "n": 1142
+  },
+  "Multimodal (vision, audio, documents) & OCR": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 2,
+   "signals": "vision model, image input, OCR, document parsing, PDF to text, speech to text, Whisper, TTS, multimodal",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1143
+  },
+  "Chatbots, Assistants & Copilots UX Logic": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 2,
+   "signals": "chatbot logic, assistant, copilot, suggested replies, conversation state, handoff to human, intent routing",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1144
+  },
+  "AI Feature Product Decisions & Scope": {
+   "group": "AI",
+   "area": "LLM Applications",
+   "tier": 3,
+   "signals": "AI feature scope, should we use AI, deterministic vs LLM, fallback without AI, AI UX risk, human in the loop",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1145
+  },
+  "Fine-tuning, LoRA & Model Customization": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "fine tuning, LoRA, SFT, training data format, distillation, custom model, RLHF, adapter",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1146
+  },
+  "Classical ML Models (classification, regression, clustering)": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "scikit-learn, XGBoost, LightGBM, classification, regression model, clustering, feature engineering, model training",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1147
+  },
+  "Recommendation Systems & Ranking": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "recommendation, recommender, collaborative filtering, ranking model, personalization engine, similar items, cold start recsys",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1148
+  },
+  "Forecasting & Anomaly Detection Models": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "forecasting model, Prophet, ARIMA, anomaly detection model, outlier detection, demand forecast, time series ML",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1149
+  },
+  "Model Evaluation, Metrics & Validation": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "precision, recall, F1, AUC, confusion matrix, cross validation, overfitting, train test split, model validation",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1150
+  },
+  "Feature Stores & Training Data Pipelines": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "feature store, Feast, training pipeline, label leakage, data leakage, training data quality, feature freshness",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1151
+  },
+  "Model Serving, Inference & Latency": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "model serving, inference, TorchServe, Triton, vLLM, ONNX, inference latency, batching inference, GPU serving",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1152
+  },
+  "MLOps (experiment tracking, registry, deployment)": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "MLflow, Weights & Biases, model registry, experiment tracking, model deployment, model versioning, Kubeflow, SageMaker",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1153
+  },
+  "Model Monitoring, Drift & Retraining": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "model drift, data drift, concept drift, retraining, monitoring predictions, prediction distribution, shadow mode",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1154
+  },
+  "GPU, Compute & Training Infrastructure": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "GPU, CUDA, training cluster, GPU memory, batch size, mixed precision, spot GPU, A100, inference GPU cost",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1155
+  },
+  "AI Ethics, Bias & Fairness": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "bias, fairness, disparate impact, ethical AI, explainability, SHAP, transparency, model card",
+   "reviewers": {
+    "3": [
+     "qa",
+     "compliance"
+    ],
+    "4": [
+     "qa",
+     "security",
+     "compliance"
+    ]
+   },
+   "n": 1156
+  },
+  "AI Data Governance & Training Data Rights": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 4,
+   "signals": "training data rights, copyright training, data governance AI, opt out, data provenance, consent training data",
+   "reviewers": {
+    "3": [
+     "qa",
+     "compliance"
+    ],
+    "4": [
+     "qa",
+     "security",
+     "compliance"
+    ]
+   },
+   "n": 1157
+  },
+  "Speech, Vision & Specialized Models": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 2,
+   "signals": "computer vision, object detection, YOLO, speech recognition, image classification, segmentation, face detection",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1158
+  },
+  "Edge & On-device ML (Core ML, TFLite, ONNX Runtime)": {
+   "group": "AI",
+   "area": "ML & Platform",
+   "tier": 3,
+   "signals": "Core ML, TFLite, ONNX Runtime, on device model, edge inference, quantization, model size mobile",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1159
+  },
+  "MCP Servers & Connectors": {
+   "group": "AI",
+   "area": "Agent Tooling & Claude Code",
+   "tier": 3,
+   "signals": "MCP, Model Context Protocol, MCP server, connector, tool server, .mcp.json, stdio server, http MCP, OAuth MCP",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1160
+  },
+  "Claude Code Plugins, Hooks & Skills": {
+   "group": "AI",
+   "area": "Agent Tooling & Claude Code",
+   "tier": 3,
+   "signals": "Claude Code plugin, hooks.json, PreToolUse, PostToolUse, Stop hook, skill, SKILL.md, slash command, marketplace plugin, CLAUDE.md",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1161
+  },
+  "Agent Orchestration Design (routing, budgets, handoffs)": {
+   "group": "AI",
+   "area": "Agent Tooling & Claude Code",
+   "tier": 3,
+   "signals": "agent routing, subagent budget, handoff, orchestrator, worker agents, model routing cost, agent gate, receipt",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1162
+  },
+  "Agent Safety, Permissions & Sandboxing": {
+   "group": "AI",
+   "area": "Agent Tooling & Claude Code",
+   "tier": 4,
+   "signals": "agent permissions, sandbox, allowed tools, destructive action guard, confirmation, permission mode, tool allowlist",
+   "reviewers": {
+    "3": [
+     "qa",
+     "security"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1163
+  },
+  "Prompt & Context Files (CLAUDE.md, AGENTS.md, cursor rules)": {
+   "group": "AI",
+   "area": "Agent Tooling & Claude Code",
+   "tier": 2,
+   "signals": "CLAUDE.md, AGENTS.md, .cursorrules, context file, project instructions, system instructions repo, rules file",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1164
+  },
+  "AI Coding Assistants Workflow & Productivity": {
+   "group": "AI",
+   "area": "Agent Tooling & Claude Code",
+   "tier": 2,
+   "signals": "Copilot, Cursor, Claude Code workflow, AI pair programming, prompt for code, code generation review, AI commit",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1165
+  },
+  "LLM API SDKs & Provider Integration (Anthropic, OpenAI, Bedrock, Vertex)": {
+   "group": "AI",
+   "area": "Agent Tooling & Claude Code",
+   "tier": 2,
+   "signals": "Anthropic SDK, OpenAI SDK, Bedrock, Vertex AI, Azure OpenAI, API key LLM, provider fallback, LiteLLM",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1166
+  },
+  "Token Accounting, Quotas & Usage Reporting": {
+   "group": "AI",
+   "area": "Agent Tooling & Claude Code",
+   "tier": 2,
+   "signals": "token accounting, usage report, quota per user, token budget, cost dashboard LLM, metering AI usage",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1167
+  },
+  "Jira, Confluence & Atlassian Integration": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 2,
+   "signals": "Jira, Confluence, Atlassian, JQL, Jira API, issue sync, Jira webhook, Bitbucket, Jira automation, Rovo",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1168
+  },
+  "Slack, Teams & Discord Bots": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 2,
+   "signals": "Slack bot, Slack app, Teams bot, Discord bot, slash command Slack, incoming webhook Slack, Block Kit, adaptive card",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1169
+  },
+  "GitHub & GitLab API Integrations": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 2,
+   "signals": "GitHub API, GitHub App, GitLab API, octokit, webhook GitHub, PR automation, check run, GraphQL GitHub",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1170
+  },
+  "ERP Integrations (SAP, Oracle, Odoo, Dynamics, NetSuite)": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 4,
+   "signals": "SAP, Odoo, Dynamics 365, NetSuite, Oracle ERP, ERP sync, IDoc, BAPI, OData ERP, master data sync",
+   "reviewers": {
+    "3": [
+     "qa",
+     "finance"
+    ],
+    "4": [
+     "qa",
+     "security",
+     "finance"
+    ]
+   },
+   "n": 1171
+  },
+  "CRM Integrations (Salesforce, HubSpot, Zoho)": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 3,
+   "signals": "Salesforce, HubSpot, Zoho CRM, CRM sync, lead sync, Salesforce API, SOQL, HubSpot API",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1172
+  },
+  "Accounting Software Integrations (QuickBooks, Xero, Zoho Books)": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 4,
+   "signals": "QuickBooks API, Xero API, Zoho Books, accounting sync, invoice sync, chart of accounts mapping",
+   "reviewers": {
+    "3": [
+     "qa",
+     "finance"
+    ],
+    "4": [
+     "qa",
+     "security",
+     "finance"
+    ]
+   },
+   "n": 1173
+  },
+  "E-commerce Platforms (Shopify, WooCommerce, Magento)": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 3,
+   "signals": "Shopify, WooCommerce, Magento, Shopify API, storefront API, product sync, order webhook Shopify, Liquid",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1174
+  },
+  "Government, Tax & E-invoicing Portals": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 4,
+   "signals": "e-invoicing, ZATCA, tax authority API, government portal, fiscal integration, Fatoora, Peppol, QR invoice",
+   "reviewers": {
+    "3": [
+     "qa",
+     "finance",
+     "compliance"
+    ],
+    "4": [
+     "qa",
+     "security",
+     "finance",
+     "compliance"
+    ]
+   },
+   "n": 1175
+  },
+  "HR, Payroll & Identity Systems (Workday, BambooHR, SCIM)": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 3,
+   "signals": "Workday, BambooHR, HRIS, SCIM provisioning, employee sync, payroll provider API, HR integration",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1176
+  },
+  "Calendar, Email & Office Integrations (Google, Microsoft 365)": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 3,
+   "signals": "Google Calendar API, Microsoft Graph, Outlook, Gmail API, Google Drive API, OneDrive, Office 365 integration",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1177
+  },
+  "Document Signing & Storage (DocuSign, Dropbox, Box)": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 3,
+   "signals": "DocuSign, e-signature, Dropbox API, Box API, Google Drive, document storage integration, signed document",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1178
+  },
+  "Zapier, Make, n8n & iPaaS Automation": {
+   "group": "INT",
+   "area": "Business Systems",
+   "tier": 2,
+   "signals": "Zapier, Make, n8n, iPaaS, automation platform, zap, workflow automation external, Power Automate",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1179
+  },
+  "SMS & Voice Providers (Twilio, Vonage, local gateways)": {
+   "group": "INT",
+   "area": "Communication & Media Providers",
+   "tier": 2,
+   "signals": "Twilio, Vonage, SMS provider, voice call API, IVR, local SMS gateway, sender ID registration, DLR",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1180
+  },
+  "Email Providers (SendGrid, SES, Postmark, Mailgun, Resend)": {
+   "group": "INT",
+   "area": "Communication & Media Providers",
+   "tier": 2,
+   "signals": "SendGrid, SES, Postmark, Mailgun, Resend, email provider, webhook email events, suppression list, template provider",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1181
+  },
+  "WhatsApp Business, Telegram & Chat Channels": {
+   "group": "INT",
+   "area": "Communication & Media Providers",
+   "tier": 2,
+   "signals": "WhatsApp Business API, Telegram bot, Messenger, chat channel, message template approval, session message, Meta API",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1182
+  },
+  "Push Providers (FCM, APNs, OneSignal)": {
+   "group": "INT",
+   "area": "Communication & Media Providers",
+   "tier": 2,
+   "signals": "OneSignal, FCM server, APNs server key, push provider, segment push, push analytics",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1183
+  },
+  "Video, Audio & Streaming Services (Agora, Twilio Video, Mux, YouTube API)": {
+   "group": "INT",
+   "area": "Communication & Media Providers",
+   "tier": 3,
+   "signals": "Agora, Twilio Video, Mux, Zoom API, YouTube API, video call integration, live stream API, WebRTC provider",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1184
+  },
+  "Maps, Geocoding & Places (Google Maps, Mapbox, OSM)": {
+   "group": "INT",
+   "area": "Communication & Media Providers",
+   "tier": 2,
+   "signals": "Google Maps API, Mapbox API, geocoding, Places API, distance matrix, OpenStreetMap, routing API, map billing",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1185
+  },
+  "Translation & Content APIs (Google Translate, DeepL)": {
+   "group": "INT",
+   "area": "Communication & Media Providers",
+   "tier": 2,
+   "signals": "Google Translate API, DeepL, translation API, machine translation, language detection API",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1186
+  },
+  "File Conversion & Document APIs (PDF services, OCR vendors)": {
+   "group": "INT",
+   "area": "Communication & Media Providers",
+   "tier": 2,
+   "signals": "PDF API, DocRaptor, Gotenberg, CloudConvert, OCR API, Textract, Document AI, file conversion service",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1187
+  },
+  "Payment Providers (Stripe, Adyen, PayPal, local PSPs)": {
+   "group": "INT",
+   "area": "Payments, Identity & Commerce Partners",
+   "tier": 4,
+   "signals": "Stripe API, Adyen, PayPal, Checkout.com, PSP integration, payment provider SDK, test mode keys, webhook Stripe",
+   "reviewers": {
+    "3": [
+     "qa",
+     "finance"
+    ],
+    "4": [
+     "qa",
+     "security",
+     "finance"
+    ]
+   },
+   "n": 1188
+  },
+  "Banking APIs & Open Banking": {
+   "group": "INT",
+   "area": "Payments, Identity & Commerce Partners",
+   "tier": 4,
+   "signals": "open banking, bank API, Plaid, account verification, IBAN validation, bank statement API, PSD2 API",
+   "reviewers": {
+    "3": [
+     "qa",
+     "finance"
+    ],
+    "4": [
+     "qa",
+     "security",
+     "finance"
+    ]
+   },
+   "n": 1189
+  },
+  "Identity Verification & KYC Vendors": {
+   "group": "INT",
+   "area": "Payments, Identity & Commerce Partners",
+   "tier": 4,
+   "signals": "Onfido, Jumio, Sumsub, Persona, identity verification vendor, document verification API, liveness",
+   "reviewers": {
+    "3": [
+     "qa",
+     "compliance"
+    ],
+    "4": [
+     "qa",
+     "security",
+     "compliance"
+    ]
+   },
+   "n": 1190
+  },
+  "Social Login & Identity Providers (Google, Apple, Microsoft, Auth0, Clerk)": {
+   "group": "INT",
+   "area": "Payments, Identity & Commerce Partners",
+   "tier": 4,
+   "signals": "Auth0, Clerk, Okta, Firebase Auth provider, Google sign in, Apple sign in, Microsoft login, identity provider SDK",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1191
+  },
+  "Shipping & Logistics APIs (DHL, FedEx, Aramex, local couriers)": {
+   "group": "INT",
+   "area": "Payments, Identity & Commerce Partners",
+   "tier": 3,
+   "signals": "DHL API, FedEx, Aramex, courier API, shipping label, tracking webhook, rate shopping, EasyPost, Shippo",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1192
+  },
+  "Ad & Marketing Platforms (Meta Ads, Google Ads, Mailchimp)": {
+   "group": "INT",
+   "area": "Payments, Identity & Commerce Partners",
+   "tier": 2,
+   "signals": "Meta Ads API, Google Ads API, Mailchimp, Klaviyo, Braze, marketing platform sync, audience upload, conversion API",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1193
+  },
+  "Analytics & Data Vendors (Segment, Amplitude, Mixpanel, GA4)": {
+   "group": "INT",
+   "area": "Payments, Identity & Commerce Partners",
+   "tier": 2,
+   "signals": "Segment, Amplitude API, Mixpanel API, GA4, Measurement Protocol, data vendor, analytics SDK integration",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1194
+  },
+  "Search & AI Vendors (Algolia, OpenAI, Anthropic, ElevenLabs)": {
+   "group": "INT",
+   "area": "Payments, Identity & Commerce Partners",
+   "tier": 2,
+   "signals": "Algolia integration, OpenAI integration, Anthropic integration, ElevenLabs, AI vendor, vendor SDK AI",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1195
+  },
+  "Partner & Public API Programs (keys, quotas, docs for partners)": {
+   "group": "INT",
+   "area": "Payments, Identity & Commerce Partners",
+   "tier": 3,
+   "signals": "partner API, public API, API key issuance, developer portal, quota per partner, partner onboarding, API terms",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1196
+  },
+  "OAuth Client Flows & Token Refresh for Integrations": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 4,
+   "signals": "OAuth client, refresh token integration, token expiry vendor, reconnect integration, consent screen, scopes vendor",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1197
+  },
+  "Webhook Receivers (verification, retries, replay)": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 4,
+   "signals": "webhook receiver, verify signature, replay webhook, webhook retry handling, duplicate webhook, webhook secret, webhook endpoint",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1198
+  },
+  "Polling vs Webhooks & Sync Strategies": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 3,
+   "signals": "polling vs webhook, sync strategy, incremental sync, delta sync, full resync, sync cursor, sync conflicts",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1199
+  },
+  "Vendor Rate Limits, Quotas & Backoff": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 3,
+   "signals": "vendor rate limit, 429 from vendor, quota vendor, backoff vendor, batch vendor calls, API budget",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1200
+  },
+  "Data Mapping, Transformation & Field Mapping": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 3,
+   "signals": "field mapping, data mapping, transform payload, mapping table, enum mapping vendor, unit conversion, mapping config",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1201
+  },
+  "Sandbox vs Production Credentials & Environments": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 4,
+   "signals": "sandbox, test mode, production keys, live mode, environment switch vendor, test credentials, sandbox data",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1202
+  },
+  "Integration Error Handling & Partial Failures": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 3,
+   "signals": "integration failure, partial failure, vendor error, retry queue integration, manual retry, error inbox, failed sync",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1203
+  },
+  "Integration Monitoring, Logs & Replay Tools": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 3,
+   "signals": "integration logs, sync log, replay failed, integration dashboard, vendor status, request response log",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1204
+  },
+  "Vendor Evaluation, Contracts & Lock-in": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 3,
+   "signals": "vendor evaluation, SLA vendor, lock in, exit plan, pricing vendor, compliance vendor, comparison of providers",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1205
+  },
+  "SDK Versioning & Vendor API Deprecations": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 3,
+   "signals": "vendor deprecation, API version sunset, SDK upgrade vendor, breaking change vendor, migration guide vendor",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1206
+  },
+  "File-based Integrations (SFTP drops, CSV feeds, EDI)": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 3,
+   "signals": "SFTP drop, CSV feed, EDI, flat file integration, batch file exchange, file naming convention, PGP file",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1207
+  },
+  "Legacy Protocols (SOAP, XML-RPC, WSDL, FTP)": {
+   "group": "INT",
+   "area": "Integration Engineering",
+   "tier": 3,
+   "signals": "SOAP, WSDL, XML-RPC, WCF, legacy web service, XML schema, envelope, FTP integration",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1208
+  },
+  "Work on Document (README, guides)": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "README, guide, how-to, markdown, wiki, write up, documentation, docs",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1209
+  },
+  "Code Match Documents (docs vs code drift)": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 2,
+   "signals": "docs out of date, verify docs, spec vs implementation, drift, docs vs code",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "caps": {
+    "Analyse": 40
+   },
+   "n": 1210
+  },
+  "API Docs (OpenAPI / Swagger)": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "OpenAPI, Swagger, endpoint docs, schema docs, examples, API reference",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1211
+  },
+  "Runbooks & Operational Procedures": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 2,
+   "signals": "runbook, operational procedure, how to deploy doc, on call doc, SOP, playbook ops, checklist doc",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1212
+  },
+  "Onboarding Docs & Developer Setup Guides": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "onboarding doc, setup guide, getting started, developer guide, contributing.md, first day",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1213
+  },
+  "Architecture & Design Docs (RFCs, design docs)": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 2,
+   "signals": "design doc, RFC, architecture doc, technical spec, proposal doc, one pager",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1214
+  },
+  "Changelogs, Release Notes & Migration Guides": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "changelog, release notes, migration guide, upgrade guide, what's new, breaking changes doc",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1215
+  },
+  "Inline Help, Tooltips & In-app Documentation": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "tooltip text, inline help, help center article, in app guide, FAQ, knowledge base",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1216
+  },
+  "Diagrams (Mermaid, PlantUML, sequence, ERD)": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "Mermaid, PlantUML, sequence diagram, ERD, flowchart, diagram as code, draw.io, Excalidraw",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1217
+  },
+  "Docs Sites & Tooling (Docusaurus, MkDocs, Docsify, Starlight)": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "Docusaurus, MkDocs, Sphinx, Docsify, Starlight, VitePress, docs site, docs build, versioned docs",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1218
+  },
+  "Code Examples, Snippets & Tutorials": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "code example, snippet, tutorial, sample project, quickstart, cookbook, example repo",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1219
+  },
+  "Comments & Documentation Standards": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "doc standard, documentation style, docs template, headings convention, doc review, documentation checklist",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1220
+  },
+  "Knowledge Base, Wiki & Decision Capture": {
+   "group": "DOCS",
+   "area": "Documentation",
+   "tier": 1,
+   "signals": "wiki, Confluence page, Notion, knowledge base, meeting notes, decision capture, team knowledge",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1221
+  },
+  "Legal & Marketing Content & Translation": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 2,
+   "signals": "terms, privacy policy, landing copy, marketing text, translate, legal text",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "ov": {
+    "Analyse": "opus·medium"
+   },
+   "n": 1222
+  },
+  "i18n & l10n (strings, locales)": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 2,
+   "signals": "i18n, locale, translation keys, plural rules, date format, localization, resx, .po files",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1223
+  },
+  "Translation Workflow & Translation Management (Crowdin, Lokalise)": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 2,
+   "signals": "Crowdin, Lokalise, Phrase, translation workflow, translator, source strings, translation memory, missing keys",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1224
+  },
+  "Arabic & RTL Content Rules": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 2,
+   "signals": "Arabic text, Arabic grammar, diacritics, Arabic numerals, Eastern Arabic digits, RTL text, mixed direction text, Kurdish text",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1225
+  },
+  "UX Copy & Error Message Text (content)": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 1,
+   "signals": "error text, button label text, UX copy, empty state copy, notification text, placeholder copy",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1226
+  },
+  "Email & Notification Copy": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 1,
+   "signals": "email copy, subject line, notification copy, SMS text, transactional email text, template wording",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1227
+  },
+  "Marketing Pages, Blog & SEO Content": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 2,
+   "signals": "blog post, marketing page copy, SEO content, keyword, meta description, landing copy, newsletter",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1228
+  },
+  "Legal Text (terms, privacy, licenses, disclaimers)": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 3,
+   "signals": "terms of service, privacy policy, EULA, license text, disclaimer, cookie policy, legal review",
+   "reviewers": {
+    "3": [
+     "compliance"
+    ],
+    "4": [
+     "compliance"
+    ]
+   },
+   "n": 1229
+  },
+  "Open-source Licensing & Attribution": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 2,
+   "signals": "license, MIT, GPL, Apache 2.0, license compatibility, attribution, NOTICE file, third party licenses, SPDX",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1230
+  },
+  "Brand Voice, Tone & Style Guides": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 1,
+   "signals": "brand voice, tone, style guide, writing style, terminology list, glossary, capitalization",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1231
+  },
+  "Accessibility of Content (alt text, captions, plain language)": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 1,
+   "signals": "alt text, captions, transcript, plain language content, heading structure, readable content",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1232
+  },
+  "Generated Docs from Code (XML docs, docstrings, typedoc)": {
+   "group": "DOCS",
+   "area": "Content & Language",
+   "tier": 1,
+   "signals": "DocFX, typedoc, Sphinx autodoc, Javadoc, XML documentation, generate docs, API reference build",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1233
+  },
+  "Codebase Exploration & Onboarding": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "where is, how does, map the repo, explain module, onboarding, what calls, find usages, explore",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "caps": {
+    "Read": 120
+   },
+   "n": 1234
+  },
+  "Explaining Code & Walkthroughs": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "explain this code, walkthrough, how it works, code tour, explain function, summarize module",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1235
+  },
+  "Dependency & Usage Mapping": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "who calls, usage map, dependency map, references, call graph, impact analysis read, find all uses",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1236
+  },
+  "Reading Logs, Configs & Data Files (explore)": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "read config, inspect file, what does this setting do, look at data file, inspect JSON, read yaml",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1237
+  },
+  "Repository Inventory & Tech Stack Discovery": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "what stack, inventory, which frameworks, repo overview, list services, tech stack discovery, manifest files",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1238
+  },
+  "Git History & Blame Investigation": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "git blame, git log, who changed, when introduced, history of file, commit search, bisect read",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1239
+  },
+  "Comparing Implementations & Reference Reading": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "compare implementations, reference reading, how do others do it, example in repo, similar code, prior art",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1240
+  },
+  "Glossary, Domain Terms & Ubiquitous Language (docs)": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "glossary, domain term, what does X mean, acronym list, terminology, ubiquitous language doc",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1241
+  },
+  "Meeting Notes, Summaries & Handover Docs": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "meeting notes, summary, handover, status update text, weekly report, transcript summary",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1242
+  },
+  "Presentations, Slides & Demos": {
+   "group": "DOCS",
+   "area": "Exploration & Knowledge Transfer",
+   "tier": 1,
+   "signals": "slides, presentation, demo script, pitch deck, screenshot walkthrough, demo video outline",
+   "reviewers": {
+    "3": [],
+    "4": []
+   },
+   "n": 1243
+  },
+  "Check MVP vs Advance": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 3,
+   "signals": "MVP, scope cut, nice to have, phase 1, over-engineering, minimum viable",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "ov": {
+    "Work": "sonnet·medium",
+    "Verify": "sonnet·low"
+   },
+   "n": 1244
+  },
+  "Feature Scoping & Requirements": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 3,
+   "signals": "requirements, user story, acceptance criteria, scope, spec, PRD, feature request",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "ov": {
+    "Work": "sonnet·medium"
+   },
+   "n": 1245
+  },
+  "User Stories, Epics & Ticket Writing": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 2,
+   "signals": "user story, epic, ticket writing, story format, as a user, ticket description, task breakdown",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1246
+  },
+  "Estimation, Sizing & Planning Poker": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 2,
+   "signals": "estimate, story points, t-shirt size, planning poker, effort estimate, how long, sizing",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1247
+  },
+  "Prioritization Frameworks (RICE, MoSCoW, WSJF)": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 2,
+   "signals": "prioritization, RICE, MoSCoW, WSJF, impact effort, must have, backlog order",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1248
+  },
+  "Roadmaps, Milestones & Release Planning": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 2,
+   "signals": "roadmap, milestone, release plan, quarter plan, timeline, phases, deliverables",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1249
+  },
+  "Trade-offs, Alternatives & Recommendation Writing": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 3,
+   "signals": "trade off, alternatives, options analysis, recommendation, pros cons, decision matrix, which option",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1250
+  },
+  "Competitor & Feature Parity Check": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 2,
+   "signals": "competitor, parity, benchmark features, market check, competitive analysis",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "ov": {
+    "Read": "sonnet·low"
+   },
+   "n": 1251
+  },
+  "Non-goals, Constraints & Assumptions": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 2,
+   "signals": "non goals, constraints, assumptions, out of scope, limitation, known gaps, boundaries of feature",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1252
+  },
+  "Success Metrics & OKRs for Features": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 2,
+   "signals": "success metric, OKR, KPI target, how to measure success, outcome, hypothesis",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1253
+  },
+  "Pricing & Packaging Decisions (product)": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 3,
+   "signals": "pricing tiers, packaging, plan features, freemium, pricing page decision, monetization",
+   "reviewers": {
+    "3": [
+     "qa",
+     "finance"
+    ],
+    "4": [
+     "qa",
+     "finance"
+    ]
+   },
+   "n": 1254
+  },
+  "Discovery, Problem Framing & Jobs to be Done": {
+   "group": "PROD",
+   "area": "Scope & Requirements",
+   "tier": 2,
+   "signals": "discovery, problem statement, JTBD, opportunity, user need, pain point, problem framing",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1255
+  },
+  "Agile Ceremonies, Sprints & Retrospectives": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 1,
+   "signals": "sprint, standup, retrospective, sprint planning, review meeting, kanban, scrum, velocity",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1256
+  },
+  "Ticket Workflow, Boards & Status Hygiene": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 1,
+   "signals": "ticket workflow, board columns, status hygiene, Jira board, in progress, blocked label, WIP limit",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1257
+  },
+  "Code Review Process & Turnaround": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 2,
+   "signals": "review process, review SLA, reviewer assignment, review turnaround, review load, PR etiquette, approval policy",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1258
+  },
+  "Definition of Ready & Refinement": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 1,
+   "signals": "definition of ready, refinement, grooming, ready for dev, story clarity, acceptance before dev",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1259
+  },
+  "Stakeholder Communication & Status Reporting": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 1,
+   "signals": "stakeholder update, status report, progress update, communicate delay, demo to stakeholders, executive summary",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1260
+  },
+  "Risk Register & Dependency Tracking": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 2,
+   "signals": "risk register, dependency tracking, blocker, risk mitigation, external dependency, critical path",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1261
+  },
+  "Technical Debt Tracking & Prioritization": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 2,
+   "signals": "debt backlog, debt ticket, prioritize debt, debt budget, debt vs feature, tech debt register",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1262
+  },
+  "Incident, Bug & Feature Intake Process": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 1,
+   "signals": "intake, request form, bug intake, feature request process, support escalation to dev, inbox triage",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1263
+  },
+  "Team Conventions, Guidelines & Policies": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 2,
+   "signals": "team convention, coding guideline, policy, contributing guide, branch naming, PR template, definition of done team",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1264
+  },
+  "Dependency, License & Security Policy Decisions": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 3,
+   "signals": "dependency policy, approved libraries, license policy, security policy, allowed packages, vendor approval",
+   "reviewers": {
+    "3": [
+     "qa",
+     "security"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 1265
+  },
+  "Hiring, Onboarding & Knowledge Transfer Plans": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 1,
+   "signals": "onboarding plan, knowledge transfer, handover plan, pairing, mentoring, bus factor",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1266
+  },
+  "Estimating Cost, Budget & Resourcing": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 2,
+   "signals": "cost estimate, budget, resourcing, team capacity, headcount, cloud budget estimate, effort cost",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1267
+  },
+  "Experiments, Hypotheses & Learning Loops": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 2,
+   "signals": "experiment plan, hypothesis, learning, validate assumption, pilot, measure and learn",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1268
+  },
+  "Release Communication & Customer Announcements": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 1,
+   "signals": "release announcement, customer email release, in app announcement, what's new post, changelog public",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1269
+  },
+  "Vendor & Contract Management (SaaS seats, renewals)": {
+   "group": "PROD",
+   "area": "Process & Collaboration",
+   "tier": 2,
+   "signals": "SaaS seats, renewal, vendor contract, license count, subscription management internal, procurement",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1270
+  },
+  "Tracker Operations (Jira, ClickUp, Linear, Asana, monday)": {
+   "group": "PROD",
+   "area": "Task Management & Trackers",
+   "tier": 2,
+   "signals": "jira, clickup, linear, asana, monday, trello, github issues, create ticket, update ticket, transition, move ticket, assign ticket, ticket status, subtask, comment on ticket",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1271
+  },
+  "Sprint Planning, Capacity & Velocity": {
+   "group": "PROD",
+   "area": "Task Management & Trackers",
+   "tier": 2,
+   "signals": "sprint planning, plan the sprint, next sprint, capacity, velocity, sprint goal, sprint scope, carry over, commitment",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1272
+  },
+  "Backlog Refinement & Epic Breakdown": {
+   "group": "PROD",
+   "area": "Task Management & Trackers",
+   "tier": 2,
+   "signals": "backlog grooming, refine backlog, split epic, break down epic, split ticket, stories from epic, duplicate tickets, stale tickets",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1273
+  },
+  "Standup, Sprint & Blocker Reports": {
+   "group": "PROD",
+   "area": "Task Management & Trackers",
+   "tier": 1,
+   "signals": "standup report, daily standup, sprint report, sprint review, burndown, what is blocked, blockers, board status, what is left in the sprint",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1274
+  },
+  "Ticket to Code Traceability (PRs, branches, commits)": {
+   "group": "PROD",
+   "area": "Task Management & Trackers",
+   "tier": 2,
+   "signals": "link PR to ticket, ticket key in commit, smart commit, development panel, branch per ticket, release notes from tickets, ticket in review",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa"
+    ]
+   },
+   "n": 1275
+  },
+  "C# & .NET Runtime (language features, async, LINQ)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "C#, .NET, LINQ, async await C#, records, pattern matching C#, nullable reference types, Span, IDisposable, .NET runtime",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1276
+  },
+  "Java & JVM (language, generics, streams, GC)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "Java, JVM, generics Java, streams, Optional Java, JVM GC, G1, records Java, virtual threads, Java version",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1277
+  },
+  "Kotlin (language, coroutines)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "Kotlin, coroutines, Flow, sealed class, data class, extension function, Kotlin null safety, suspend",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1278
+  },
+  "Python (language, typing, async, packaging)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "Python, type hints, asyncio, dataclass, pydantic, GIL, virtualenv, pip, poetry, uv, Python version",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1279
+  },
+  "JavaScript (language, async, modules, Node runtime)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "JavaScript, ES modules, CommonJS, promise, async JS, event loop, closure, this binding, Node runtime, Deno, Bun",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1280
+  },
+  "TypeScript (types, generics, strictness, tsconfig)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "TypeScript, tsconfig, strict, generics TS, type narrowing, utility types, declaration files, d.ts, type inference, satisfies",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1281
+  },
+  "Go (language, goroutines, modules, errors)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "Go, goroutine, channel, error wrapping, go module, interface Go, context Go, generics Go",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1282
+  },
+  "Rust (ownership, async, cargo)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "Rust, ownership, borrow, lifetime, async Rust, cargo, trait, unsafe, Result Rust",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1283
+  },
+  "PHP (language, Composer, versions)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "PHP, Composer, PHP 8, PHP types, PHP version, PSR, PHP-FPM language, PHP array",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1284
+  },
+  "Ruby (language, gems, metaprogramming)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "Ruby, gem, bundler, metaprogramming, block, Ruby version, rbenv, Rails language features",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1285
+  },
+  "C & C++ (memory, build, UB)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 3,
+   "signals": "C++, C, pointer, memory safety, undefined behaviour, CMake, STL, RAII, segfault C, header",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1286
+  },
+  "Swift & Objective-C (language)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "Swift language, Objective-C, optionals Swift, protocol, actor Swift, Swift concurrency, ARC, bridging",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1287
+  },
+  "Dart, Elixir, Scala & Other Languages": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "Dart language, Elixir, Phoenix, Scala, Clojure, Haskell, F#, OCaml, Zig, Lua, Perl, R language",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1288
+  },
+  "SQL Procedural Languages (PL/pgSQL, T-SQL, PL/SQL code)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 3,
+   "signals": "PL/pgSQL code, T-SQL code, PL/SQL code, stored procedure logic, cursor loop, procedural SQL, SQL function body",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1289
+  },
+  "Shell, Bash & PowerShell (language)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "bash syntax, shell quoting, PowerShell syntax, zsh, shell arrays, exit codes, pipes, globbing, awk sed",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1290
+  },
+  "Regular Expressions & Text Parsing": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "regex, regular expression, pattern match text, capture group, lookahead, regex performance, parsing text, grammar",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1291
+  },
+  "Date, Time & Timezone Libraries": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 3,
+   "signals": "DateTime, Luxon, date-fns, moment, java.time, NodaTime, datetime Python, timezone library, ISO 8601 parse, Duration",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1292
+  },
+  "Numeric Types, Floating Point & Big Numbers": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 3,
+   "signals": "floating point, double precision, BigDecimal, decimal type, BigInt, integer overflow, NaN, rounding float",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1293
+  },
+  "Strings, Encoding & Unicode": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "Unicode, UTF-8, encoding, normalization, grapheme, string compare culture, collation, Base64, escape sequences",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1294
+  },
+  "Collections, Iterators & Data Structures": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "list, dictionary, hash map, set, iterator, generator, linked list, tree, data structure choice, immutable collection",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1295
+  },
+  "Async, Concurrency & Parallelism Primitives": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 4,
+   "signals": "async, await, threads, Task, Promise.all, mutex, semaphore, thread safety, concurrent collection, cancellation",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1296
+  },
+  "Memory Management & Garbage Collection (runtime)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 3,
+   "signals": "memory management, garbage collector, GC tuning, memory model, reference counting, finalizer, weak reference",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1297
+  },
+  "Serialization Libraries (JSON, XML, Protobuf, MessagePack)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 2,
+   "signals": "JSON library, Newtonsoft, System.Text.Json, Jackson, Gson, XML serializer, Protobuf library, MessagePack, serde",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1298
+  },
+  "Reflection, Metaprogramming & Dynamic Code": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 3,
+   "signals": "reflection, metaprogramming, dynamic, decorators Python, annotations, attributes C#, source generator, macros",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1299
+  },
+  "Interop & FFI (native libraries, P/Invoke, WASM)": {
+   "group": "LANG",
+   "area": "Languages",
+   "tier": 3,
+   "signals": "FFI, P/Invoke, JNI, ctypes, native library, WASM interop, binding, marshal, native dependency",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1300
+  },
+  "Runtime Versions, EOL & Upgrade Paths": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 3,
+   "signals": "runtime version, EOL, end of life, LTS, upgrade Node, upgrade .NET, Python 3.x upgrade, Java 21, version support matrix",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1301
+  },
+  "Package Managers & Lockfiles (npm, pnpm, NuGet, pip, Maven, Composer)": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "npm, pnpm, yarn, NuGet, pip, poetry, Maven, Gradle dependency, Composer, lockfile, package-lock, resolution",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1302
+  },
+  "Dependency Resolution, Conflicts & Transitive Deps": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "transitive dependency, version resolution, peer dep, overrides, resolutions, dependency tree, diamond dependency",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1303
+  },
+  "Monorepo Package Management & Workspaces": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "workspaces, pnpm workspace, Nx, Turborepo, Lerna, internal package, path alias, project references",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1304
+  },
+  "Compilers, Transpilers & Build Targets": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "compiler, transpile, Babel, tsc, SWC, target ES version, AOT, native AOT, trimming, bytecode",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1305
+  },
+  "Linters, Formatters & Static Analyzers per Language": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 1,
+   "signals": "ESLint config, Prettier config, Roslyn analyzer, ruff, flake8, mypy config, golangci-lint, clippy, StyleCop, SonarLint",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1306
+  },
+  "Language Server, IDE Tooling & Debuggers": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 1,
+   "signals": "language server, LSP, IntelliSense, IDE tooling, debugger setup, Rider, VS Code extension language",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1307
+  },
+  "Scripting, CLI Tools & Automation Scripts": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "CLI tool, script, command line app, argparse, commander, System.CommandLine, Click, Typer, automation script",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1308
+  },
+  "Cross-platform Runtime Behaviour (paths, line endings, case)": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "path separator, line endings, case sensitivity, cross platform runtime, Windows vs Linux runtime, locale default",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1309
+  },
+  "Native Extensions & Platform-specific Builds": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 3,
+   "signals": "native extension, node-gyp, native module build, platform specific, arm64, x64, Apple Silicon, musl, Alpine",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1310
+  },
+  "Standard Library vs Third-party Choices": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "standard library, which library, dependency choice, library comparison, well maintained, bus factor library, add dependency",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1311
+  },
+  "WebAssembly & Portable Runtimes": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "WebAssembly, WASM, wasm-pack, Blazor WASM, wasi, portable runtime, Emscripten",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1312
+  },
+  "Embedded, IoT & Firmware": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 3,
+   "signals": "embedded, firmware, microcontroller, Arduino, ESP32, Raspberry Pi, MQTT device, RTOS, OTA firmware",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1313
+  },
+  "Game Development Engines & Loops (Unity, Godot, Unreal)": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "Unity, Godot, Unreal, game loop, game dev, C# Unity, shader, physics engine, scene",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1314
+  },
+  "Desktop GUI Frameworks (WPF, WinUI, Qt, GTK, Avalonia)": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "WPF, WinUI, Qt, GTK, Avalonia, XAML, desktop GUI, MVVM desktop, Electron alternative",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1315
+  },
+  "Low-code, No-code & Spreadsheet Logic (Power Apps, AppSheet, Excel formulas)": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 2,
+   "signals": "Power Apps, AppSheet, low code, no code, Excel formula, VBA, Google Apps Script, Airtable, Retool",
+   "reviewers": {
+    "3": [
+     "tester"
+    ],
+    "4": [
+     "tester",
+     "security"
+    ]
+   },
+   "n": 1316
+  },
+  "Blockchain & Smart Contracts": {
+   "group": "LANG",
+   "area": "Runtimes, Tooling & Dependencies",
+   "tier": 4,
+   "signals": "smart contract, Solidity, blockchain, web3, EVM, gas, wallet integration, token contract",
+   "reviewers": {
+    "3": [
+     "tester",
+     "finance",
+     "security"
+    ],
+    "4": [
+     "tester",
+     "security",
+     "finance"
+    ]
+   },
+   "n": 1317
+  }
+ }
+}

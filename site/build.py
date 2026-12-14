@@ -207,7 +207,8 @@ def footer():
       <li><a href="/changelog/">Changelog</a></li><li><a href="{REPO}/releases" rel="noopener">Releases</a></li></ul></div>
     <div><h4>Elsewhere</h4><ul>
       <li><a href="{INSTA}" rel="noopener">Instagram @abofles</a></li><li><a href="{REPO}" rel="noopener">GitHub</a></li>
-      <li><a href="/ar/" lang="ar">بالعربي</a></li><li><a href="/llms.txt">llms.txt</a></li></ul></div>
+      <li><a href="/ar/" lang="ar">بالعربي</a></li><li><a href="/llms.txt">llms.txt</a></li>
+      <li><a href="/privacy/">Privacy</a></li></ul></div>
   </div>
   <div class="legal">
     <span>Abo Fles {F['version']} · guide {F['guide_version']} · MIT license</span>

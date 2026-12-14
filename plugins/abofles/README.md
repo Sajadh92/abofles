@@ -42,13 +42,38 @@ Requires Python 3.8+ on PATH as `python3`, `python` or the `py` launcher (macOS,
 skills/abofles/              SKILL.md (short routing rules) + references/*.md (loaded on demand)
 agents/                      24 agents with fixed reply formats: 7 sides (Read, Analyse, Plan, Work, Verify, Judge, Explain) + the Git and Scrum agents (Git cell) + the Memo agent (background, memo upkeep) + the Close agent (read-only, the close check) + 13 specialist reviewers (Security, Finance, Compliance, Tester, QA, UIUX, Clean, DBA, Ops, Perf, Data, Design, Marketing)
 .mcp.json                    bundled connectors: Atlassian (Jira/Confluence), Context7, Better Design, UX Pilot
-hooks/                       hooks.json + abofles_hook.py (pre = enforce model/effort + agent budget, post = log + check, stop = background fill-in, guard = direct-read streak, start = session marker + resume block (+ `Memo repair = auto`), prompt = effort note + break resume + the memo-agent line, receipt = receipt enforcement + memo journal + context watch at turn end, decision = question log + gate answer, qgate = question gate, sendmsg = re-ask unlock, edit = where edits land → the memo follows the session's repository)
+hooks/                       hooks.json + run.py (the launcher, keeps a last-good copy) + abofles_hook.py (a small loader that runs abofles_hook_1_core.py … abofles_hook_6_events.py, in order, as one module; pre = enforce model/effort + agent budget, post = log + check, stop = background fill-in, guard = direct-read streak, start = session marker + resume block (+ `Memo repair = auto`), prompt = effort note + break resume + the memo-agent line, receipt = receipt enforcement + memo journal + context watch at turn end, decision = question log + gate answer, qgate = question gate, sendmsg = re-ask unlock, edit = where edits land → the memo follows the session's repository)
 output-styles/               receipt.md — Receipt style, optional
 commands/                    bill.md, route.md, init.md, status.md, memo.md, resume.md, agents.md, guide.md, pane.md, history.md, close.md
-scripts/                     topics_data.py (31 domains, 1,300+ topics, suggestions) + gen_matrix.py (tiers, caps, reviewers, workflows → topics.md, topic-index.md, matrix.md, workflow.md, hooks/workflow.json), topic.py (the lookup), bill.py, status.py, memo.py, agents.py, guide.py, overrides.py (the pane's override writer), test_hooks.py
+scripts/                     topics_data.py (31 domains, 1,300+ topics, suggestions) + gen_matrix.py (tiers, caps, reviewers, workflows → topics.md, topic-index.md, matrix.md, workflow.md, hooks/workflow.json + its topic chunks workflow-topics-N.json), topic.py (the lookup), bill.py, status.py, memo.py, agents.py, guide.py, overrides.py (the pane's override writer)
 ```
 
+The tests live outside the plugin, in the repository's `tests/abofles/` (`test_hooks.py`, `test_scripts_b8.py`, `check_sizes.py`). Run them from the repository root:
+
+```
+python3 tests/abofles/test_hooks.py && python3 tests/abofles/test_scripts_b8.py && python3 tests/abofles/check_sizes.py
+```
+
+## Data and privacy
+
+Abo Fles has no server and sends no telemetry. Everything it keeps stays on your machine:
+
+- `~/.abofles/` — the ledger of agents per session, hook state, compact summaries and `config.json`.
+- `.claude/abofles-memo.md` and `.claude/abofles-memo.d/` in each project — the work memo, added to `.git/info/exclude` so it is never committed.
+
+What leaves your machine, and only then:
+
+- **Bundled connectors** (`.mcp.json`): Atlassian, Context7, Better Design and UX Pilot. Claude sends them a request only when it calls one of their tools, and Atlassian, Better Design and UX Pilot need you to sign in first. Each runs under its own provider's privacy policy. Remove a connector in `/mcp` or by deleting it from `.mcp.json`.
+- **`gh pr list`** (the close check, only with `Close PR check = on`; off by default): your own GitHub CLI asks GitHub for open pull requests on the branch. Read-only.
+- **Update check** (abofles-guide pane only): see that plugin's README.
+
+Full policy: https://abofles.com/privacy/
+
 The ledger is written to `~/.abofles/ledgers/<session>.jsonl` (`ABOFLES_LEDGER_DIR` to move it); the guard's counter to `~/.abofles/state/` (`ABOFLES_STATE_DIR`).
+
+## Hook launcher
+
+For reviewers: every hook in `hooks/hooks.json` runs `bash scripts/py --hook hooks/run.py <mode>`. `scripts/py` probes `python3`, then `python`, then `py -3`, runs the first Python 3.8+ in UTF-8 mode and caches the pick in `~/.abofles/py-path` (where it probes: Windows). It makes no network call and installs nothing. With `--hook` it always exits 0, so a missing Python or a broken hook never blocks your work. `hooks/run.py` imports `abofles_hook.py` (the loader of the six `abofles_hook_*.py` parts, each bytecode-cached) and keeps a last-good copy in `~/.abofles/last-good/`, which runs if a part does not load.
 
 ## Install
 

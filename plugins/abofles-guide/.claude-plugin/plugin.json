@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "abofles-guide",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "description": "Abo Fles guide and pane: the 🧭 next line above the prompt box, and a pane with the guide, resume, agents and an overrides editor (Save writes the CLAUDE.md block), from the state the abofles hooks keep. Needs the abofles plugin.",
   "author": {
     "name": "Sajadh92",
@@ -18,9 +18,15 @@
   ],
   "license": "MIT",
   "homepage": "https://abofles.com",
+  "privacyPolicyUrl": "https://abofles.com/privacy/",
   "repository": "https://github.com/Sajadh92/abofles",
   "types": "./types/index.d.ts",
   "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://abofles.com/install/",
-  "supportUrl": "https://github.com/Sajadh92/abofles/issues"
+  "supportUrl": "https://github.com/Sajadh92/abofles/issues",
+  "network": {
+    "hosts": [
+      "api.github.com"
+    ]
+  }
 }

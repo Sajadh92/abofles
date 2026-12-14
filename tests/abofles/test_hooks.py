@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Unit tests for hooks/abofles_hook.py. Run: python3 scripts/test_hooks.py"""
+"""Unit tests for plugins/abofles/hooks (abofles_hook.py, the loader, and its parts abofles_hook_*.py). Run from the repository root:
+python3 tests/abofles/test_hooks.py"""
 import atexit
 import io
 import json
@@ -12,16 +13,35 @@ import tempfile
 import time
 from pathlib import Path
 
-HOOK = Path(__file__).resolve().parent.parent / "hooks" / "abofles_hook.py"
+PLUGIN = Path(__file__).resolve().parents[2] / "plugins" / "abofles"
+SCRIPTS = PLUGIN / "scripts"
+sys.path.insert(0, str(SCRIPTS))  # the plugin scripts import as modules (overrides, claims, …), as when this file lived in scripts/
+HOOK = PLUGIN / "hooks" / "abofles_hook.py"
 HOME = tempfile.mkdtemp(prefix="abofles-home-")  # the home folder of every child process and of the modules loaded below: the real ~/.abofles is never read or written
 atexit.register(shutil.rmtree, HOME, ignore_errors=True)
 os.environ.update(HOME=HOME, USERPROFILE=HOME)
 
 
 import importlib.util as _ilu
-_hs = _ilu.spec_from_file_location("abofles_hook_t", str(Path(__file__).resolve().parent.parent / "hooks" / "abofles_hook.py"))
+_hs = _ilu.spec_from_file_location("abofles_hook_t", str(PLUGIN / "hooks" / "abofles_hook.py"))
 _H = _ilu.module_from_spec(_hs)
 _hs.loader.exec_module(_H)
+HOOK_PARTS = list(_H.PARTS)  # abofles_hook.py is a loader: the hook's code lives in these parts, run in order into one namespace
+
+
+def hook_source(folder=None):
+    """The hook's source as one text: its parts joined in order (the bytes run.py keeps as the last-good copy)."""
+    folder = Path(folder) if folder else HOOK.parent
+    return "".join((folder / n).read_text() for n in HOOK_PARTS)
+
+
+def copy_hooks(dst):
+    """A temp hooks folder: every hooks/*.py (the loader, its parts, run.py) and workflow*.json (the index and its topic chunks)."""
+    dst = Path(dst)
+    dst.mkdir(parents=True, exist_ok=True)
+    for f_ in [*HOOK.parent.glob("*.py"), *HOOK.parent.glob("workflow*.json")]:
+        shutil.copy2(f_, dst / f_.name)
+    return dst
 
 def run(mode, payload, ledger):
     env = dict(os.environ, HOME=HOME, USERPROFILE=HOME, ABOFLES_LEDGER_DIR=ledger)
@@ -844,7 +864,7 @@ class _MemoFixture:
         spec = _ilu.spec_from_file_location("abofles_hook_" + tag, str(HOOK)); self.HM = _ilu.module_from_spec(spec); spec.loader.exec_module(self.HM)
         self.sdir = Path(self.hh, "st")
         self.n = 0
-        self.memopy = str(Path(__file__).resolve().parent / "memo.py")
+        self.memopy = str(SCRIPTS / "memo.py")
     def close(self):
         for k, v in self.saved.items():
             if v is None:
@@ -1646,14 +1666,14 @@ def sub_session_tests(check):
         (lw / "billsess.jsonl").write_text(json.dumps({"ts": 1, "agent_id": "w1", "side": "W", "topic": "T", "status": "done", "model": "opus", "effort": "high"}) + "\n"
                                            + json.dumps({"ts": 2, "agent_id": "local_s9", "side": "Session", "topic": "T", "status": "open", "model": "sonnet", "effort": "medium"}) + "\n")
         benv = dict(os.environ, ABOFLES_LEDGER_DIR=str(lw), ABOFLES_SESSION="billsess", ABOFLES_STATE_DIR=str(Path(hh, "stbill")))
-        sc = lambda name: subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / name), "--baseline", "opus·high"], cwd=str(proj), capture_output=True, text=True, env=benv).stdout
+        sc = lambda name: subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / name), "--baseline", "opus·high"], cwd=str(proj), capture_output=True, text=True, env=benv).stdout
         bo, so = sc("bill.py"), sc("status.py")
         check("bill: a Session row is no agent: 1 agent, no Sonnet bar, the cost of the Work row only", "bill for this session: 1 agent\n" in bo and "Sonnet" not in bo
               and "Versus Opus 5.5 · High: saved 0%" in bo and "Session" not in bo)
         check("status: a Session row is no agent: 1 agent, no Sonnet bar, saved 0%", "this session: 1 agent ·" in so and "saved 0%" in so and "Sonnet" not in so)
         (lw / "billsess.jsonl").write_text(json.dumps({"ts": 2, "agent_id": "local_s9", "side": "Session", "topic": "T", "status": "open", "model": "sonnet", "effort": "medium"}) + "\n")
         bo, so = sc("bill.py"), sc("status.py")
-        ho = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "bill.py"), "--history"], cwd=str(proj), capture_output=True, text=True, env=benv).stdout
+        ho = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "bill.py"), "--history"], cwd=str(proj), capture_output=True, text=True, env=benv).stdout
         check("history: a Session row is labelled 🪟 Session, as in the pane", "🪟 Session" in ho and "open" in ho)
         check("bill/status: only a Session row -> no agents, no crash, no empty bar lines", "no agents in this session yet" in bo and "no agents in this session yet" in so and "Agents per model" not in so and "Traceback" not in bo + so)
 
@@ -1694,7 +1714,7 @@ def overrides_editor_tests(check):
     """The pane editor's writer (overrides.py): a raw line taken out is removed, each project file's own lines, a reset reaches every project file,
     the off words and Sub sessions = 0, Context stop in K / M / tokens. Own temp dirs."""
     import overrides as OE
-    ovp = Path(__file__).resolve().parent / "overrides.py"
+    ovp = SCRIPTS / "overrides.py"
     with tempfile.TemporaryDirectory() as hh:
         env = dict(os.environ, ABOFLES_STATE_DIR=str(Path(hh, "st")), ABOFLES_USER_CLAUDE_MD=str(Path(hh, "user.md")))
         def ov(proj, args, req=None):
@@ -1755,7 +1775,7 @@ def fixes_291_tests(check, root=None):
     caller's setting from its app record, a Capped child, a card brief after a blank line, junk state entries, Sub sessions = 0), rule 4
     for headerless agents and the gate agents, the loop guard for every non-reader agent and under abofles:skip, the question gate's loop
     path, topic.py's Git/Scrum cell order, Windows working-tree paths and the Data Residency reviewers. `root`: the plugin folder to test."""
-    root = Path(root) if root else Path(__file__).resolve().parent.parent
+    root = Path(root) if root else PLUGIN
     spec = _ilu.spec_from_file_location("abofles_hook_291", str(root / "hooks" / "abofles_hook.py")); S = _ilu.module_from_spec(spec); spec.loader.exec_module(S)
     with tempfile.TemporaryDirectory() as hh:
         S.STATE_DIR = Path(hh, "st"); S.LEDGER_DIR = Path(hh, "led"); S.USER_CLAUDE_MD = Path(hh, "no-user.md")
@@ -2162,7 +2182,7 @@ def command_hint_tests(check):
               and not any(i["id"] == "ultra" for i in H.guide_entries(dflt, {}, "cmdhint0", ctx_state=(None, None))))
         ca = H.guide_check_all(ge, "cmdhint0")
         check("ultra review hint: Check all tells Claude to say it in one line, never to start it", ca and "never start it" in ca["fill"] and "2) /code-review ultra" not in ca["fill"])
-        _ms = _ilu.spec_from_file_location("abofles_memo_ch", str(Path(__file__).resolve().parent / "memo.py"))
+        _ms = _ilu.spec_from_file_location("abofles_memo_ch", str(SCRIPTS / "memo.py"))
         MMc = _ilu.module_from_spec(_ms); _ms.loader.exec_module(MMc)
         inv = MMc.close_inventory(dflt, {**st, "started": int(time.time()), "root": dflt, "work": {}, "actions": [], "outside": [], "transcript_path": str(Path(hh, "none.jsonl"))}, "cmdhint0")
         check("ultra review hint: an offer is no unfinished work — the close check has no line for it", not any("ultra" in str(l.get("id", "")) or "code-review" in json.dumps(l) for l in inv))
@@ -2368,7 +2388,7 @@ def memo_fix_backlog_tests(check):
         R19a, R19b = F.mkroot(), F.mkroot(); S19 = "status19-aaaa-bbbb"
         F.mkstate(S19, R19a, project=str(R19b))
         Path(F.led, f"{S19}.jsonl").write_text(json.dumps({"agent_id": "abcdef123456", "verdict": "FAIL", "topic": "pay"}) + "\n")
-        r19 = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "status.py"), "--resolve", "abcdef", "--trace", "re-checked: ok", "--session", S19],
+        r19 = subprocess.run([sys.executable, str(SCRIPTS / "status.py"), "--resolve", "abcdef", "--trace", "re-checked: ok", "--session", S19],
                              cwd=str(R19a), capture_output=True, text=True, env=dict(os.environ))
         check("fix 19: status.py --resolve --trace lands in the project's memo (st project), the launch root gets none",
               r19.returncode == 0 and "resolved by hand" in HM.sess_read(str(R19b), S19)["Journal"] and not HM.session_memo_path(str(R19a), S19).exists())
@@ -2659,15 +2679,15 @@ def batch6_tests(check):
         later = HM.memo_offer_claim(str(rm_), now=time.time() + HM.memo_agent_every(str(rm_)) + 1)
         check("D3: 8 parallel prompts claim the offer once; inside the window none more; after it, once again", wins.count(True) == 1 and not HM.memo_offer_claim(str(rm_)) and later)
         # D1, D2: the memo command writes the auto-memory and the handoff; run.py states no line count
-        md = Path(__file__).resolve().parent.parent / "commands" / "memo.md"
+        md = PLUGIN / "commands" / "memo.md"
         mt = md.read_text()
         check("D1: /abofles:memo documents the auto-memory update (MEMORY.md, one fact per file) and the Next-line handoff, with Write in its tools",
               "auto-memory" in mt and "MEMORY.md" in mt and "handoff" in mt and re.search(r"allowed-tools:.*\bWrite\b", mt))
-        rp = (Path(__file__).resolve().parent.parent / "hooks" / "run.py").read_text()
+        rp = (PLUGIN / "hooks" / "run.py").read_text()
         check("D2: hooks/run.py's docstring states no line count", not re.search(r"\d[\d,]*-line", rp.split('"""')[1]))
         # D4. gen_matrix refuses an unknown flag (exit 2) and writes nothing
-        gm = Path(__file__).resolve().parent / "gen_matrix.py"
-        outs = [Path(__file__).resolve().parent.parent / p for p in ("hooks/workflow.json", "skills/abofles/references/topics.md", "skills/abofles/references/matrix.md")]
+        gm = SCRIPTS / "gen_matrix.py"
+        outs = [PLUGIN / p for p in ("hooks/workflow.json", "skills/abofles/references/topics.md", "skills/abofles/references/matrix.md")]
         before = [p.stat().st_mtime_ns for p in outs]
         g4 = subprocess.run([sys.executable, str(gm), "--chek"], capture_output=True, text=True)
         check("D4: gen_matrix.py --chek (a typo) exits 2 and rewrites no file", g4.returncode == 2 and "unrecognized arguments" in g4.stderr and [p.stat().st_mtime_ns for p in outs] == before)
@@ -2866,7 +2886,7 @@ def verifier_lock_plan_tests(check):
         check("M24: a repair that did not return leaves repair_at unset (it runs again); one that returns sets it",
               ra24 is None and (HM.registry_read().get(os.path.realpath(str(R24))) or {}).get("repair_at"))
         # M26: a claims store that is not UTF-8 reads as no claims and is backed up whole
-        _cs = _ilu.spec_from_file_location("claims_m26", str(Path(__file__).resolve().parent / "claims.py")); CL = _ilu.module_from_spec(_cs); _cs.loader.exec_module(CL)
+        _cs = _ilu.spec_from_file_location("claims_m26", str(SCRIPTS / "claims.py")); CL = _ilu.module_from_spec(_cs); _cs.loader.exec_module(CL)
         c26 = Path(tempfile.mkdtemp(), "claims.json"); c26.write_bytes(b'{"claims": [\xff\xfe]}')
         check("M26: claims.read on bytes that are not UTF-8: no claims, no crash, the bytes kept in .bak", CL.read(c26) == [] and c26.with_name("claims.json.bak").read_bytes() == b'{"claims": [\xff\xfe]}')
 
@@ -2981,7 +3001,7 @@ def batch5_tests(check):
     old_wait = HM.LOCK_WAIT; HM.LOCK_WAIT = 0.2
     try:
         # A1: status.py --resolve on a busy state lock prints "ledger busy" and exits 1; the ledger is never rewritten unlocked
-        _ss = _ilu.spec_from_file_location("abofles_status_b5", str(Path(__file__).resolve().parent / "status.py")); ST = _ilu.module_from_spec(_ss); _ss.loader.exec_module(ST)
+        _ss = _ilu.spec_from_file_location("abofles_status_b5", str(SCRIPTS / "status.py")); ST = _ilu.module_from_spec(_ss); _ss.loader.exec_module(ST)
         AH = sys.modules.get("abofles_hook")
         aw = AH.LOCK_WAIT; AH.LOCK_WAIT = 0.2
         try:
@@ -3083,31 +3103,65 @@ def batch5_tests(check):
         check("40 agents: every description is at most 2 sentences and all of them together stay under 5,000 chars",
               len(descs) == 24 and all(len(re.findall(r"[.!?](?:\s|\"?$)", d_)) <= 2 for d_ in descs) and sum(len(d_) for d_ in descs) < 5000)
         # 41: run.py keeps a last-good copy and loads it when a live edit does not import
-        hd = Path(F.hh, "hk"); hd.mkdir(); lg = Path(F.hh, "lastgood")
-        for f_ in ("abofles_hook.py", "run.py", "workflow.json"):
-            shutil.copy2(HOOK.parent / f_, hd / f_)
+        hd = copy_hooks(Path(F.hh, "hk")); lg = Path(F.hh, "lastgood")
+        P3, P6 = HOOK_PARTS[2], HOOK_PARTS[5]  # a middle part and the part that holds main()
         env41 = dict(os.environ, ABOFLES_LAST_GOOD=str(lg))
         deny_in = json.dumps({"session_id": "lg41", "cwd": str(F.hh), "tool_name": "Agent", "tool_input": {"subagent_type": "abofles:abofles-reader", "prompt": "abofles: Unit Test / Read · T2\nq\nLine cap: 40", "model": "haiku"}})
         g1 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
-        check("41 run.py: a good import keeps a last-good copy with the same mtime", g1.returncode == 0 and "effort=missing" in g1.stdout and (lg / "abofles_hook.py").exists()
-              and int((lg / "abofles_hook.py").stat().st_mtime) == int((hd / "abofles_hook.py").stat().st_mtime))
-        (hd / "abofles_hook.py").write_text((hd / "abofles_hook.py").read_text() + "\ndef broken(:\n")
+        check("41 run.py: a good import keeps a last-good copy with the newest part's mtime", g1.returncode == 0 and "effort=missing" in g1.stdout and (lg / "abofles_hook.py").exists()
+              and int((lg / "abofles_hook.py").stat().st_mtime) == max(int((hd / n).stat().st_mtime) for n in HOOK_PARTS))
+        check("41 run.py: the last-good copy is the parts joined in order, byte for byte (not the loader)",
+              (lg / "abofles_hook.py").read_bytes() == b"".join((hd / n).read_bytes() for n in HOOK_PARTS) and b"PART_STAMPS" not in (lg / "abofles_hook.py").read_bytes())
+        (hd / P3).write_text((hd / P3).read_text() + "\ndef broken(:\n")
         g2 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
-        check("41 run.py: a syntax error in the live file runs the last good copy (the gate still denies) with one warning line naming the error",
+        check("41 run.py: a syntax error in a live part runs the last good copy (the gate still denies) with one warning line naming the error",
               g2.returncode == 0 and "effort=missing" in g2.stdout and json.loads(g2.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
               and g2.stderr.count("\n") == 1 and "SyntaxError" in g2.stderr and "last good copy" in g2.stderr)
-        check("41 ... the broken file is never saved as the last good copy", "def broken(:" not in (lg / "abofles_hook.py").read_text())
-        # any error at import (not only a syntax error) falls back; a file that imports but fails inside main() is never kept
-        (hd / "abofles_hook.py").write_text((HOOK.parent / "abofles_hook.py").read_text() + "\nundefined_name_at_import\n")
+        check("41 ... the broken part is never saved as the last good copy", "def broken(:" not in (lg / "abofles_hook.py").read_text())
+        # any error at import (not only a syntax error) falls back; a part that imports but fails inside main() is never kept
+        copy_hooks(hd)
+        (hd / P3).write_text((HOOK.parent / P3).read_text() + "\nundefined_name_at_import\n")
         g4 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
         check("41 run.py: a NameError at import also runs the last good copy", g4.returncode == 0 and "NameError" in g4.stderr and "last good copy" in g4.stderr)
-        (hd / "abofles_hook.py").write_text((HOOK.parent / "abofles_hook.py").read_text().replace("def main():", "def main():\n    raise RuntimeError('boom in main')\n\ndef _old_main():", 1))
+        copy_hooks(hd)
+        (hd / P6).write_text((HOOK.parent / P6).read_text().replace("def main():", "def main():\n    raise RuntimeError('boom in main')\n\ndef _old_main():", 1))
         subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
-        check("41 ... a live file that fails inside main() is not saved as the last good copy", "boom in main" not in (lg / "abofles_hook.py").read_text())
+        check("41 ... a live part that fails inside main() is not saved as the last good copy", "boom in main" not in (lg / "abofles_hook.py").read_text())
         shutil.rmtree(lg)
-        (hd / "abofles_hook.py").write_text((HOOK.parent / "abofles_hook.py").read_text() + "\ndef broken(:\n")
+        copy_hooks(hd)
+        (hd / P3).write_text((HOOK.parent / P3).read_text() + "\ndef broken(:\n")
         g3 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
         check("41 ... no last-good copy: the error surfaces as before (scripts/py --hook turns it into exit 0)", g3.returncode != 0 and "SyntaxError" in g3.stderr)
+        # 41b: workflow.json is an index; its topics live in workflow-topics-N.json chunks, merged back by workflow_table()
+        hdw = copy_hooks(Path(F.hh, "hkw"))
+        load_w = lambda tag: (lambda sp: (sp, _ilu.module_from_spec(sp)))(_ilu.spec_from_file_location("abofles_hook_" + tag, str(hdw / "abofles_hook.py")))
+        sp_, WM = load_w("wf41"); sp_.loader.exec_module(WM)
+        wf41 = WM.workflow_table()
+        idx41 = json.loads((hdw / "workflow.json").read_text())
+        check("41b workflow_table: 1,317 topics merged from the chunks in topic order, no topic_files key left",
+              len(wf41.get("topics") or {}) == 1317 and "topic_files" not in wf41 and [t["n"] for t in wf41["topics"].values()] == list(range(1, 1318)))
+        check("41b workflow.json: the index keeps every other key, `topics` empty; each listed chunk is at most 150,000 bytes",
+              idx41.get("topics") == {} and len(idx41.get("topic_files") or []) >= 2 and all((hdw / c).stat().st_size <= 150_000 for c in idx41["topic_files"])
+              and [k for k in wf41] == [k for k in idx41 if k != "topic_files"] and wf41.get("tiers") == idx41.get("tiers"))
+        old_shape = json.dumps(wf41, indent=1, ensure_ascii=False) + "\n"  # the one-file workflow.json of before the split
+        missing = hdw / idx41["topic_files"][1]
+        missing.unlink()
+        check("41b workflow_table: a missing topic chunk returns {} (no partial table)", WM.workflow_table() == {})
+        (hdw / "workflow.json").write_text(old_shape)
+        for c in idx41["topic_files"]:
+            (hdw / c).unlink(missing_ok=True)
+        check("41b workflow_table: an old one-file workflow.json (topics inline) still loads whole", WM.workflow_table() == wf41)
+        # 41c: gen_matrix --check reports a chunk the index does not list; a fresh run deletes it
+        plug = Path(F.hh, "plug")
+        shutil.copytree(PLUGIN, plug, ignore=shutil.ignore_patterns("__pycache__"))
+        (plug / "hooks" / "workflow-topics-99.json").write_text('{"topics": {}}\n')
+        gmx = lambda *a: subprocess.run([sys.executable, str(plug / "scripts" / "gen_matrix.py"), *a], capture_output=True, text=True)
+        c1 = gmx("--check")
+        check("41c gen_matrix --check fails on an extra topic chunk and names it", c1.returncode == 1 and "workflow-topics-99.json (extra)" in c1.stdout)
+        c2 = gmx()
+        c3 = gmx("--check")
+        check("41c gen_matrix: a fresh run deletes the extra chunk; --check then passes", c2.returncode == 0 and not (plug / "hooks" / "workflow-topics-99.json").exists()
+              and c3.returncode == 0 and "up to date" in c3.stdout)
     finally:
         HM.LOCK_WAIT = old_wait
         F.close()
@@ -3225,17 +3279,16 @@ def batch7_tests(check):
         check("G6: an unlock made after a Stop refused for another reason is not spent by the next stop_hook_active Stop", HM.load_state(s6).get("judge_ok") == 1)
 
         # G7: a run that fails inside main() is no whole run: run.py keeps the old last-good copy and says so
-        hd = Path(F.hh, "hk7"); hd.mkdir(); lg = Path(F.hh, "lastgood7")
-        for f_ in ("abofles_hook.py", "run.py", "workflow.json"):
-            shutil.copy2(HOOK.parent / f_, hd / f_)
-        src7 = (hd / "abofles_hook.py").read_text()
-        (hd / "abofles_hook.py").write_text(src7.replace("def pre(data):\n", "def pre(data):\n    raise RuntimeError('boom7')\n", 1))
+        hd = copy_hooks(Path(F.hh, "hk7")); lg = Path(F.hh, "lastgood7")
+        p7 = next(n for n in HOOK_PARTS if "\ndef pre(data):\n" in (hd / n).read_text())  # the part that holds pre()
+        src7 = (hd / p7).read_text()
+        (hd / p7).write_text(src7.replace("def pre(data):\n", "def pre(data):\n    raise RuntimeError('boom7')\n", 1))
         env7 = dict(os.environ, ABOFLES_LAST_GOOD=str(lg))
         in7 = json.dumps({"session_id": "lg7", "cwd": str(F.hh), "tool_name": "Agent", "tool_input": {"subagent_type": "abofles:abofles-reader", "prompt": "abofles: Unit Test / Read · T2\nq\nLine cap: 40", "model": "haiku"}})
         g7 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=in7, capture_output=True, text=True, env=env7)
         check("G7: a hook that raises inside main() fails open, keeps no last-good copy of itself and warns on stderr",
               g7.returncode == 0 and not (lg / "abofles_hook.py").exists() and "boom7" in g7.stderr and "last good copy was kept" in g7.stderr)
-        (hd / "abofles_hook.py").write_text(src7)
+        (hd / p7).write_text(src7)
         g7b = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=in7, capture_output=True, text=True, env=env7)
         check("G7: ... the fixed file run whole becomes the last-good copy", g7b.returncode == 0 and (lg / "abofles_hook.py").exists() and not g7b.stderr)
 
@@ -3339,7 +3392,7 @@ def batch7_tests(check):
                {"ts": now - 30, "agent_id": "bB2", "topic": "X", "side": "Read", "model": "haiku", "effort": "low", "status": "done", "confidence": "high"})
         check("B6: spend_of prices the base at the row's base_model, not the main model now", sp and abs(sp[2] - HM.usd("sonnet", sp[0])) < 1e-9 and sp[2] < HM.usd("opus", sp[0]))
         envB = dict(os.environ, ABOFLES_SESSION=sB)
-        sc = lambda name, *a: subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / name), *a], cwd=str(root), capture_output=True, text=True, env=envB).stdout
+        sc = lambda name, *a: subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / name), *a], cwd=str(root), capture_output=True, text=True, env=envB).stdout
         bo, so, ho = sc("bill.py"), sc("status.py"), sc("bill.py", "--history")
         check("B1-B3: bill and status print an over cost as `N% over cost ($X)`, never `saved $-X (-N%)`",
               "over cost ($" in bo and "over cost ($" in so and "saved $-" not in bo + so and "(-" not in bo + so and "over cost" in ho and "saved -" not in ho.replace("saved -\n", ""))
@@ -3348,7 +3401,7 @@ def batch7_tests(check):
         check("B7: ... rows priced at different base models are named as such (bill --all)", HM.base_label_of([{"tokens": 1, "base_model": "opus"}, {"tokens": 1, "base_model": "sonnet"}]) == "each session's main model"
               and HM.base_label_of([{"tokens": 1}], "opus") == "Opus 5.5")
         check("B14: the over-cost note names no T4-only reason; B15: the all-Opus note names Matrix = quality",
-              "T4 agents" not in bo and "agents ran above" in bo and "no Read/T1–T2" not in (Path(__file__).resolve().parent / "bill.py").read_text() and "Matrix = quality" in (Path(__file__).resolve().parent / "bill.py").read_text())
+              "T4 agents" not in bo and "agents ran above" in bo and "no Read/T1–T2" not in (SCRIPTS / "bill.py").read_text() and "Matrix = quality" in (SCRIPTS / "bill.py").read_text())
         check("B4/B5: one re-price rule — a row of the open task or one priced before; an old never-priced row is not read",
               HM.reprice_due({"ts": 5}, {"task_started": 1}) and HM.reprice_due({"ts": 0, "priced_size": 3}, {"task_started": 9}) and not HM.reprice_due({"ts": 0}, {"task_started": 9}))
         # B6 at post(): the row stores the base model of its start
@@ -3358,7 +3411,7 @@ def batch7_tests(check):
         check("B6: post() stores base_model on the ledger row", HM.ledger_rows(s6b)[-1].get("base_model") == "sonnet")
         # B17: bill.py and status.py take the tables from the hook
         for name in ("bill.py", "status.py"):
-            src_ = (Path(__file__).resolve().parent / name).read_text()
+            src_ = (SCRIPTS / name).read_text()
             check(f"B17: {name} imports PRICE and EFFORT from the hook, no copy of the tables", 'PRICE = {"haiku"' not in src_ and 'EFFORT = {"low"' not in src_ and "PRICE, EFFORT, units as cost" in src_)
         # B8–B16: the docs
         doc = lambda rel: (HOOK.parent.parent / rel).read_text(encoding="utf-8")
@@ -3504,11 +3557,11 @@ def close_check_tests(check):
         R.joinpath("CLAUDE.md").write_text("## abofles overrides\n- Close: docs = README lists every new flag\n- Resume = project\n")
         gitc(R, "add", "CLAUDE.md"); gitc(R, "commit", "-q", "-m", "rules"); gitc(R, "push", "-q")
         Path(R, "a.py").write_text("x = 1\n")  # the tree is dirty again: the edit the session made
-        claimpy = str(Path(__file__).resolve().parent / "claims.py")
+        claimpy = str(SCRIPTS / "claims.py")
         subprocess.run([sys.executable, claimpy, "claim", "--session", S, "--branch", "main"], cwd=str(R), capture_output=True, text=True)
         store = Path(R, ".git", "abofles-claims.json"); before = store.read_bytes()
         import importlib
-        sys.path.insert(0, str(Path(__file__).resolve().parent)); CL = importlib.import_module("claims")
+        sys.path.insert(0, str(SCRIPTS)); CL = importlib.import_module("claims")
         check("claims: live_claim finds this session's live claim read-only (the store unchanged), None for another session, False outside git",
               (CL.live_claim(str(R), S) or {}).get("branch") == "main" and CL.live_claim(str(R), "nobody-else") is None and CL.live_claim(str(Ng), S) is False
               and store.read_bytes() == before)
@@ -4191,7 +4244,7 @@ def close_8a_tests(check):
 
         # ── 8A.6 auto at Stop: claims importable, no memo made, no gh ──
         R6 = repo("e6_auto", overrides=["Close check = auto", "Close PR check = on"]); S6 = "e6auto01-aaaa-bbbb-cccc"; mk(S6, R6, work={str(R6): 1})
-        subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "claims.py"), "claim", "--session", S6, "--branch", "main"], cwd=str(R6), capture_output=True, text=True)
+        subprocess.run([sys.executable, str(SCRIPTS / "claims.py"), "claim", "--session", S6, "--branch", "main"], cwd=str(R6), capture_output=True, text=True)
         hk("receipt", {"session_id": S6, "cwd": str(R6), "last_assistant_message": "Done.", "stop_hook_active": False})
         l6 = rec(S6).get("lines") or []
         check("8A.6: auto at Stop loads memo.py with its scripts folder (the live claim is read: ⚠, not `could not be read`)",
@@ -4529,7 +4582,7 @@ def close_p5_tests(check):
     gitc = lambda d, *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=str(d), capture_output=True, text=True)
     spec = _ilu.spec_from_file_location("memo_p5_t", F.memopy); MM = _ilu.module_from_spec(spec); spec.loader.exec_module(MM)
     import overrides as OE
-    ovp = Path(__file__).resolve().parent / "overrides.py"
+    ovp = SCRIPTS / "overrides.py"
     saved_home = os.environ.get("ABOFLES_CLAUDE_HOME")
     def repo(name, push=True, overrides=None):
         bare = Path(F.hh, name + ".git"); subprocess.run(["git", "init", "-q", "--bare", str(bare)], capture_output=True)
@@ -5798,7 +5851,7 @@ def main():
         check("analyze: explainer EXPLAIN table lines are not 'trailing'", "after the last section" not in ctx(run("post", dict(agent("opus", "medium", "abofles:abofles-explainer", prompt="abofles: X / Explain · T3\nq\nLine cap: 40", resp="STATUS: done\nCONFIDENCE: high\nQUESTION: q\nWHY: w\nOPTIONS:\n- A — means: m · then: t · pick when: p\nRECOMMEND: A — r\nEXPLAIN:\n| a | b |\n|---|---|\n| 1 | 2 |", cwd=cwd), session_id="if"), led)))
         # memo: journal from receipts, needs-you, decisions, resume block, break detection
         import subprocess as _sp
-        MEMO = Path(__file__).resolve().parent / "memo.py"
+        MEMO = SCRIPTS / "memo.py"
         memo = lambda *a, inp=None: _sp.run([sys.executable, str(MEMO), *a], cwd=cwd, input=inp, capture_output=True, text=True, env=dict(os.environ, ABOFLES_LEDGER_DIR=led)).stdout
         mf = Path(cwd, ".claude", "abofles-memo.md")
         sf = lambda sid_: Path(cwd, ".claude", "abofles-memo.d", f"{sid_[:8]}.md")  # one file per session: Now, Journal, Decisions
@@ -5950,7 +6003,7 @@ def main():
         Path(cwd, "CLAUDE.md").unlink()
         # agents.py set
         import subprocess as _sp2
-        AG = Path(__file__).resolve().parent / "agents.py"
+        AG = SCRIPTS / "agents.py"
         ag = lambda *a: _sp2.run([sys.executable, str(AG), *a], cwd=cwd, capture_output=True, text=True, env=dict(os.environ, ABOFLES_LEDGER_DIR=led)).stdout
         pin("ag2")
         check("gate: agents.py set 5", "agents: 5 this task" in ag("set", "5") and json.loads(Path(state, "ag2.json").read_text()).get("task_budget") == 5)
@@ -6313,7 +6366,7 @@ def main():
         out = run("post", dict(agent("haiku", "low", resp={"agentId": "es1abc", "content": "STATUS: partial\nCONFIDENCE: medium\nFACTS:\n- src/a.cs:1 — x\nGAPS: the Q2 method body was not read"}, cwd=cwd), session_id="gu", transcript_path=str(tr)), led)
         check("guide: an unescalated partial names the next setting", "🟡 escalate · Read Haiku 5.5 · Low came back partial/medium — re-run that subtask at Haiku 5.5 · Medium" in ctx(out))
         yi = next((i for i in (json.loads(Path(state, "gu.json").read_text()).get("guide") or {}).get("items", []) if i["p"] == "🟡"), {})
-        STx = Path(__file__).resolve().parent / "status.py"
+        STx = SCRIPTS / "status.py"
         check("guide: an escalate item has no resolve/unresolve argv, its recheck carries the traced resolve command",
               yi.get("resolve") is None and yi.get("unresolve") is None and "--resolve es1abc --session gu" in (yi.get("recheck") or "") and "re-checked: <evidence>" in yi["recheck"]
               and "If you show evidence instead that the reply is sound, resolve it with `" in yi["recheck"] and yi["recheck"].startswith("abofles: the Read agent")
@@ -6331,7 +6384,7 @@ def main():
         check("trace: status --resolve --trace settles the row", rr.returncode == 0 and "resolved 1 entry" in rr.stdout)
         check("trace: one resolved-by-hand line in the Journal with the session tag", len([l for l in sf("gu").read_text().splitlines() if "· resolved by hand: escalate · Unit Test · Read " in l and l.count("escalate") == 1]) == 1)
         check("trace: the resume block does not list a hand-trace under last and counts no receipt for it", "resolved by hand: escalate" not in memo("show").split("- `last`")[-1] and "- `since` → 1 receipt" not in memo("show"))
-        gout = _sp.run([sys.executable, str(GU := Path(__file__).resolve().parent / "guide.py"), "--all"], cwd=cwd, capture_output=True, text=True, env=genv).stdout
+        gout = _sp.run([sys.executable, str(GU := SCRIPTS / "guide.py"), "--all"], cwd=cwd, capture_output=True, text=True, env=genv).stdout
         check("trace: a resolved escalate leaves the guide", "🟡 escalate" not in gout)
         ur = _sp.run(ES_UN, cwd=cwd, capture_output=True, text=True, env=genv)
         check("trace: status --unresolve reopens the row", ur.returncode == 0 and "reopened 1 entry" in ur.stdout)
@@ -6350,7 +6403,7 @@ def main():
         run("start", {"session_id": "gu", "cwd": cwd, "transcript_path": str(tr), "source": "resume"}, led)
         blk = run("start", {"session_id": "gu", "cwd": cwd, "transcript_path": str(tr), "source": "resume"}, led)
         check("guide: resume block carries the guide line, owner decision first after the task closed", "- `guide` → 🧭 🟠 " in blk and "owner decision" in blk)
-        GU = Path(__file__).resolve().parent / "guide.py"
+        GU = SCRIPTS / "guide.py"
         gout = _sp.run([sys.executable, str(GU), "--all"], cwd=cwd, capture_output=True, text=True, env=dict(os.environ, ABOFLES_LEDGER_DIR=led)).stdout
         check("guide: CLI --all lists the ladder", gout.startswith("🟠 ") and "owner decision" in gout)
         od = ((json.loads(Path(state, "gu.json").read_text()).get("guide") or {}).get("items") or [{}])[0]
@@ -6359,7 +6412,7 @@ def main():
               od.get("p") == "🟠" and re.match(r"abofles: owner decision \d+ is open: ", od.get("fill", "")) and "(from session gu" in od["fill"] and od["fill"].endswith("Judge it first, then ask me with AskUserQuestion.")
               and od.get("resolve") is None and od.get("unresolve") is None
               and all(x in (od.get("recheck") or "") for x in (f"resolve '#{gid_}' --session gu", "memo.py", "re-checked: <evidence>", "--trace \"user answered: <answer>\"", "AskUserQuestion", "Re-check it first")))
-        MEMOPY = str(Path(__file__).resolve().parent / "memo.py")
+        MEMOPY = str(SCRIPTS / "memo.py")
         ODN = od["id"].split(":")[1]  # gu's own item (item 1 is rt's: resolving it from gu needs --force)
         OD_RES = [sys.executable, "-X", "utf8", MEMOPY, "resolve", ODN, "settled in the test", "--trace", "--session", "gu"]
         OD_UN = [sys.executable, "-X", "utf8", MEMOPY, "reopen", ODN, "--trace", "--session", "gu"]
@@ -6378,7 +6431,7 @@ def main():
         time.sleep(1.1)
         out = run("post", dict(agent("haiku", "low", resp=good, cwd=cwd), session_id="gu", transcript_path=str(tr)), led)
         check("guide: a FAIL of a task already closed by its receipt is not carried into the next task", "🔴 open FAIL" not in ctx(out))
-        STp = Path(__file__).resolve().parent / "status.py"
+        STp = SCRIPTS / "status.py"
         sout = _sp.run([sys.executable, str(STp), "--resolve", "nope", "--trace", "re-checked: t"], cwd=cwd, capture_output=True, text=True, env=dict(os.environ, ABOFLES_LEDGER_DIR=led, ABOFLES_STATE_DIR=state)).stdout
         check("cli: status.py --resolve runs and names the miss", "no follow-up with agent id starting 'nope'" in sout)
         Path(cwd, "CLAUDE.md").write_text("## abofles overrides\n- Guide = off\n")
@@ -6782,7 +6835,7 @@ def main():
         check("override_blocks: read once per process, read again when the file changed", o3a_ == "fast" and H.pace(o3c_) == "normal")
         # 10. the gate text says what the question text holds
         qt = H.question_gate_text({})
-        qgd_ = (Path(__file__).resolve().parent.parent / "skills/abofles/references/question-gate.md").read_text()
+        qgd_ = (PLUGIN / "skills/abofles/references/question-gate.md").read_text()
         check("question gate text (batch 5 #38): a 2-line deny under 600 chars — what to do + the Judge start (routes, header, Language, cap); the box rules live in question-gate.md",
               len(qt.splitlines()) == 2 and len(qt) < 600 and "abofles:abofles-judge" in qt and "/ Judge · T<tier>" in qt and "Language:" in qt and "Line cap: 40" in qt
               and "🔴 Critical Opus 5.5 · Medium → Opus 5.5 · High" in qt and "references/question-gate.md" in qt
@@ -6875,10 +6928,10 @@ def main():
         check("memo reopen clears last_resolved", lo.returncode == 0 and lres() is None)
         sL2 = "lres2"; run("start", {"session_id": sL2, "cwd": pl_}, led)
         run("post", dict(agent("haiku", "low", "abofles:abofles-reader", resp={"agentId": "lrx111", "content": "STATUS: partial\nCONFIDENCE: medium\nFACTS:\n- src/a.cs:1 — x\nGAPS: not read"}, cwd=pl_), session_id=sL2), led)
-        lst = lambda *a: _sp.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / "status.py"), *a, "--session", sL2], cwd=pl_, capture_output=True, text=True, env=lenv)
+        lst = lambda *a: _sp.run([sys.executable, "-X", "utf8", str(SCRIPTS / "status.py"), *a, "--session", sL2], cwd=pl_, capture_output=True, text=True, env=lenv)
         ls1 = lst("--resolve", "lrx111", "--trace", "re-checked: sound")
         lr2 = (gstate(sL2).get("guide") or {}).get("last_resolved") or {}
-        check("status --resolve: last_resolved holds the --unresolve argv", ls1.returncode == 0 and lr2.get("unresolve", [])[:1] == ["bash"] and lr2["unresolve"][1].endswith("/scripts/py") and lr2["unresolve"][2:7] == [str(Path(__file__).resolve().parent / "status.py").replace("\\", "/"), "--unresolve", "lrx111", "--session", sL2] and lr2.get("text"))
+        check("status --resolve: last_resolved holds the --unresolve argv", ls1.returncode == 0 and lr2.get("unresolve", [])[:1] == ["bash"] and lr2["unresolve"][1].endswith("/scripts/py") and lr2["unresolve"][2:7] == [str(SCRIPTS / "status.py").replace("\\", "/"), "--unresolve", "lrx111", "--session", sL2] and lr2.get("text"))
         us_ = _sp.run(lr2["unresolve"], cwd=pl_, capture_output=True, text=True, env=lenv)
         check("status Undo argv runs through the launcher and reopens the row", us_.returncode == 0 and "reopened 1 entry" in us_.stdout)
         ns_, nt_ = lst("--resolve", "lrx111"), lst("--resolve", "lrx111", "--trace", "  ")
@@ -7529,7 +7582,7 @@ def main():
 
     # scripts: status.py / memo.py exit codes
     with tempfile.TemporaryDirectory() as xh, tempfile.TemporaryDirectory() as xp:
-        sdir = Path(__file__).resolve().parent
+        sdir = SCRIPTS
         xenv = dict(os.environ, HOME=xh, USERPROFILE=xh, ABOFLES_LEDGER_DIR=str(Path(xh, "led")), ABOFLES_STATE_DIR=str(Path(xh, "st")))
         Path(xh, "led").mkdir(); Path(xh, "st").mkdir()
         st_ = lambda *a: subprocess.run([sys.executable, str(sdir / "status.py"), *a], cwd=xp, capture_output=True, text=True, env=xenv)
@@ -7750,7 +7803,7 @@ def main():
         check("review: the gate's cell text comes from workflow.json", R.verify_cell(4) == ("opus", "high") and R.verify_cell(3) == ("sonnet", "high") and (R.workflow_table().get("verify") or {}).get("4") == "opus·high")
         dvq_ = (R.workflow_table().get("topics") or {}).get("Data Validation QA (reports, numbers, totals)") or {}
         check("review: Data Validation QA (reports, numbers, totals) is reviewed by QA and Data at T3, not Finance", (dvq_.get("reviewers") or {}).get("3") == ["qa", "data"] and "finance" not in sum((dvq_.get("reviewers") or {}).values(), []))
-        check("review: gen_matrix --check is up to date", subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "gen_matrix.py"), "--check"], capture_output=True, text=True).returncode == 0)
+        check("review: gen_matrix --check is up to date", subprocess.run([sys.executable, str(SCRIPTS / "gen_matrix.py"), "--check"], capture_output=True, text=True).returncode == 0)
         os.environ["ABOFLES_STATE_DIR"] = state
 
     # ── 1.6.0: work root (the memo follows the session's edits), memo move, resume/guide scopes, registry ──
@@ -7867,7 +7920,7 @@ def main():
         check("scope: the guide counts owner decisions by scope", "2 owner decisions open" in gi("session") and "of other sessions, not yours" not in gi("session") and "2 owner decisions open" in gi("project") and "(+1 of other sessions, not yours)" in gi("project") and "(+1 of other sessions, not yours)" in gi("all")
               and "open in other project: A (1)" in gi("all") and "other project" not in gi("project"))
         # memo.py: --scope, scope <value>, and no write without a session state
-        sdir2 = Path(__file__).resolve().parent
+        sdir2 = SCRIPTS
         env2 = dict(os.environ, ABOFLES_LEDGER_DIR=led2, ABOFLES_SESSION="mv1")
         mp = lambda *a, cwd=B, env=env2: subprocess.run([sys.executable, str(sdir2 / "memo.py"), *a], cwd=cwd, capture_output=True, text=True, env=env)
         check("memo.py: show --scope session prints the session-scoped block", "· scope session" in mp("show", "--scope", "session").stdout)
@@ -7929,7 +7982,7 @@ def main():
         os.environ["ABOFLES_STATE_DIR"] = state
 
     # scripts: project-scoped ledger, the user's --session wins, a trailing empty --session is ignored
-    sdir = Path(__file__).resolve().parent
+    sdir = SCRIPTS
     sid_ = "11111111-2222-3333-4444-555555555555"
     with tempfile.TemporaryDirectory() as xh, tempfile.TemporaryDirectory() as xp, tempfile.TemporaryDirectory() as xo:
         xenv = dict(os.environ, HOME=xh, USERPROFILE=xh, ABOFLES_LEDGER_DIR=str(Path(xh, "led")), ABOFLES_STATE_DIR=str(Path(xh, "st")))
@@ -7970,7 +8023,7 @@ def main():
         os.environ["ABOFLES_STATE_DIR"] = state
         os.environ["ABOFLES_TEST_CWD"] = cwd
         os.environ["ABOFLES_USER_CLAUDE_MD"] = str(Path(state, "no-user-claude.md"))
-        sdir = Path(__file__).resolve().parent
+        sdir = SCRIPTS
         sys.path.insert(0, str(sdir))
         import topics_data as TD
         import importlib.util as _iut
@@ -8107,14 +8160,14 @@ def main():
         hj = json.loads((HOOK.parent / "hooks.json").read_text(encoding="utf-8"))
         cmds = [h["command"] for ev in hj["hooks"].values() for grp in ev for h in grp["hooks"] if "run.py" in h["command"]]
         check("windows: every hook command goes through scripts/py (python3 -> python -> py -3)", cmds and all('bash "${CLAUDE_PLUGIN_ROOT}/scripts/py"' in c for c in cmds))
-        check("windows: no Unix-only import left at module top", "\nimport fcntl\n" not in HOOK.read_text())
+        check("windows: no Unix-only import left at module top", "\nimport fcntl\n" not in hook_source())
         import importlib.util as _iuw
         _hw = _iuw.spec_from_file_location("abofles_hook_win", str(HOOK)); HW = _iuw.module_from_spec(_hw); _hw.loader.exec_module(HW)
         check("windows: posix() normalises backslash paths for the worktree checks", HW.posix("C:\\repo\\.git\\worktrees\\wt") == "C:/repo/.git/worktrees/wt")
 
     # ---- launcher scripts/py: python3 -> python -> py -3, UTF-8 mode; hooks, commands and printed commands all use it
     with tempfile.TemporaryDirectory() as led, tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as state, tempfile.TemporaryDirectory() as fbin:
-        sdir = Path(__file__).resolve().parent
+        sdir = SCRIPTS
         PY = sdir / "py"
         base = dict(os.environ, ABOFLES_LEDGER_DIR=led, ABOFLES_STATE_DIR=state, ABOFLES_USER_CLAUDE_MD=str(Path(state, "none.md")))
         r = subprocess.run(["bash", str(PY), "-c", "import sys; print(sys.flags.utf8_mode)"], capture_output=True, text=True, env=base)
@@ -8147,7 +8200,7 @@ def main():
         Path(fbin, "python").unlink()
         r2 = subprocess.run(["bash", str(PY), "-c", "print(3)"], capture_output=True, text=True, env=dict(wenv, ABOFLES_PY_CACHE=str(cache)))
         check("launcher: a cached interpreter that disappeared is re-probed (no stale cache)", r2.returncode == 0 and "not found" in r2.stderr)
-        src = HOOK.read_text()
+        src = hook_source()
         check("windows: the UTF-8 relaunch skips test_hooks.py and gen_matrix.py", '"test_hooks.py", "gen_matrix.py"' in src)
         r = subprocess.run(["bash", "-c", " ".join(cmds[0].replace("${CLAUDE_PLUGIN_ROOT}", str(sdir.parent)).split()[:4]) + " start"], input=json.dumps({"session_id": "lz", "cwd": cwd, "source": "startup"}), capture_output=True, text=True, env=base)
         check("launcher: the real hooks.json command line runs SessionStart", r.returncode == 0 and "topic lookup = bash" in r.stdout and "scripts/py" in r.stdout)
@@ -8477,7 +8530,7 @@ def main():
         out_ = run("receipt", {"session_id": ps, "cwd": pd, "stop_hook_active": False, "last_assistant_message": "Done, tests pass."}, led)
         rs_ = (out_ or {}).get("reason", "")
         check("receipt place pane: the Stop asks for the receipt recorded by one command (memo.py receipt, a heredoc), not printed", "do NOT print" in rs_ and "memo.py" in rs_ and "receipt --session" in rs_ and "<<'EOF'" in rs_ and "🧾 **" in rs_ and "plain markdown" not in rs_)
-        mp_ = Path(__file__).resolve().parent / "memo.py"
+        mp_ = SCRIPTS / "memo.py"
         hdr_ = re.search(r"^🧾 \*\*.*$", rs_, re.M).group(0)
         menv_ = dict(os.environ, ABOFLES_STATE_DIR=state)
         bad_ = subprocess.run([sys.executable, str(mp_), "receipt", "--session", ps], input="no receipt here", capture_output=True, text=True, env=menv_, cwd=pd)
@@ -8542,7 +8595,7 @@ def main():
         mod(True)
 
         # bill.py --history
-        bl = subprocess.run([sys.executable, str(sdir_ := Path(__file__).resolve().parent / "bill.py"), "--history", "--session", ps, "--baseline", "opus·high"], capture_output=True, text=True,
+        bl = subprocess.run([sys.executable, str(sdir_ := SCRIPTS / "bill.py"), "--history", "--session", ps, "--baseline", "opus·high"], capture_output=True, text=True,
                             env=dict(os.environ, ABOFLES_LEDGER_DIR=led, ABOFLES_SESSION=ps))
         bl_lines = [l for l in bl.stdout.splitlines() if l.strip()]
         check("bill --history: one line per agent (side, status, confidence, model·effort) then the totals line", bl.returncode == 0 and len(bl_lines) == 3 and "Read" in bl_lines[0] and "done" in bl_lines[0] and "Haiku 5.5 · Low" in bl_lines[0]
@@ -8551,7 +8604,7 @@ def main():
         Path(led, "histsess.jsonl").write_text("".join(json.dumps(r) + "\n" for r in (
             {"ts": 1792000000, "side": "Work", "status": "done", "confidence": "high", "model": "sonnet", "effort": "medium", "tokens": 1000, "usd": 0.01, "base_usd": 0.04, "topic": "X", "verdict": "FAIL"},
             {"ts": 1792000060, "side": "Verify", "status": "partial", "confidence": "low", "model": "haiku", "effort": "low", "tokens": 2000, "usd": 0.03, "base_usd": 0.06, "topic": "Y"})))
-        bh = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "bill.py"), "--history", "--baseline", "opus·high"], capture_output=True, text=True, env=dict(os.environ, ABOFLES_LEDGER_DIR=led, ABOFLES_SESSION="histsess")).stdout.splitlines()
+        bh = subprocess.run([sys.executable, str(SCRIPTS / "bill.py"), "--history", "--baseline", "opus·high"], capture_output=True, text=True, env=dict(os.environ, ABOFLES_LEDGER_DIR=led, ABOFLES_SESSION="histsess")).stdout.splitlines()
         hl = [l for l in bh if "Work" in l or "Verify" in l]
         check("bill --history: a row with real usage shows tokens, $ and its saved %, a row without shows dashes",
               len(hl) == 2 and "1K tok" in hl[0] and "$0.01" in hl[0] and "saved 75%" in hl[0] and "partial" in hl[1] and "low" in hl[1] and "saved 50%" in hl[1])
@@ -8565,7 +8618,7 @@ def main():
 
 
         # ── overrides.py: the pane editor's writer ──
-        OVP = Path(__file__).resolve().parent / "overrides.py"
+        OVP = SCRIPTS / "overrides.py"
         def ovrun(args, req=None, user=None, cwd_=None):
             env = dict(os.environ, ABOFLES_STATE_DIR=state)
             if user: env["ABOFLES_USER_CLAUDE_MD"] = str(user)
@@ -8789,7 +8842,7 @@ def main():
         check("check all: refresh_guide keeps guide.all = {n, fill} for the 2 items (owner decision, receipt owed)", ga_ and ga_["n"] == 2 and "1) owner decision 1 is open: owner decision: cap per unit" in ga_["fill"] and "2) the receipt of this task is still owed" in ga_["fill"])
         check("check all: 2 open Needs-you items -> needs_fill numbers each one and names the evidence rule; below 2 it is None",
               nf_ and nf_.startswith("abofles: work through every open Needs-you item") and "1) owner decision 1 is open: owner decision: cap per unit" in nf_ and "2) owner decision 2 is open: owner decision: round half up" in nf_ and "only with evidence" in nf_)
-        gcli_ = lambda *a, c=cdir: subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "guide.py"), *a, "--session", cs_], cwd=c, capture_output=True, text=True, env=dict(os.environ, ABOFLES_LEDGER_DIR=led, ABOFLES_STATE_DIR=state))
+        gcli_ = lambda *a, c=cdir: subprocess.run([sys.executable, str(SCRIPTS / "guide.py"), *a, "--session", cs_], cwd=c, capture_output=True, text=True, env=dict(os.environ, ABOFLES_LEDGER_DIR=led, ABOFLES_STATE_DIR=state))
         check("guide.py --check-all: prints the same instruction (2 items), --all still lists the items", gcli_("--check-all").stdout.strip() == ga_["fill"] and gcli_("--all").stdout.count("\n") == 2)
         HG.memo_resolve(cdir, 2, "answered in the test", cs_); HG.memo_resolve(cdir, 1, "answered in the test", cs_)
         st_ = HG.load_state(cs_); st_.pop("receipt_owed", None); HG.refresh_guide(cdir, st_, cs_); HG.save_state(cs_, st_)
@@ -8948,7 +9001,7 @@ def main():
     with tempfile.TemporaryDirectory() as led, tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as state:
         os.environ["ABOFLES_STATE_DIR"] = state
         os.environ["ABOFLES_TEST_CWD"] = cwd
-        sdir_g = Path(__file__).resolve().parent
+        sdir_g = SCRIPTS
         gpre = lambda topic, side, model, effort, n: ctx(pc_free(run("pre", dict(agent(model, effort, "abofles:abofles-git", prompt=f"abofles: {topic} / {side} · T{n}\nq\nLine cap: 20", cwd=cwd), session_id="git-" + side + str(n) + model + effort), led)))
         check("git: T2 git topic at the Work cell (sonnet·medium) -> no cell note, topic known", gpre("Tags, Releases & Changelogs", "Git", "sonnet", "medium", 2) == "")
         o_ = gpre("Tags, Releases & Changelogs", "Git", "opus", "high", 2)
@@ -8999,7 +9052,7 @@ def main():
         check("git guard review: ... while a reset that keeps the changes, a branch switch, a new branch from a remote, a plain pull and a captured git output stay silent",
               all(gg(c) is None for c in ("git reset", "git reset HEAD~3", "git reset HEAD file.txt", "git reset -- src/a.cs", "git reset src/a.cs", "git checkout main", "git checkout -b feat origin/main",
                                           "git pull", "git pull --no-rebase", "git submodule deinit lib", "x=$(git rev-parse HEAD) && echo $x")))
-        _cr = tempfile.mkdtemp(); subprocess.run(["git", "init", "-q", _cr]); claims_py_ = str(Path(__file__).resolve().parent / "claims.py")
+        _cr = tempfile.mkdtemp(); subprocess.run(["git", "init", "-q", _cr]); claims_py_ = str(SCRIPTS / "claims.py")
         check("claims: an option is never another option's value (`--session --branch x` exits 2)",
               subprocess.run([sys.executable, claims_py_, "claim", "--session", "--branch", "x"], cwd=_cr, capture_output=True, text=True).returncode == 2
               and subprocess.run([sys.executable, claims_py_, "claim", "--session", "s1", "--branch", "--files"], cwd=_cr, capture_output=True, text=True).returncode == 2)
@@ -9206,7 +9259,7 @@ def main():
         os.environ.pop("ABOFLES_LEDGER_DIR", None)
 
     with tempfile.TemporaryDirectory() as repo, tempfile.TemporaryDirectory() as wt_parent:
-        claims = str(Path(__file__).resolve().parent / "claims.py")
+        claims = str(SCRIPTS / "claims.py")
         cl = lambda *a, cwd=repo: subprocess.run([sys.executable, claims, *a], capture_output=True, text=True, cwd=cwd)
         genv = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
         subprocess.run(["git", "init", "-q", repo], check=True, env=genv)
@@ -9304,7 +9357,7 @@ def main():
         import importlib.util as _iu4
         _hs4 = _iu4.spec_from_file_location("abofles_hook_iso", str(HOOK)); M = _iu4.module_from_spec(_hs4); _hs4.loader.exec_module(M)
         ledi = str(Path(ih, "led")); Path(ledi).mkdir()
-        isdir = Path(__file__).resolve().parent
+        isdir = SCRIPTS
         RA, RB, NG = Path(ih, "RA"), Path(ih, "RB"), Path(ih, "NG")  # two repositories and a plain folder that is in no repository (the qi-card/DRP case)
         for d in (RA, RB, NG):
             d.mkdir()

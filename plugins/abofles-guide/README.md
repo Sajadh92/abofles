@@ -35,6 +35,14 @@ red. Fields of the state file with the wrong type are ignored (a bad item is dro
 rather than taking the band away. The ✅ suggestion in the band follows the memo's Now, which the abofles hook
 rewrites after every receipt. It needs `abofles` installed; without it the band stays empty.
 
+## Data and privacy
+
+The pane and the band only draw what the abofles hooks keep on your machine (`~/.abofles/` and the project's `.claude/abofles-memo*`); the overrides editor writes only the `## abofles overrides` block of the project's `CLAUDE.md`. No telemetry, no server of ours.
+
+One network call: **Update check** (`on` by default) asks GitHub's public releases API (`api.github.com/repos/Sajadh92/abofles/releases`) for the newest version, at most every 6 hours. It sends no project data, only the request and the `User-Agent: abofles-guide` header. `- Update check = off` stops it.
+
+Full policy: https://abofles.com/privacy/
+
 ## The Abo Fles pane
 
 A pane beside the transcript (the app docks it on the right) with one section per thing Abo Fles keeps for the session. The

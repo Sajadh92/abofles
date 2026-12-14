@@ -1,0 +1,7424 @@
+{
+ "topics": {
+  "Authentication (login, sessions, tokens, MFA)": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "login, JWT, OAuth, session, refresh token, OTP, password reset, sign in, signin",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 1
+  },
+  "Password Hashing & Storage": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "password, bcrypt, argon2, scrypt, PBKDF2, salt, pepper, password policy",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 2
+  },
+  "Session Management & Cookies": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "session cookie, HttpOnly, SameSite, Secure flag, session fixation, session expiry, sliding expiration",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 3
+  },
+  "JWT & Token Lifecycle": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "JWT, access token, refresh token, expiry, revocation, claims, audience, issuer, jti",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 4
+  },
+  "OAuth2 & OpenID Connect Flows": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "OAuth2, OIDC, authorization code, PKCE, client credentials, implicit flow, id_token, scopes",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 5
+  },
+  "Social & Federated Login": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 3,
+   "signals": "Google login, Apple sign in, Facebook login, Discord OAuth, Discord login, federated identity, external provider, Keycloak, Auth0",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 6
+  },
+  "SSO & SAML": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "SSO, SAML, assertion, identity provider, IdP, service provider, SCIM, enterprise login",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 7
+  },
+  "Multi-factor & OTP": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "MFA, 2FA, TOTP, OTP, SMS code, authenticator app, backup codes, WebAuthn, passkey",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 8
+  },
+  "OTP Generation, Delivery & Verification": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "OTP, one time password, OTP code, OTP expiry, OTP attempts, resend OTP, SMS OTP, email OTP, verify code",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 9
+  },
+  "TOTP Authenticator Setup & Recovery Codes": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "TOTP, authenticator app, QR secret, time drift, recovery codes, backup codes, Google Authenticator, otpauth",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 10
+  },
+  "Passkeys & WebAuthn": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "passkey, WebAuthn, FIDO2, platform authenticator, credential id, attestation, passwordless",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 11
+  },
+  "Password Reset & Account Recovery": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "forgot password, reset link, recovery email, magic link, account recovery, reset token",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 12
+  },
+  "API Keys & Service Credentials": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 4,
+   "signals": "API key, service account, machine to machine, client secret, key rotation, bearer",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 13
+  },
+  "Account Lockout & Login Protection": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 3,
+   "signals": "lockout, failed attempts, brute force, credential stuffing, login throttle, captcha on login",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 14
+  },
+  "Device & Session Tracking": {
+   "group": "SEC",
+   "area": "Authentication",
+   "tier": 3,
+   "signals": "device fingerprint, trusted device, active sessions, logout everywhere, remember me",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 15
+  },
+  "Authorization, Roles & Permissions": {
+   "group": "SEC",
+   "area": "Authorization",
+   "tier": 4,
+   "signals": "RBAC, ACL, policy, scope, admin, ownership check, IDOR, permission, role",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 16
+  },
+  "Role Hierarchies & Permission Matrices": {
+   "group": "SEC",
+   "area": "Authorization",
+   "tier": 4,
+   "signals": "role hierarchy, permission matrix, admin roles, super admin, role inheritance, capability",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 17
+  },
+  "Attribute & Policy-based Access (ABAC, OPA)": {
+   "group": "SEC",
+   "area": "Authorization",
+   "tier": 4,
+   "signals": "ABAC, policy engine, OPA, Rego, Casbin, policy as code, attribute based",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 18
+  },
+  "Object-level Authorization & IDOR": {
+   "group": "SEC",
+   "area": "Authorization",
+   "tier": 4,
+   "signals": "IDOR, ownership, object level, resource owner, tenant check, broken object level auth",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 19
+  },
+  "Row-level Security & Data Scoping": {
+   "group": "SEC",
+   "area": "Authorization",
+   "tier": 4,
+   "signals": "row level security, RLS, data scope, tenant filter, visibility rules, Postgres RLS",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 20,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Admin & Privileged Operations": {
+   "group": "SEC",
+   "area": "Authorization",
+   "tier": 4,
+   "signals": "admin panel, privileged action, impersonation, sudo mode, elevated permission, back office",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 21
+  },
+  "Delegation, Sharing & Invitations": {
+   "group": "SEC",
+   "area": "Authorization",
+   "tier": 3,
+   "signals": "invite, share link, delegate, guest access, collaborator, team member invite",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 22
+  },
+  "Feature Entitlements & Plan Gating": {
+   "group": "SEC",
+   "area": "Authorization",
+   "tier": 3,
+   "signals": "entitlement, plan limit, paywall, feature access, subscription gate, quota",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 23
+  },
+  "Secrets, Keys & Config Security": {
+   "group": "SEC",
+   "area": "Secrets & Cryptography",
+   "tier": 4,
+   "signals": ".env, API key, vault, certificate, hard-coded secret, secret in repo, env secret",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "ov": {
+    "Work": "sonnet·high"
+   },
+   "n": 24
+  },
+  "Cryptography, Hashing & Signing": {
+   "group": "SEC",
+   "area": "Secrets & Cryptography",
+   "tier": 4,
+   "signals": "bcrypt, argon2, HMAC, AES, RSA, signature, nonce, salt, encrypt, hash",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 25
+  },
+  "Encryption at Rest & in Transit": {
+   "group": "SEC",
+   "area": "Secrets & Cryptography",
+   "tier": 4,
+   "signals": "encryption at rest, TLS, disk encryption, KMS, envelope encryption, encrypted column, field encryption",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 26
+  },
+  "Key Management & Rotation (KMS, Vault)": {
+   "group": "SEC",
+   "area": "Secrets & Cryptography",
+   "tier": 4,
+   "signals": "KMS, HashiCorp Vault, key rotation, master key, HSM, secret manager, Azure Key Vault, AWS Secrets Manager",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 27
+  },
+  "Certificates, TLS & PKI": {
+   "group": "SEC",
+   "area": "Secrets & Cryptography",
+   "tier": 4,
+   "signals": "certificate, TLS, SSL, Let's Encrypt, cert expiry, CA, mTLS, PKI, certificate pinning",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 28
+  },
+  "Secure Random & Token Generation": {
+   "group": "SEC",
+   "area": "Secrets & Cryptography",
+   "tier": 4,
+   "signals": "secure random, CSPRNG, token generation, UUID v4, entropy, predictable token",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 29
+  },
+  "Webhook Signatures & Request Signing": {
+   "group": "SEC",
+   "area": "Secrets & Cryptography",
+   "tier": 4,
+   "signals": "webhook signature, HMAC signature, signed request, timestamp replay, signature verify",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 30
+  },
+  "Secret Scanning & Leak Response": {
+   "group": "SEC",
+   "area": "Secrets & Cryptography",
+   "tier": 4,
+   "signals": "leaked secret, secret scanning, gitleaks, trufflehog, rotate leaked key, git history secret",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 31
+  },
+  "Security & Risk Review": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 4,
+   "signals": "threat model, OWASP, attack surface, vulnerability, security review, pentest findings",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "ov": {
+    "Analyse": "fable·medium"
+   },
+   "caps": {
+    "Analyse": 80
+   },
+   "n": 32
+  },
+  "Input Validation & Injection": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 3,
+   "signals": "SQLi, XSS, SSRF, CSRF, sanitize, escape, file upload, injection, command injection",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 33
+  },
+  "SQL Injection Prevention": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 4,
+   "signals": "SQL injection, SQLi, parameterized query, prepared statement, string concatenation query, ORM raw query",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 34
+  },
+  "XSS & Output Encoding": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 3,
+   "signals": "XSS, cross site scripting, output encoding, dangerouslySetInnerHTML, CSP, DOM XSS, sanitizer",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 35
+  },
+  "CSRF & Clickjacking Protection": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 3,
+   "signals": "CSRF token, anti-forgery, SameSite, clickjacking, X-Frame-Options, frame ancestors",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 36
+  },
+  "SSRF & URL Fetch Safety": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 4,
+   "signals": "SSRF, server side request forgery, URL allowlist, internal IP, metadata endpoint, fetch URL",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 37
+  },
+  "File Upload Security": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 3,
+   "signals": "file upload, MIME sniffing, path traversal, malware scan, upload size, extension allowlist, image bomb",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 38
+  },
+  "Deserialization & Unsafe Parsing": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 4,
+   "signals": "deserialization, pickle, BinaryFormatter, YAML load, XXE, XML external entity, prototype pollution",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 39
+  },
+  "Security Headers & CSP": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 3,
+   "signals": "security headers, CSP, HSTS, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, helmet",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 40
+  },
+  "CORS & Cross-origin Policy": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 3,
+   "signals": "CORS, Access-Control-Allow-Origin, preflight, credentials, cross origin, allowed origins",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 41
+  },
+  "Path Traversal & File System Access": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 4,
+   "signals": "path traversal, directory traversal, ../, file path sanitize, symlink, arbitrary file read",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 42
+  },
+  "Mass Assignment & Over-posting": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 3,
+   "signals": "mass assignment, over posting, bind model, allowlist fields, DTO binding, strong parameters",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 43
+  },
+  "Server-side Template & Code Injection": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 4,
+   "signals": "SSTI, template injection, eval, code injection, dynamic code, expression injection",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 44
+  },
+  "Open Redirects & URL Validation": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 3,
+   "signals": "open redirect, return URL, redirect validation, next param, URL allowlist",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 45
+  },
+  "Error Messages & Information Disclosure": {
+   "group": "SEC",
+   "area": "Application Security",
+   "tier": 3,
+   "signals": "stack trace exposed, verbose error, information disclosure, debug mode in prod, server header",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 46
+  },
+  "Rate Limiting, Abuse & Fraud Prevention": {
+   "group": "SEC",
+   "area": "Abuse, Fraud & Supply Chain",
+   "tier": 3,
+   "signals": "throttle, brute force, bot, captcha, velocity check, blacklist, abuse, fraud",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 47
+  },
+  "Bot Detection & CAPTCHA": {
+   "group": "SEC",
+   "area": "Abuse, Fraud & Supply Chain",
+   "tier": 3,
+   "signals": "bot detection, CAPTCHA, reCAPTCHA, Turnstile, hCaptcha, headless browser, scraping protection",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 48
+  },
+  "Fraud Rules & Risk Scoring": {
+   "group": "SEC",
+   "area": "Abuse, Fraud & Supply Chain",
+   "tier": 4,
+   "signals": "fraud rule, risk score, chargeback risk, device risk, velocity, anomaly, fraud engine",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 49
+  },
+  "Spam, Content Abuse & Moderation": {
+   "group": "SEC",
+   "area": "Abuse, Fraud & Supply Chain",
+   "tier": 3,
+   "signals": "spam, moderation, abuse report, block user, content filter, profanity, report button",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 50
+  },
+  "Dependency Vulnerabilities (CVE scan)": {
+   "group": "SEC",
+   "area": "Abuse, Fraud & Supply Chain",
+   "tier": 3,
+   "signals": "npm audit, CVE, Snyk, Dependabot, advisory, vulnerable package, dotnet list package --vulnerable",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "ov": {
+    "Read": "haiku·low"
+   },
+   "caps": {
+    "Read": 60
+   },
+   "n": 51
+  },
+  "Supply Chain & Package Integrity": {
+   "group": "SEC",
+   "area": "Abuse, Fraud & Supply Chain",
+   "tier": 4,
+   "signals": "supply chain, lockfile integrity, typosquatting, SBOM, provenance, sigstore, package signing",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 52
+  },
+  "Container & Image Security": {
+   "group": "SEC",
+   "area": "Abuse, Fraud & Supply Chain",
+   "tier": 3,
+   "signals": "image scan, Trivy, base image CVE, root user in container, distroless, container hardening",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 53
+  },
+  "Security Logging & Intrusion Detection": {
+   "group": "SEC",
+   "area": "Abuse, Fraud & Supply Chain",
+   "tier": 3,
+   "signals": "security log, intrusion detection, WAF log, suspicious login, SIEM, alert on auth failure",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 54
+  },
+  "Data Privacy, PII & Compliance": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 4,
+   "signals": "PII, GDPR, PCI, KYC, data retention, masking, consent, privacy",
+   "reviewers": {
+    "3": [
+     "security",
+     "compliance"
+    ],
+    "4": [
+     "security",
+     "tester",
+     "compliance"
+    ]
+   },
+   "n": 55
+  },
+  "Audit Logging & Traceability": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 3,
+   "signals": "audit trail, who did what, immutable log, compliance log, audit log",
+   "reviewers": {
+    "3": [
+     "security",
+     "compliance"
+    ],
+    "4": [
+     "security",
+     "tester",
+     "compliance"
+    ]
+   },
+   "ov": {
+    "Work": "sonnet·medium"
+   },
+   "n": 56
+  },
+  "GDPR Rights (Access, Erasure, Portability)": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 4,
+   "signals": "GDPR, right to be forgotten, data export, DSAR, erasure, portability, subject access",
+   "reviewers": {
+    "3": [
+     "security",
+     "compliance"
+    ],
+    "4": [
+     "security",
+     "tester",
+     "compliance"
+    ]
+   },
+   "n": 57
+  },
+  "Consent & Cookie Compliance": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 3,
+   "signals": "consent banner, cookie consent, opt in, tracking consent, CMP, ePrivacy",
+   "reviewers": {
+    "3": [
+     "security",
+     "compliance"
+    ],
+    "4": [
+     "security",
+     "tester",
+     "compliance"
+    ]
+   },
+   "n": 58
+  },
+  "Data Retention & Deletion Policies": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 4,
+   "signals": "retention policy, purge, soft delete, hard delete, data lifecycle, legal hold",
+   "reviewers": {
+    "3": [
+     "security",
+     "compliance"
+    ],
+    "4": [
+     "security",
+     "tester",
+     "compliance"
+    ]
+   },
+   "n": 59
+  },
+  "PII Masking, Anonymization & Pseudonymization": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 4,
+   "signals": "masking, anonymize, pseudonymize, redact, tokenization, test data PII",
+   "reviewers": {
+    "3": [
+     "security",
+     "compliance"
+    ],
+    "4": [
+     "security",
+     "tester",
+     "compliance"
+    ]
+   },
+   "n": 60
+  },
+  "PCI DSS & Card Data Handling": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 4,
+   "signals": "PCI DSS, card data, PAN, CVV storage, tokenization, cardholder, SAQ",
+   "reviewers": {
+    "3": [
+     "security",
+     "compliance",
+     "finance"
+    ],
+    "4": [
+     "security",
+     "tester",
+     "compliance",
+     "finance"
+    ]
+   },
+   "n": 61
+  },
+  "KYC, AML & Identity Verification": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 4,
+   "signals": "KYC, AML, identity verification, sanctions screening, ID document, onboarding checks",
+   "reviewers": {
+    "3": [
+     "security",
+     "compliance"
+    ],
+    "4": [
+     "security",
+     "tester",
+     "compliance"
+    ]
+   },
+   "n": 62
+  },
+  "Regulatory Reporting & Legal Text": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 3,
+   "signals": "regulatory report, terms of service, privacy policy text, legal disclaimer, compliance report",
+   "reviewers": {
+    "3": [
+     "security",
+     "compliance"
+    ],
+    "4": [
+     "security",
+     "tester",
+     "compliance"
+    ]
+   },
+   "n": 63
+  },
+  "Access Reviews & Least Privilege": {
+   "group": "SEC",
+   "area": "Privacy & Compliance",
+   "tier": 3,
+   "signals": "access review, least privilege, stale permissions, offboarding access, permission audit",
+   "reviewers": {
+    "3": [
+     "security"
+    ],
+    "4": [
+     "security",
+     "tester"
+    ]
+   },
+   "n": 64
+  },
+  "Financial & Amount Calculations": {
+   "group": "FIN",
+   "area": "Calculations",
+   "tier": 4,
+   "signals": "amount, decimal, rounding, currency math, totals, precision, money calculation",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "ov": {
+    "Analyse": "fable·medium"
+   },
+   "n": 65
+  },
+  "Rounding, Precision & Decimal Types": {
+   "group": "FIN",
+   "area": "Calculations",
+   "tier": 4,
+   "signals": "rounding, banker's rounding, decimal, float money, precision, scale, half up, truncation",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 66
+  },
+  "Totals, Subtotals & Aggregates": {
+   "group": "FIN",
+   "area": "Calculations",
+   "tier": 4,
+   "signals": "subtotal, grand total, sum of lines, aggregate amount, order total, cart total",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 67
+  },
+  "Percentages, Rates & Proportional Splits": {
+   "group": "FIN",
+   "area": "Calculations",
+   "tier": 4,
+   "signals": "percentage, rate, split, pro rata, share, allocation, apportion",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 68
+  },
+  "Interest, Amortization & Installment Math": {
+   "group": "FIN",
+   "area": "Calculations",
+   "tier": 4,
+   "signals": "interest, amortization, installment, APR, schedule, compound, Aqsati, loan math",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 69
+  },
+  "Currency Formatting & Display": {
+   "group": "FIN",
+   "area": "Calculations",
+   "tier": 2,
+   "signals": "currency format, symbol, locale money format, thousands separator, IQD display, cents",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 70
+  },
+  "Payments & Gateway Integration": {
+   "group": "FIN",
+   "area": "Payments",
+   "tier": 4,
+   "signals": "Stripe, PSP, card, 3DS, payment intent, capture, authorize, gateway, checkout",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 71
+  },
+  "Payment Webhooks & Status Sync": {
+   "group": "FIN",
+   "area": "Payments",
+   "tier": 4,
+   "signals": "payment webhook, payment status, succeeded, failed event, async payment, webhook retry, Stripe event",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 72
+  },
+  "Card Tokenization & Vaulting": {
+   "group": "FIN",
+   "area": "Payments",
+   "tier": 4,
+   "signals": "card token, vault, saved card, PCI token, card on file, network token",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 73
+  },
+  "3-D Secure & Strong Customer Authentication": {
+   "group": "FIN",
+   "area": "Payments",
+   "tier": 4,
+   "signals": "3DS, 3D Secure, SCA, PSD2, challenge flow, frictionless",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 74
+  },
+  "Payment Retries, Failures & Declines": {
+   "group": "FIN",
+   "area": "Payments",
+   "tier": 4,
+   "signals": "declined, retry payment, soft decline, hard decline, insufficient funds, retry schedule",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 75
+  },
+  "Payouts, Transfers & Disbursements": {
+   "group": "FIN",
+   "area": "Payments",
+   "tier": 4,
+   "signals": "payout, transfer, disbursement, bank transfer, IBAN, settlement to merchant, split payment",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 76
+  },
+  "Cash, POS & Offline Payments": {
+   "group": "FIN",
+   "area": "Payments",
+   "tier": 4,
+   "signals": "cash payment, POS, point of sale, offline payment, cash drawer, receipt print, cashier",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 77
+  },
+  "Mobile Money & Local Payment Methods": {
+   "group": "FIN",
+   "area": "Payments",
+   "tier": 4,
+   "signals": "ZainCash, FastPay, Qi Card, mobile wallet, local payment method, bank app, pay by link",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 78
+  },
+  "Payment Idempotency & Duplicate Charges": {
+   "group": "FIN",
+   "area": "Payments",
+   "tier": 4,
+   "signals": "double charge, duplicate payment, idempotency key, retry safe, charge once",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 79
+  },
+  "Pricing, Fees, Commission & Tax": {
+   "group": "FIN",
+   "area": "Pricing & Revenue",
+   "tier": 4,
+   "signals": "price, fee, commission, VAT, tax, discount, coupon, tier pricing, pricing rule",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 80
+  },
+  "Revenue Flow & Profit": {
+   "group": "FIN",
+   "area": "Pricing & Revenue",
+   "tier": 4,
+   "signals": "revenue, margin, profit split, payout, settlement, revenue share, gross, net",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 81
+  },
+  "Discounts, Coupons & Promotions": {
+   "group": "FIN",
+   "area": "Pricing & Revenue",
+   "tier": 4,
+   "signals": "discount, coupon, promo code, voucher, promotion rule, stacking, BOGO",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 82
+  },
+  "Tax Rules (VAT, GST, Withholding)": {
+   "group": "FIN",
+   "area": "Pricing & Revenue",
+   "tier": 4,
+   "signals": "VAT, GST, sales tax, withholding tax, tax rate, tax exempt, tax inclusive, tax calculation",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 83
+  },
+  "Commission & Marketplace Fees": {
+   "group": "FIN",
+   "area": "Pricing & Revenue",
+   "tier": 4,
+   "signals": "commission, marketplace fee, take rate, seller fee, platform fee, fee schedule",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 84
+  },
+  "Tiered, Volume & Dynamic Pricing": {
+   "group": "FIN",
+   "area": "Pricing & Revenue",
+   "tier": 4,
+   "signals": "tiered pricing, volume discount, dynamic pricing, price list, price book, surge",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 85
+  },
+  "Price Lists, Catalog Prices & Overrides": {
+   "group": "FIN",
+   "area": "Pricing & Revenue",
+   "tier": 3,
+   "signals": "price list, catalog price, price override, special price, customer price, price change",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 86
+  },
+  "Revenue Recognition & Deferred Revenue": {
+   "group": "FIN",
+   "area": "Pricing & Revenue",
+   "tier": 4,
+   "signals": "revenue recognition, deferred revenue, accrual, ASC 606, IFRS 15, recognize over time",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 87
+  },
+  "Wallets, Balances & Ledger": {
+   "group": "FIN",
+   "area": "Ledger & Accounts",
+   "tier": 4,
+   "signals": "wallet, balance, ledger, double entry, debit, credit, hold, available balance",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 88
+  },
+  "Double-entry Bookkeeping & Journal Entries": {
+   "group": "FIN",
+   "area": "Ledger & Accounts",
+   "tier": 4,
+   "signals": "double entry, journal entry, debit credit, chart of accounts, posting, trial balance",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 89
+  },
+  "Account Balances, Holds & Reservations": {
+   "group": "FIN",
+   "area": "Ledger & Accounts",
+   "tier": 4,
+   "signals": "balance hold, reserved amount, pending balance, available vs ledger, authorization hold",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 90
+  },
+  "Transaction History & Statements": {
+   "group": "FIN",
+   "area": "Ledger & Accounts",
+   "tier": 3,
+   "signals": "transaction history, statement, running balance, ledger view, export statement",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 91
+  },
+  "General Ledger & Chart of Accounts": {
+   "group": "FIN",
+   "area": "Ledger & Accounts",
+   "tier": 4,
+   "signals": "general ledger, GL, chart of accounts, account code, cost center, period close",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 92
+  },
+  "Period Close, Locking & Adjustments": {
+   "group": "FIN",
+   "area": "Ledger & Accounts",
+   "tier": 4,
+   "signals": "period close, closing entries, lock period, adjustment entry, backdated, reopen period",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 93
+  },
+  "Accounts Receivable & Payable": {
+   "group": "FIN",
+   "area": "Ledger & Accounts",
+   "tier": 4,
+   "signals": "AR, AP, receivable, payable, aging, due date, collections, vendor payment",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 94
+  },
+  "Multi-entity & Intercompany Accounting": {
+   "group": "FIN",
+   "area": "Ledger & Accounts",
+   "tier": 4,
+   "signals": "multi entity, intercompany, consolidation, elimination, branch accounting",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 95
+  },
+  "Refunds, Chargebacks & Reversals": {
+   "group": "FIN",
+   "area": "Refunds & Disputes",
+   "tier": 4,
+   "signals": "refund, chargeback, dispute, reversal, void, partial refund, cancel payment",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 96
+  },
+  "Partial Refunds & Credit Notes": {
+   "group": "FIN",
+   "area": "Refunds & Disputes",
+   "tier": 4,
+   "signals": "partial refund, credit note, credit memo, refund to wallet, store credit",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 97
+  },
+  "Dispute Evidence & Chargeback Handling": {
+   "group": "FIN",
+   "area": "Refunds & Disputes",
+   "tier": 4,
+   "signals": "dispute evidence, chargeback response, representment, dispute deadline, Stripe dispute",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 98
+  },
+  "Cancellations & Order Reversal": {
+   "group": "FIN",
+   "area": "Refunds & Disputes",
+   "tier": 4,
+   "signals": "cancel order, reversal, unwind, restock, cancel fee, cancellation policy",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 99
+  },
+  "Invoicing & Billing Cycles": {
+   "group": "FIN",
+   "area": "Billing",
+   "tier": 3,
+   "signals": "invoice, subscription, billing period, proration, dunning, invoice number",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 100
+  },
+  "Subscriptions, Plans & Renewals": {
+   "group": "FIN",
+   "area": "Billing",
+   "tier": 4,
+   "signals": "subscription, plan, renewal, upgrade, downgrade, trial, cancel at period end",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 101
+  },
+  "Proration & Mid-cycle Changes": {
+   "group": "FIN",
+   "area": "Billing",
+   "tier": 4,
+   "signals": "proration, mid cycle, plan change, prorated credit, upgrade charge",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 102
+  },
+  "Dunning, Grace Periods & Collections": {
+   "group": "FIN",
+   "area": "Billing",
+   "tier": 3,
+   "signals": "dunning, past due, grace period, payment reminder, suspend account, retry billing",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 103
+  },
+  "Invoice Numbering, Sequences & Legal Invoices": {
+   "group": "FIN",
+   "area": "Billing",
+   "tier": 4,
+   "signals": "invoice sequence, sequential number, legal invoice, e-invoice, fiscal, no gaps",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 104
+  },
+  "Usage-based & Metered Billing": {
+   "group": "FIN",
+   "area": "Billing",
+   "tier": 4,
+   "signals": "metered billing, usage based, overage, meter, usage record, consumption billing",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 105
+  },
+  "Quotes, Estimates & Orders to Cash": {
+   "group": "FIN",
+   "area": "Billing",
+   "tier": 3,
+   "signals": "quote, estimate, proposal, order to cash, quote to invoice, approval of quote",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 106
+  },
+  "Reconciliation & Financial Reports": {
+   "group": "FIN",
+   "area": "Reconciliation & Reporting",
+   "tier": 3,
+   "signals": "reconcile, statement, mismatch, settlement report, export, bank reconciliation",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 107
+  },
+  "Bank & Gateway Settlement Reconciliation": {
+   "group": "FIN",
+   "area": "Reconciliation & Reporting",
+   "tier": 4,
+   "signals": "settlement file, gateway report, bank statement match, unmatched transaction, payout reconciliation",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 108
+  },
+  "Financial Reports (P&L, Balance Sheet, Cash Flow)": {
+   "group": "FIN",
+   "area": "Reconciliation & Reporting",
+   "tier": 3,
+   "signals": "P&L, income statement, balance sheet, cash flow, financial report, trial balance",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 109
+  },
+  "Financial Exports & Accounting Integrations": {
+   "group": "FIN",
+   "area": "Reconciliation & Reporting",
+   "tier": 3,
+   "signals": "QuickBooks, Xero, Odoo accounting, SAP export, accounting export, CSV for accountant",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 110
+  },
+  "Fiscal Periods, Year-end & Tax Filing": {
+   "group": "FIN",
+   "area": "Reconciliation & Reporting",
+   "tier": 3,
+   "signals": "fiscal year, year end, tax filing, tax report, quarterly report, period boundaries",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 111
+  },
+  "Cash Flow Forecasting & Budgets": {
+   "group": "FIN",
+   "area": "Reconciliation & Reporting",
+   "tier": 3,
+   "signals": "forecast, budget, cash flow projection, variance, budget vs actual",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 112
+  },
+  "Multi-currency & Exchange Rates": {
+   "group": "FIN",
+   "area": "FX, Lending & Payroll",
+   "tier": 4,
+   "signals": "FX, exchange rate, conversion, base currency, IQD, USD, rate source, currency conversion",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 113
+  },
+  "FX Rate Sources, Caching & Rounding": {
+   "group": "FIN",
+   "area": "FX, Lending & Payroll",
+   "tier": 4,
+   "signals": "rate provider, rate cache, rate timestamp, FX rounding, mid rate, spread, markup",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 114
+  },
+  "Loans, Credit & Installment Plans": {
+   "group": "FIN",
+   "area": "FX, Lending & Payroll",
+   "tier": 4,
+   "signals": "loan, credit, installment plan, BNPL, buy now pay later, repayment schedule, late fee, Aqsati",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 115
+  },
+  "Credit Limits, Scoring & Eligibility": {
+   "group": "FIN",
+   "area": "FX, Lending & Payroll",
+   "tier": 4,
+   "signals": "credit limit, credit score, eligibility, approval rules, exposure, risk tier",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 116
+  },
+  "Late Fees, Penalties & Write-offs": {
+   "group": "FIN",
+   "area": "FX, Lending & Payroll",
+   "tier": 4,
+   "signals": "late fee, penalty, overdue, write off, bad debt, provision",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 117
+  },
+  "Payroll, Salaries & Deductions": {
+   "group": "FIN",
+   "area": "FX, Lending & Payroll",
+   "tier": 4,
+   "signals": "payroll, salary, deduction, overtime, pay slip, social security, income tax",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 118
+  },
+  "Expense Management & Reimbursements": {
+   "group": "FIN",
+   "area": "FX, Lending & Payroll",
+   "tier": 3,
+   "signals": "expense, reimbursement, receipt upload, expense approval, per diem, mileage",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 119
+  },
+  "Treasury, Cash Management & Float": {
+   "group": "FIN",
+   "area": "FX, Lending & Payroll",
+   "tier": 4,
+   "signals": "treasury, float, cash position, liquidity, bank account sweep, cash management",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 120
+  },
+  "Crypto, Stablecoins & Blockchain Payments": {
+   "group": "FIN",
+   "area": "FX, Lending & Payroll",
+   "tier": 4,
+   "signals": "crypto, stablecoin, USDT, wallet address, on-chain, blockchain payment, gas fee",
+   "reviewers": {
+    "3": [
+     "finance"
+    ],
+    "4": [
+     "finance",
+     "security",
+     "tester"
+    ]
+   },
+   "n": 121
+  },
+  "Business Logic (domain rules)": {
+   "group": "BIZ",
+   "area": "Domain Rules",
+   "tier": 3,
+   "signals": "business rule, domain, eligibility, calculation, policy, logic, domain logic",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 122
+  },
+  "Rules Engines & Decision Tables": {
+   "group": "BIZ",
+   "area": "Domain Rules",
+   "tier": 3,
+   "signals": "rules engine, decision table, ruling, rule evaluation, Drools, NRules, rule priority, rule set",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 123
+  },
+  "Eligibility, Qualification & Approval Rules": {
+   "group": "BIZ",
+   "area": "Domain Rules",
+   "tier": 3,
+   "signals": "eligible, qualify, approval rule, criteria, threshold, approve reject, approval matrix",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 124
+  },
+  "Policy Configuration & Business Parameters": {
+   "group": "BIZ",
+   "area": "Domain Rules",
+   "tier": 3,
+   "signals": "business parameter, configurable rule, settings table, threshold config, policy config",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 125
+  },
+  "Calculations & Derived Fields (non-money)": {
+   "group": "BIZ",
+   "area": "Domain Rules",
+   "tier": 3,
+   "signals": "derived field, computed column, formula, calculated value, score, points",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 126
+  },
+  "Limits, Quotas & Thresholds": {
+   "group": "BIZ",
+   "area": "Domain Rules",
+   "tier": 3,
+   "signals": "limit, quota, cap, threshold, max per day, allowance, exceed",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 127
+  },
+  "Loyalty, Points & Rewards": {
+   "group": "BIZ",
+   "area": "Domain Rules",
+   "tier": 3,
+   "signals": "loyalty, points, rewards, cashback points, tier status, redeem, earn rule",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 128
+  },
+  "Contracts, Terms & Agreements Logic": {
+   "group": "BIZ",
+   "area": "Domain Rules",
+   "tier": 3,
+   "signals": "contract, term, agreement, clause, contract period, renewal terms, SLA terms",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 129
+  },
+  "Status & Workflows (state machines)": {
+   "group": "BIZ",
+   "area": "Workflows & State",
+   "tier": 3,
+   "signals": "status, state machine, transition, approval flow, lifecycle, workflow",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "ov": {
+    "Analyse": "opus·high"
+   },
+   "n": 130
+  },
+  "Approval Chains & Multi-step Workflows": {
+   "group": "BIZ",
+   "area": "Workflows & State",
+   "tier": 3,
+   "signals": "approval chain, multi level approval, maker checker, four eyes, escalation, approver",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 131
+  },
+  "Order Lifecycle & Fulfillment States": {
+   "group": "BIZ",
+   "area": "Workflows & State",
+   "tier": 3,
+   "signals": "order status, fulfillment, placed, confirmed, shipped, delivered, cancelled, order flow",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 132
+  },
+  "Saga, Compensation & Long-running Processes": {
+   "group": "BIZ",
+   "area": "Workflows & State",
+   "tier": 4,
+   "signals": "saga, compensation, long running process, orchestration, rollback step, process manager",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 133
+  },
+  "Task Assignment, Queues & Routing Rules": {
+   "group": "BIZ",
+   "area": "Workflows & State",
+   "tier": 3,
+   "signals": "assign, work queue, routing rule, round robin, assignment, dispatcher, skill based routing",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 134
+  },
+  "Reminders, Deadlines & Escalations": {
+   "group": "BIZ",
+   "area": "Workflows & State",
+   "tier": 3,
+   "signals": "reminder, deadline, due date, overdue, escalation, SLA breach, follow up",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 135
+  },
+  "Versioning of Business Objects & Drafts": {
+   "group": "BIZ",
+   "area": "Workflows & State",
+   "tier": 3,
+   "signals": "draft, published, version of record, revision, effective dated, snapshot",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 136
+  },
+  "Undo, Reversal & Correction Flows": {
+   "group": "BIZ",
+   "area": "Workflows & State",
+   "tier": 3,
+   "signals": "undo, correction, amend, reverse action, edit after submit, reopen",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 137
+  },
+  "Validation Rules & Constraints": {
+   "group": "BIZ",
+   "area": "Validation & Integrity",
+   "tier": 3,
+   "signals": "required field, limit, range, uniqueness, business validation, validation rule",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 138
+  },
+  "Cross-field & Cross-entity Validation": {
+   "group": "BIZ",
+   "area": "Validation & Integrity",
+   "tier": 3,
+   "signals": "cross field, depends on, conditional required, consistency between entities, validation group",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 139
+  },
+  "Uniqueness, Duplicates & Deduplication": {
+   "group": "BIZ",
+   "area": "Validation & Integrity",
+   "tier": 3,
+   "signals": "duplicate, unique constraint, dedupe, merge duplicates, fuzzy match, duplicate customer",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 140
+  },
+  "Reference Data & Lookups (codes, enums)": {
+   "group": "BIZ",
+   "area": "Validation & Integrity",
+   "tier": 2,
+   "signals": "lookup table, reference data, enum, code list, master data, dropdown values",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 141
+  },
+  "Business Identifiers & Numbering": {
+   "group": "BIZ",
+   "area": "Validation & Integrity",
+   "tier": 3,
+   "signals": "reference number, sequence, human readable id, order number, code generation, check digit",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 142
+  },
+  "Soft Delete, Archiving & Restore": {
+   "group": "BIZ",
+   "area": "Validation & Integrity",
+   "tier": 3,
+   "signals": "soft delete, archive, restore, is_deleted, trash, retention of records",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 143
+  },
+  "Scheduling, Time Zones & Calendars": {
+   "group": "BIZ",
+   "area": "Time & Scheduling",
+   "tier": 3,
+   "signals": "cron, timezone, DST, date math, recurring, booking slot, calendar, schedule",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 144
+  },
+  "Booking, Reservations & Availability": {
+   "group": "BIZ",
+   "area": "Time & Scheduling",
+   "tier": 3,
+   "signals": "booking, reservation, availability, slot, overbooking, capacity, calendar conflict",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 145
+  },
+  "Recurring Events & Cron Expressions": {
+   "group": "BIZ",
+   "area": "Time & Scheduling",
+   "tier": 3,
+   "signals": "recurring, RRULE, cron expression, every month, repeat, schedule rule",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 146
+  },
+  "Business Hours, Holidays & Working Days": {
+   "group": "BIZ",
+   "area": "Time & Scheduling",
+   "tier": 3,
+   "signals": "business hours, working days, holiday calendar, weekend, cutoff time, SLA hours",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 147
+  },
+  "Date Ranges, Periods & Effective Dating": {
+   "group": "BIZ",
+   "area": "Time & Scheduling",
+   "tier": 3,
+   "signals": "date range, period, effective from, valid until, overlapping ranges, as of date",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 148
+  },
+  "Timers, Expiry & TTL of Business Objects": {
+   "group": "BIZ",
+   "area": "Time & Scheduling",
+   "tier": 3,
+   "signals": "expire, expiry, TTL, timeout, valid for, auto cancel after, expiry job",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 149
+  },
+  "Multi-tenancy & Account Isolation": {
+   "group": "BIZ",
+   "area": "Tenancy & Organizations",
+   "tier": 4,
+   "signals": "tenant, organization, workspace, data isolation, tenant_id, multi tenant",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 150
+  },
+  "Organizations, Teams & Hierarchies": {
+   "group": "BIZ",
+   "area": "Tenancy & Organizations",
+   "tier": 3,
+   "signals": "organization, team, department, branch, hierarchy, parent company, org chart",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 151
+  },
+  "Tenant Configuration & Customization": {
+   "group": "BIZ",
+   "area": "Tenancy & Organizations",
+   "tier": 3,
+   "signals": "tenant settings, per tenant config, white label, custom fields per tenant, tenant feature",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 152
+  },
+  "Tenant Onboarding & Provisioning": {
+   "group": "BIZ",
+   "area": "Tenancy & Organizations",
+   "tier": 3,
+   "signals": "tenant onboarding, provisioning, new workspace, setup wizard, seed tenant data",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 153
+  },
+  "Data Partitioning by Tenant": {
+   "group": "BIZ",
+   "area": "Tenancy & Organizations",
+   "tier": 4,
+   "signals": "tenant partition, schema per tenant, database per tenant, shared schema, tenant sharding",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 154
+  },
+  "Inventory, Stock & Warehouses": {
+   "group": "BIZ",
+   "area": "Commerce & Operations",
+   "tier": 3,
+   "signals": "inventory, stock, warehouse, stock level, reorder, SKU, stock movement, bin",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 155
+  },
+  "Orders, Carts & Checkout Logic": {
+   "group": "BIZ",
+   "area": "Commerce & Operations",
+   "tier": 3,
+   "signals": "order, cart, checkout, line item, quantity, add to cart, order placement",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 156
+  },
+  "Product Catalog, Variants & Attributes": {
+   "group": "BIZ",
+   "area": "Commerce & Operations",
+   "tier": 2,
+   "signals": "catalog, product, variant, attribute, SKU, option, category, product data",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 157
+  },
+  "Shipping, Delivery & Logistics Rules": {
+   "group": "BIZ",
+   "area": "Commerce & Operations",
+   "tier": 3,
+   "signals": "shipping, delivery, courier, shipping rate, delivery zone, tracking, fulfillment",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 158
+  },
+  "Returns, Exchanges & RMA": {
+   "group": "BIZ",
+   "area": "Commerce & Operations",
+   "tier": 3,
+   "signals": "return, exchange, RMA, return policy, return window, restocking",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 159
+  },
+  "Procurement, Purchase Orders & Suppliers": {
+   "group": "BIZ",
+   "area": "Commerce & Operations",
+   "tier": 3,
+   "signals": "purchase order, supplier, vendor, procurement, PO approval, goods receipt",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 160
+  },
+  "Point of Sale & Retail Operations": {
+   "group": "BIZ",
+   "area": "Commerce & Operations",
+   "tier": 3,
+   "signals": "POS, retail, cashier, shift, till, store operations, barcode scan",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 161
+  },
+  "Field Service, Dispatch & Routing": {
+   "group": "BIZ",
+   "area": "Commerce & Operations",
+   "tier": 3,
+   "signals": "field service, dispatch, technician, route, job assignment, service visit",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 162
+  },
+  "Appointments & Queue Management": {
+   "group": "BIZ",
+   "area": "Commerce & Operations",
+   "tier": 3,
+   "signals": "appointment, queue number, waiting list, ticket number, walk in, clinic queue",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 163
+  },
+  "Notifications & Messaging": {
+   "group": "BIZ",
+   "area": "Customers & Communication",
+   "tier": 2,
+   "signals": "email, SMS, push, template, notification preference, notify, notification",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 164
+  },
+  "Notification Preferences, Channels & Digests": {
+   "group": "BIZ",
+   "area": "Customers & Communication",
+   "tier": 2,
+   "signals": "notification settings, channel, digest, unsubscribe, quiet hours, opt out",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 165
+  },
+  "Message Templates & Personalization": {
+   "group": "BIZ",
+   "area": "Customers & Communication",
+   "tier": 2,
+   "signals": "template, placeholder, merge field, personalization, localized template, template variable",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 166
+  },
+  "CRM, Customers & Contacts": {
+   "group": "BIZ",
+   "area": "Customers & Communication",
+   "tier": 3,
+   "signals": "customer, contact, CRM, lead, account, customer profile, customer segment",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 167
+  },
+  "Customer Segmentation & Targeting Rules": {
+   "group": "BIZ",
+   "area": "Customers & Communication",
+   "tier": 3,
+   "signals": "segment, audience, targeting, cohort, filter customers, campaign rule",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 168
+  },
+  "Support Tickets & Case Management": {
+   "group": "BIZ",
+   "area": "Customers & Communication",
+   "tier": 2,
+   "signals": "support ticket, case, helpdesk, SLA, ticket status, agent assignment",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 169
+  },
+  "Reviews, Ratings & Feedback Logic": {
+   "group": "BIZ",
+   "area": "Customers & Communication",
+   "tier": 2,
+   "signals": "review, rating, star, feedback, moderation of reviews, average rating",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 170
+  },
+  "Referrals, Affiliates & Invitations": {
+   "group": "BIZ",
+   "area": "Customers & Communication",
+   "tier": 3,
+   "signals": "referral, affiliate, invite code, referral bonus, attribution, referrer",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 171
+  },
+  "Reporting & Dashboards (business)": {
+   "group": "BIZ",
+   "area": "Reporting & Data Movement",
+   "tier": 2,
+   "signals": "report, KPI, aggregate, chart data, export CSV, summary, dashboard data",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 172,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Import, Export & Data Migration (business data)": {
+   "group": "BIZ",
+   "area": "Reporting & Data Movement",
+   "tier": 3,
+   "signals": "CSV import, bulk upload, ETL, data migration, mapping, excel import",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 173
+  },
+  "Bulk Operations & Batch Updates": {
+   "group": "BIZ",
+   "area": "Reporting & Data Movement",
+   "tier": 3,
+   "signals": "bulk update, batch action, mass edit, bulk delete, select all, bulk import",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 174,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Business KPIs & Metric Definitions": {
+   "group": "BIZ",
+   "area": "Reporting & Data Movement",
+   "tier": 3,
+   "signals": "KPI definition, metric, conversion rate, churn, MRR, ARPU, formula of metric",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 175,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Document Generation (PDF, receipts, contracts)": {
+   "group": "BIZ",
+   "area": "Reporting & Data Movement",
+   "tier": 2,
+   "signals": "PDF generation, receipt PDF, invoice PDF, contract document, print layout, template to PDF",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "tester"
+    ]
+   },
+   "n": 176
+  },
+  "Audit of Business Changes & History": {
+   "group": "BIZ",
+   "area": "Reporting & Data Movement",
+   "tier": 3,
+   "signals": "change history, who changed, before after, history table, versioned record",
+   "reviewers": {
+    "3": [
+     "qa",
+     "compliance"
+    ],
+    "4": [
+     "qa",
+     "tester",
+     "compliance"
+    ]
+   },
+   "n": 177
+  },
+  "DB Schema & Migrations": {
+   "group": "DB",
+   "area": "Schema & Migrations",
+   "tier": 4,
+   "signals": "migration, schema, table, column, index, ALTER, EF migration, Flyway, Liquibase, Alembic, Prisma migrate",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 178
+  },
+  "Zero-downtime & Expand-Contract Migrations": {
+   "group": "DB",
+   "area": "Schema & Migrations",
+   "tier": 4,
+   "signals": "zero downtime migration, expand contract, backfill, dual write, online schema change, gh-ost",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 179
+  },
+  "Data Backfills & Large Table Changes": {
+   "group": "DB",
+   "area": "Schema & Migrations",
+   "tier": 4,
+   "signals": "backfill, large table, batch update, lock table, long migration, fill column",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 180
+  },
+  "Schema Design & Normalization": {
+   "group": "DB",
+   "area": "Schema & Migrations",
+   "tier": 3,
+   "signals": "normalization, 3NF, denormalize, table design, relationship, junction table, entity relationship, ERD",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 181
+  },
+  "Primary Keys, UUIDs & Sequences": {
+   "group": "DB",
+   "area": "Schema & Migrations",
+   "tier": 3,
+   "signals": "primary key, UUID, ULID, identity, sequence, auto increment, surrogate key, natural key",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 182
+  },
+  "Data Types, Nullability & Defaults": {
+   "group": "DB",
+   "area": "Schema & Migrations",
+   "tier": 3,
+   "signals": "data type, nullable, default value, varchar length, numeric scale, timestamp vs timestamptz, enum column",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 183
+  },
+  "Migration Rollback & Reversibility": {
+   "group": "DB",
+   "area": "Schema & Migrations",
+   "tier": 4,
+   "signals": "rollback migration, down migration, irreversible, revert schema, migration failed halfway",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 184
+  },
+  "Seed Data & Reference Tables": {
+   "group": "DB",
+   "area": "Schema & Migrations",
+   "tier": 2,
+   "signals": "seed, seed data, reference table, initial data, fixtures in DB, lookup rows",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 185
+  },
+  "Query & DB Performance": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "slow query, N+1, index, EXPLAIN, query plan, ORM, query performance, db performance",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 186
+  },
+  "Indexing Strategy (B-tree, composite, partial)": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "index, composite index, covering index, partial index, index bloat, unused index, missing index",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 187
+  },
+  "Query Plans & EXPLAIN Analysis": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "EXPLAIN, EXPLAIN ANALYZE, query plan, seq scan, index scan, nested loop, hash join, cost",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 188
+  },
+  "N+1 Queries & ORM Loading": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "N+1, eager loading, lazy loading, Include, select_related, prefetch, ORM query count",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 189
+  },
+  "Joins, Subqueries & CTEs": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "join, subquery, CTE, WITH, lateral join, correlated subquery, anti join",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 190
+  },
+  "Aggregations, Window Functions & Grouping": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "GROUP BY, window function, OVER, PARTITION BY, ROW_NUMBER, running total, HAVING",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 191,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Pagination (offset, keyset, cursor)": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "pagination, offset, keyset, cursor pagination, page size, infinite scroll query",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 192,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Full-text Search in SQL": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 2,
+   "signals": "full text search, tsvector, LIKE, ILIKE, FTS, trigram, pg_trgm, MATCH AGAINST",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 193
+  },
+  "Bulk Inserts, Upserts & Batch Writes": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "bulk insert, COPY, upsert, ON CONFLICT, MERGE, batch write, bulk copy",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 194
+  },
+  "Dynamic SQL & Query Builders": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 4,
+   "signals": "dynamic SQL, query builder, SqlKata, Knex, Dapper dynamic, string built SQL, sp_executesql, EXECUTE IMMEDIATE, dynamic where clause, FormattableString, raw SQL with parameters",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 195,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Slow Query Log & Query Monitoring": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "slow query log, pg_stat_statements, query stats, long running query, query monitoring",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 196
+  },
+  "ORM Configuration & Mapping": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 2,
+   "signals": "ORM, Entity Framework, Hibernate, Prisma, SQLAlchemy, TypeORM, mapping, DbContext, model mapping",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 197
+  },
+  "Stored Procedures, Functions & Triggers": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "stored procedure, function, trigger, PL/pgSQL, T-SQL proc, trigger side effect",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 198
+  },
+  "Views, Materialized Views & Refresh": {
+   "group": "DB",
+   "area": "Queries & Performance",
+   "tier": 3,
+   "signals": "view, materialized view, refresh, REFRESH MATERIALIZED VIEW, indexed view, reporting view",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 199
+  },
+  "Data Integrity & Constraints": {
+   "group": "DB",
+   "area": "Transactions & Integrity",
+   "tier": 4,
+   "signals": "foreign key, unique, NOT NULL, orphan rows, consistency, cascade, check constraint, integrity",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 200
+  },
+  "Concurrency, Locking & Race Conditions": {
+   "group": "DB",
+   "area": "Transactions & Integrity",
+   "tier": 4,
+   "signals": "race condition, lock, transaction, isolation level, deadlock, atomic, SELECT FOR UPDATE",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 201
+  },
+  "Transactions, Isolation Levels & Deadlocks": {
+   "group": "DB",
+   "area": "Transactions & Integrity",
+   "tier": 4,
+   "signals": "transaction, isolation level, serializable, read committed, deadlock, retry transaction, phantom read",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 202
+  },
+  "Optimistic & Pessimistic Locking": {
+   "group": "DB",
+   "area": "Transactions & Integrity",
+   "tier": 4,
+   "signals": "optimistic locking, row version, ETag, pessimistic lock, lock timeout, concurrency token",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 203
+  },
+  "Referential Integrity & Cascades": {
+   "group": "DB",
+   "area": "Transactions & Integrity",
+   "tier": 4,
+   "signals": "cascade delete, ON DELETE, orphan, referential integrity, restrict, set null",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 204
+  },
+  "Data Consistency Checks & Repair Scripts": {
+   "group": "DB",
+   "area": "Transactions & Integrity",
+   "tier": 4,
+   "signals": "consistency check, repair script, orphan cleanup, data audit query, invariant check",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 205
+  },
+  "Idempotent Writes & Exactly-once Persistence": {
+   "group": "DB",
+   "area": "Transactions & Integrity",
+   "tier": 4,
+   "signals": "idempotent write, exactly once, dedupe key, upsert idempotent, outbox",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 206
+  },
+  "PostgreSQL": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "PostgreSQL, Postgres, psql, pg, pgsql, PL/pgSQL, jsonb, extensions, pg_dump",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 207
+  },
+  "PostgreSQL Extensions (PostGIS, pgvector, pg_cron)": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "PostGIS, pgvector, pg_cron, pg_partman, TimescaleDB, extension, CREATE EXTENSION",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 208
+  },
+  "MySQL & MariaDB": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "MySQL, MariaDB, InnoDB, my.cnf, mysqldump, binlog, Percona",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 209
+  },
+  "SQL Server & T-SQL": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "SQL Server, MSSQL, T-SQL, SSMS, stored proc, sp_, SQL Agent, Always On",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 210
+  },
+  "Oracle & PL/SQL": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "Oracle, PL/SQL, PLSQL, package, cursor, tablespace, SQL*Plus, Oracle DB, sequence Oracle",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 211
+  },
+  "SQLite & Embedded Databases": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 2,
+   "signals": "SQLite, embedded database, WAL mode, mobile DB, Room, Core Data, local database",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 212
+  },
+  "MongoDB & Document Stores": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "MongoDB, document store, collection, aggregation pipeline, Mongoose, BSON, Firestore",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 213
+  },
+  "DynamoDB & Wide-column Stores": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "DynamoDB, Cassandra, ScyllaDB, partition key, sort key, single table design, Bigtable",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 214
+  },
+  "Redis as a Data Store": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "Redis, key value, Redis data structures, sorted set, Redis persistence, RDB, AOF, KeyDB, Valkey",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 215
+  },
+  "Graph Databases": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "Neo4j, graph database, Cypher, Gremlin, nodes and edges, graph query",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 216
+  },
+  "Time-series Databases": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "time series, InfluxDB, TimescaleDB, Prometheus TSDB, retention policy, downsampling",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 217
+  },
+  "Columnar & OLAP Engines (ClickHouse, DuckDB)": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "ClickHouse, DuckDB, columnar, OLAP, analytical query, MergeTree, Parquet query",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 218
+  },
+  "SQL Dialect Differences & Portability": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 2,
+   "signals": "dialect, portable SQL, ANSI SQL, LIMIT vs TOP, quoting identifiers, date functions differ",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 219
+  },
+  "Spatial & Geo Queries": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "geo query, PostGIS, geospatial, distance, bounding box, geohash, nearby",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 220
+  },
+  "JSON in SQL (jsonb, JSON columns)": {
+   "group": "DB",
+   "area": "Engines & Dialects",
+   "tier": 3,
+   "signals": "jsonb, JSON column, JSON_VALUE, JSON path, semi structured, JSON index, GIN",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 221
+  },
+  "Replication & Read Replicas": {
+   "group": "DB",
+   "area": "Replication & Availability",
+   "tier": 4,
+   "signals": "replica, read replica, replication, streaming replication, primary standby, replica set",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 222
+  },
+  "Replication Lag & Read-your-writes": {
+   "group": "DB",
+   "area": "Replication & Availability",
+   "tier": 3,
+   "signals": "replication lag, stale read, read your writes, eventual consistency replica, lag monitoring",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 223
+  },
+  "Read-only Database Access & Reporting Users": {
+   "group": "DB",
+   "area": "Replication & Availability",
+   "tier": 3,
+   "signals": "read only, readonly, read only user, reporting user, read only connection, SELECT only, read replica for reports",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 224
+  },
+  "Failover, High Availability & Clustering": {
+   "group": "DB",
+   "area": "Replication & Availability",
+   "tier": 4,
+   "signals": "failover, high availability, HA, cluster, Patroni, Always On, auto failover, switchover",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 225
+  },
+  "Sharding & Horizontal Partitioning": {
+   "group": "DB",
+   "area": "Replication & Availability",
+   "tier": 4,
+   "signals": "sharding, shard key, horizontal partition, Citus, Vitess, resharding",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 226
+  },
+  "Table Partitioning & Archiving": {
+   "group": "DB",
+   "area": "Replication & Availability",
+   "tier": 3,
+   "signals": "partition, partitioning, range partition, partition pruning, archive old rows, detach partition",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 227
+  },
+  "Connection Pooling (PgBouncer, pools)": {
+   "group": "DB",
+   "area": "Replication & Availability",
+   "tier": 3,
+   "signals": "connection pool, PgBouncer, pool size, max connections, pool exhausted, connection leak, ProxySQL",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 228
+  },
+  "Multi-region & Geo-distributed Databases": {
+   "group": "DB",
+   "area": "Replication & Availability",
+   "tier": 4,
+   "signals": "multi region, geo distributed, cross region replication, CockroachDB, Spanner, Aurora Global",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 229
+  },
+  "Backups, Retention & Archival": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 3,
+   "signals": "backup, restore, retention, archive, cold storage, purge, backup schedule",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 230
+  },
+  "Point-in-time Recovery & Restore Drills": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 4,
+   "signals": "PITR, point in time recovery, WAL archive, restore drill, restore test, recovery time",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 231
+  },
+  "Database Upgrades & Version Migration": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 4,
+   "signals": "Postgres upgrade, major version upgrade, pg_upgrade, MySQL upgrade, engine version, compatibility",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 232
+  },
+  "Vacuum, Bloat & Maintenance Jobs": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 3,
+   "signals": "VACUUM, autovacuum, bloat, ANALYZE, statistics, REINDEX, OPTIMIZE TABLE, maintenance window",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 233
+  },
+  "Database Configuration & Tuning": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 3,
+   "signals": "postgresql.conf, shared_buffers, work_mem, innodb_buffer_pool, DB tuning, parameters group",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 234
+  },
+  "Storage, Disk & IOPS for Databases": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 3,
+   "signals": "disk full, IOPS, storage autoscaling, tablespace, disk latency, database size",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 235
+  },
+  "Database Users, Roles & Grants": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 4,
+   "signals": "GRANT, REVOKE, database role, DB user, privilege, schema permission, least privilege db",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 236
+  },
+  "Database Monitoring & Health": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 3,
+   "signals": "database monitoring, connections count, locks waiting, replication status, DB metrics, pg_stat",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 237
+  },
+  "Database Cost & Right-sizing": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 2,
+   "signals": "database cost, instance size, RDS cost, storage cost, right size, reserved instance db",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 238
+  },
+  "Data Archival & Cold Storage Strategy": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 3,
+   "signals": "archive table, cold storage, move old data, archive to S3, data tiering",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 239
+  },
+  "Database Access from Scripts & Ad-hoc SQL": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 4,
+   "signals": "ad hoc query, run SQL in prod, manual UPDATE, data fix script, where clause missing, prod console",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 240
+  },
+  "Test Databases & Local DB Setup": {
+   "group": "DB",
+   "area": "Backup & DBA Operations",
+   "tier": 2,
+   "signals": "local database, test db, docker postgres, localhost db, connection string local, seed local",
+   "reviewers": {
+    "3": [
+     "dba"
+    ],
+    "4": [
+     "dba",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 241
+  },
+  "Search & Indexing (full-text)": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 2,
+   "signals": "search, Elasticsearch, full-text, relevance, tokenizer, search index",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 242
+  },
+  "Elasticsearch & OpenSearch Cluster Operations": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 3,
+   "signals": "Elasticsearch, OpenSearch, elastic, cluster health, shards, yellow status, node, ILM, snapshot",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 243
+  },
+  "Index Mappings, Analyzers & Tokenizers": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 3,
+   "signals": "mapping, analyzer, tokenizer, keyword vs text, dynamic mapping, reindex, normalizer, Arabic analyzer",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 244
+  },
+  "Search Relevance, Scoring & Boosting": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 2,
+   "signals": "relevance, BM25, boost, function score, ranking, query tuning, should clause",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 245
+  },
+  "Search Queries (match, bool, aggregations)": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 2,
+   "signals": "match query, bool query, filter, aggregation, terms agg, query DSL, Kibana query",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 246
+  },
+  "Autocomplete, Suggesters & Typeahead": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 2,
+   "signals": "autocomplete, suggester, typeahead, completion, edge ngram, search as you type",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 247
+  },
+  "Search Indexing Pipelines & Sync from DB": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 3,
+   "signals": "index sync, reindex from database, change data capture to search, indexing lag, bulk index, Logstash",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 248
+  },
+  "Faceted Search & Filters": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 2,
+   "signals": "facet, filter sidebar, aggregation buckets, multi select filter, filter counts",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 249,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Vector & Semantic Search": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 3,
+   "signals": "vector search, embeddings index, kNN, HNSW, pgvector, Pinecone, Qdrant, Weaviate, semantic search",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 250
+  },
+  "Algolia, Meilisearch & Typesense": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 2,
+   "signals": "Algolia, Meilisearch, Typesense, hosted search, instant search, search SaaS",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 251
+  },
+  "Search Analytics & Zero-result Queries": {
+   "group": "MSG",
+   "area": "Search",
+   "tier": 2,
+   "signals": "search analytics, zero results, popular searches, click through, search logs",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 252
+  },
+  "Caching Strategy": {
+   "group": "MSG",
+   "area": "Caching",
+   "tier": 3,
+   "signals": "cache, Redis, TTL, invalidation, stale, memoize, caching",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 253
+  },
+  "Cache Invalidation & Consistency": {
+   "group": "MSG",
+   "area": "Caching",
+   "tier": 3,
+   "signals": "cache invalidation, stale cache, cache bust, write through, write behind, cache aside, event invalidation",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 254
+  },
+  "Redis & Memcached Operations": {
+   "group": "MSG",
+   "area": "Caching",
+   "tier": 3,
+   "signals": "Redis ops, Memcached, eviction policy, maxmemory, Redis cluster, Sentinel, ElastiCache, keyspace",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 255
+  },
+  "HTTP Caching (ETag, Cache-Control, CDN)": {
+   "group": "MSG",
+   "area": "Caching",
+   "tier": 2,
+   "signals": "Cache-Control, ETag, max-age, stale-while-revalidate, CDN cache, Vary, 304",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 256
+  },
+  "Application & In-memory Caches": {
+   "group": "MSG",
+   "area": "Caching",
+   "tier": 2,
+   "signals": "in memory cache, IMemoryCache, LRU, local cache, memoization, cache size, per request cache",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 257
+  },
+  "Query Result & ORM Caching": {
+   "group": "MSG",
+   "area": "Caching",
+   "tier": 3,
+   "signals": "query cache, second level cache, result cache, cached query, Hibernate cache, EF cache",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 258
+  },
+  "Cache Stampede, Warmup & Hot Keys": {
+   "group": "MSG",
+   "area": "Caching",
+   "tier": 3,
+   "signals": "cache stampede, thundering herd, cache warmup, hot key, lock on miss, request coalescing",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 259
+  },
+  "Distributed Locks & Rate Counters in Redis": {
+   "group": "MSG",
+   "area": "Caching",
+   "tier": 4,
+   "signals": "distributed lock, Redlock, SETNX, rate counter, INCR, lock expiry, lease",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 260
+  },
+  "Session & Token Stores in Cache": {
+   "group": "MSG",
+   "area": "Caching",
+   "tier": 4,
+   "signals": "session store, token store, Redis session, cached permissions, revocation list cache",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 261
+  },
+  "Background Jobs & Queues": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 3,
+   "signals": "job, worker, queue, Hangfire, Celery, BullMQ, scheduler, background task, Sidekiq, Quartz",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 262
+  },
+  "Kafka & Event Streaming": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 3,
+   "signals": "Kafka, topic, partition, consumer group, offset, Kafka Streams, Redpanda, event stream",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 263
+  },
+  "RabbitMQ, SQS & Message Brokers": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 3,
+   "signals": "RabbitMQ, SQS, Azure Service Bus, broker, exchange, routing key, visibility timeout, NATS",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 264
+  },
+  "Message Ordering, Partitions & Keys": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 4,
+   "signals": "ordering, partition key, out of order, FIFO queue, sequence, ordering guarantee",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 265
+  },
+  "Dead-letter Queues & Poison Messages": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 3,
+   "signals": "dead letter, DLQ, poison message, max retries, redrive, failed job queue",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 266
+  },
+  "Consumer Idempotency & Duplicate Delivery": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 4,
+   "signals": "at least once, duplicate message, idempotent consumer, dedupe, exactly once, inbox pattern",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 267
+  },
+  "Outbox Pattern & Reliable Publishing": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 4,
+   "signals": "outbox, transactional outbox, reliable publish, dual write problem, CDC publish, Debezium",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 268
+  },
+  "Job Scheduling, Cron Workers & Retries": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 3,
+   "signals": "cron job, scheduled job, retry policy, backoff, job timeout, recurring job, missed run",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 269
+  },
+  "Queue Backpressure, Throughput & Scaling Workers": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 3,
+   "signals": "backpressure, queue depth, throughput, scale workers, prefetch, concurrency, lag",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 270
+  },
+  "Event Schemas, Versioning & Contracts": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 3,
+   "signals": "event schema, Avro, Protobuf, schema registry, event versioning, backward compatible event",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 271
+  },
+  "Change Data Capture (CDC)": {
+   "group": "MSG",
+   "area": "Queues & Streaming",
+   "tier": 3,
+   "signals": "CDC, Debezium, binlog, WAL logical replication, change stream, capture changes",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 272
+  },
+  "Real-time (WebSockets, SSE, Push)": {
+   "group": "MSG",
+   "area": "Real-time",
+   "tier": 3,
+   "signals": "WebSocket, SignalR, SSE, live update, socket.io, real time, realtime",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 273
+  },
+  "Pub/Sub Fan-out & Presence": {
+   "group": "MSG",
+   "area": "Real-time",
+   "tier": 3,
+   "signals": "pub sub, fan out, presence, online status, channel, subscribe, broadcast",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 274
+  },
+  "WebSocket Scaling & Sticky Sessions": {
+   "group": "MSG",
+   "area": "Real-time",
+   "tier": 3,
+   "signals": "websocket scaling, sticky session, Redis backplane, connection limit, horizontal websockets",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 275
+  },
+  "Push Notifications Delivery (FCM, APNs)": {
+   "group": "MSG",
+   "area": "Real-time",
+   "tier": 2,
+   "signals": "FCM, APNs, push token, push delivery, notification payload, device token refresh",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 276
+  },
+  "Live Collaboration & Conflict Resolution (CRDT, OT)": {
+   "group": "MSG",
+   "area": "Real-time",
+   "tier": 3,
+   "signals": "CRDT, operational transform, collaborative editing, conflict resolution, Yjs, live cursor",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 277
+  },
+  "Polling, Long-polling & Reconnect Logic": {
+   "group": "MSG",
+   "area": "Real-time",
+   "tier": 2,
+   "signals": "polling, long polling, reconnect, heartbeat, exponential backoff reconnect, keepalive",
+   "reviewers": {
+    "3": [
+     "perf"
+    ],
+    "4": [
+     "perf",
+     "tester",
+     "security"
+    ]
+   },
+   "n": 278
+  },
+  "API Design & Contracts": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 3,
+   "signals": "REST, GraphQL, gRPC, endpoint design, versioning, DTO, breaking change, API contract",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 279
+  },
+  "REST Resource Modeling & HTTP Semantics": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 3,
+   "signals": "REST, resource, HTTP method, status code, PUT vs PATCH, idempotent method, 404 vs 400",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 280
+  },
+  "API Versioning & Deprecation": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 3,
+   "signals": "API version, v1 v2, deprecate endpoint, sunset header, breaking change policy, backward compatible",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 281
+  },
+  "Pagination, Filtering & Sorting APIs": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 2,
+   "signals": "pagination API, page token, filter param, sort param, cursor, limit offset, list endpoint",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 282,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Dynamic Filtering, Sorting & Paging from Client Input": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 3,
+   "signals": "dynamic where, dynamic filter, dynamic query, filter JSON, grid filter, server side filtering, dynamic sorting, dynamic LINQ, expression builder, Sieve, Gridify, OData query, ag-grid server side, DevExtreme, Kendo grid, DataTables server side, DynamicWhere, select fields from client, group by from client",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 283,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Error Responses & Problem Details": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 2,
+   "signals": "error response, problem details, RFC 7807, error code, validation errors format, error envelope",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 284
+  },
+  "Request & Response DTOs, Mapping": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 2,
+   "signals": "DTO, mapper, AutoMapper, MapStruct, response shape, view model, serialization of entity",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 285
+  },
+  "OpenAPI Spec & Contract-first Design": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 2,
+   "signals": "OpenAPI, Swagger, contract first, codegen from spec, schema definition, API spec",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 286
+  },
+  "Bulk & Batch Endpoints": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 3,
+   "signals": "batch endpoint, bulk API, partial success, multi status, 207, batch size",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 287
+  },
+  "Long-running Operations & Async APIs": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 3,
+   "signals": "async API, 202 Accepted, operation status, polling endpoint, job id, callback URL",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 288
+  },
+  "HATEOAS, Links & Hypermedia": {
+   "group": "API",
+   "area": "API Design",
+   "tier": 1,
+   "signals": "HATEOAS, hypermedia, links, _links, HAL, discoverability",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 289
+  },
+  "GraphQL Schema & Resolvers": {
+   "group": "API",
+   "area": "GraphQL & gRPC",
+   "tier": 3,
+   "signals": "GraphQL, schema, resolver, type definitions, Apollo, Hot Chocolate, mutation, query",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 290
+  },
+  "GraphQL Performance (N+1, DataLoader, Complexity)": {
+   "group": "API",
+   "area": "GraphQL & gRPC",
+   "tier": 3,
+   "signals": "DataLoader, query complexity, depth limit, GraphQL N+1, batching, persisted queries",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 291
+  },
+  "GraphQL Federation & Subscriptions": {
+   "group": "API",
+   "area": "GraphQL & gRPC",
+   "tier": 3,
+   "signals": "federation, subgraph, gateway, GraphQL subscription, schema stitching, supergraph",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 292
+  },
+  "gRPC Services & Protobuf": {
+   "group": "API",
+   "area": "GraphQL & gRPC",
+   "tier": 3,
+   "signals": "gRPC, protobuf, proto file, streaming RPC, grpc-web, deadline, status codes grpc",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 293
+  },
+  "tRPC & Typed RPC Layers": {
+   "group": "API",
+   "area": "GraphQL & gRPC",
+   "tier": 2,
+   "signals": "tRPC, typed RPC, end to end types, procedure, router, zod input",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 294
+  },
+  "Middleware, Filters & Interceptors": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 3,
+   "signals": "middleware, filter, interceptor, pipeline, action filter, guard, request pipeline order",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 295
+  },
+  "Routing & Endpoint Mapping": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 2,
+   "signals": "route, routing, endpoint mapping, route params, attribute routing, catch all, route conflict",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 296
+  },
+  "Model Binding, Validation Attributes & Parsing": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 2,
+   "signals": "model binding, validation attribute, FluentValidation, zod, pydantic, request validation, parse body",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 297
+  },
+  "Content Negotiation & Serialization (JSON, XML)": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 2,
+   "signals": "serialization, JSON options, camelCase, System.Text.Json, Jackson, XML response, enum serialization, date format JSON",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 298
+  },
+  "Dependency Injection & Service Lifetimes": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 3,
+   "signals": "dependency injection, DI container, scoped, singleton, transient, captive dependency, service registration",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 299
+  },
+  "Configuration Binding & Options": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 2,
+   "signals": "options pattern, configuration binding, appsettings section, config validation, IOptions, env override",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 300
+  },
+  "Request Context, Correlation & Tenancy Resolution": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 3,
+   "signals": "request context, correlation id, tenant resolution, current user, AsyncLocal, context propagation",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 301
+  },
+  "Streaming Responses & Large Payloads": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 3,
+   "signals": "streaming response, chunked, large payload, IAsyncEnumerable, file stream, response size",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 302
+  },
+  "Compression, Keep-alive & HTTP Tuning": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 2,
+   "signals": "gzip, brotli, response compression, keep alive, HTTP/2 server, Kestrel limits, request size limit",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 303
+  },
+  "Health, Readiness & Liveness Endpoints": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 2,
+   "signals": "health endpoint, readiness, liveness, /health, health check dependencies, startup probe",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 304
+  },
+  "Graceful Shutdown & Startup Ordering": {
+   "group": "API",
+   "area": "Request Pipeline",
+   "tier": 3,
+   "signals": "graceful shutdown, SIGTERM, drain requests, hosted service startup, startup order, warm up",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 305
+  },
+  "External API Clients & SDK Usage": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "HTTP client, SDK, API wrapper, pagination, auth header, HttpClient, axios, fetch wrapper",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 306
+  },
+  "HTTP Client Resilience (timeouts, retries, Polly)": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "timeout, retry, Polly, circuit breaker client, HttpClientFactory, resilience pipeline, transient fault",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 307
+  },
+  "Idempotency & Retry Logic": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 4,
+   "signals": "idempotency key, duplicate request, retry, exactly once, backoff, idempotent endpoint",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 308
+  },
+  "File Storage & Media Handling": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "S3, blob, upload, image resize, CDN, signed URL, file storage, media",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 309
+  },
+  "File Uploads, Multipart & Resumable Transfers": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "multipart, upload endpoint, resumable upload, chunked upload, tus, presigned upload, large file",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 310
+  },
+  "Image Processing & Thumbnails": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "image resize, thumbnail, ImageSharp, sharp, Pillow, EXIF, image optimization, WebP",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 311
+  },
+  "Video Processing & Transcoding (FFmpeg, MediaConvert, Mux)": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "ffmpeg, transcode video, video transcoding, MediaConvert, HLS packaging, video pipeline backend, convert video server",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 312
+  },
+  "PDF, Excel & Document Generation (backend)": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "PDF generation, Excel export, EPPlus, ClosedXML, openpyxl, report file, docx generation",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 313
+  },
+  "PDF Generation (HTML to PDF, QuestPDF, Puppeteer, wkhtmltopdf)": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "PDF, HTML to PDF, QuestPDF, Puppeteer PDF, wkhtmltopdf, iText, PDFKit, ReportLab, PDF layout, Arabic PDF font",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 314
+  },
+  "PDF Parsing, Forms & Signatures": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "parse PDF, PDF text extraction, pdfplumber, PDF form fields, fill PDF, sign PDF, PDF merge, PDF/A",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 315
+  },
+  "Excel Export & Formatted Workbooks": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "Excel export, xlsx, EPPlus, ClosedXML, openpyxl write, SheetJS, formatted workbook, formulas in export, sheet styling",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 316
+  },
+  "Excel & Spreadsheet Import Parsing": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "Excel import, xlsx parse, sheet mapping, header row, cell types, date cells, merged cells, import validation Excel",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 317
+  },
+  "CSV Export, Parsing & Encoding": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "CSV, CSV export, CSV parse, delimiter, quoting, UTF-8 BOM, Excel opens CSV, CsvHelper, csv module, Papa Parse, large CSV streaming",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 318
+  },
+  "Email Sending & Deliverability": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "email sending, SMTP, SendGrid, Mailgun, SES, SPF, DKIM, DMARC, bounce, deliverability",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 319
+  },
+  "Email Templates & Rendering (Razor, MJML, React Email)": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "email template, MJML, React Email, Razor email, Handlebars email, email layout, inline CSS, email preview, Arabic email",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 320
+  },
+  "Transactional Email Flows (verify, reset, receipts)": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "verification email, reset email, receipt email, order confirmation email, email link token, email flow",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 321
+  },
+  "Inbound Email Processing & Parsing": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "inbound email, parse email, email webhook, reply by email, MIME parsing, attachments email, IMAP, mail to ticket",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 322
+  },
+  "Email Verification & Address Validation": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "verify email address, email validation, disposable email, MX check, double opt in, confirm email",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 323
+  },
+  "SMS, WhatsApp & Messaging Providers": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "SMS gateway, Twilio, WhatsApp API, OTP SMS, sender id, delivery report",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 324
+  },
+  "3rd-party Integrations & Webhooks": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "webhook, callback, integration, partner API, signature verify, inbound webhook",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 325
+  },
+  "Outbound Webhooks & Event Delivery": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "outbound webhook, webhook delivery, retry webhook, webhook log, subscriber endpoint, event delivery",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 326
+  },
+  "Background Processing in Web Apps": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "fire and forget, hosted service, background task web, Task.Run, IHostedService, queue in process",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 327
+  },
+  "Localization in APIs & Error Messages": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 2,
+   "signals": "API localization, Accept-Language, localized error, resource files backend, culture",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 328
+  },
+  "Time Handling in Backend (UTC, offsets)": {
+   "group": "API",
+   "area": "Services & Side Effects",
+   "tier": 3,
+   "signals": "UTC, DateTime vs DateTimeOffset, timezone backend, timestamp storage, now(), clock injection",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 329
+  },
+  "ASP.NET Core & .NET Backend": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 2,
+   "signals": "ASP.NET Core, .NET, C#, Kestrel, minimal API, controller, Program.cs, EF Core, dotnet",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 330
+  },
+  "Spring Boot & Java Backend": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 2,
+   "signals": "Spring Boot, Java, Spring Security, JPA, Hibernate, Maven, Gradle, bean",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 331
+  },
+  "Node.js, Express & NestJS": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 2,
+   "signals": "Node.js, Express, NestJS, Fastify, Koa, npm backend, middleware express, event loop",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 332
+  },
+  "Django, Flask & FastAPI": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 2,
+   "signals": "Django, Flask, FastAPI, Python backend, DRF, pydantic, uvicorn, gunicorn",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 333
+  },
+  "Laravel & PHP Backend": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 2,
+   "signals": "Laravel, PHP, Eloquent, artisan, Symfony, composer, blade, PHP-FPM app",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 334
+  },
+  "Ruby on Rails": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 2,
+   "signals": "Rails, Ruby, ActiveRecord, rake, Sidekiq, gem, rails console",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 335
+  },
+  "Go Services": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 2,
+   "signals": "Go, Golang, goroutine, net/http, Gin, Echo, go mod, context cancellation",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 336
+  },
+  "Rust Backend (Axum, Actix)": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 2,
+   "signals": "Rust, Axum, Actix, tokio, cargo, borrow checker, serde",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 337
+  },
+  "Serverless Functions & Handlers": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 3,
+   "signals": "serverless, Lambda handler, Azure Function, Cloud Function, cold start, function timeout, handler",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 338
+  },
+  "Framework Upgrades (major versions)": {
+   "group": "API",
+   "area": "Frameworks",
+   "tier": 3,
+   "signals": "upgrade .NET, upgrade Spring, Node major version, Django upgrade, Rails upgrade, breaking changes framework",
+   "reviewers": {
+    "3": [
+     "qa"
+    ],
+    "4": [
+     "qa",
+     "security"
+    ]
+   },
+   "n": 339
+  },
+  "UI Components & Styling": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "component, Tailwind, CSS, design system, button, layout, styling",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 340
+  },
+  "State Management (frontend)": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "store, Redux, Zustand, context, cache, React Query, state management, signals, Pinia",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 341
+  },
+  "Server State, Data Fetching & Caching (React Query, SWR)": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "React Query, TanStack Query, SWR, data fetching, stale time, refetch, mutation cache, optimistic update",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 342
+  },
+  "Forms & Client-side Validation": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "form, input, validation message, submit, controlled input, react-hook-form, Formik, zod form",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 343
+  },
+  "Component Architecture & Composition": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "component architecture, composition, props drilling, compound component, render props, slots, headless component",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 344
+  },
+  "Hooks, Effects & Lifecycle": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "useEffect, hooks, lifecycle, cleanup, dependency array, stale closure, custom hook",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 345
+  },
+  "Rendering Behaviour & Re-renders": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "re-render, memo, useMemo, useCallback, render loop, key prop, reconciliation",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 346
+  },
+  "Lists, Tables & Virtualization": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "data table, virtualization, react-window, TanStack Table, infinite scroll, large list, grid",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 347,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Modals, Drawers, Toasts & Overlays": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 1,
+   "signals": "modal, dialog, drawer, toast, popover, overlay, focus trap, portal",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 348
+  },
+  "Drag & Drop, Gestures & Interactions": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "drag and drop, dnd-kit, sortable, gesture, swipe, resize handle, interaction",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 349
+  },
+  "Charts & Data Visualization (frontend)": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "chart, Recharts, Chart.js, ECharts, D3, graph widget, visualization, sparkline",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 350
+  },
+  "File Upload UI & Previews": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "upload UI, dropzone, file preview, progress bar, image cropper, multi file upload",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 351
+  },
+  "Rich Text Editors & Markdown": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "rich text editor, TipTap, Quill, Slate, markdown editor, WYSIWYG, contenteditable",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 352
+  },
+  "Maps & Geolocation UI": {
+   "group": "WEB",
+   "area": "Components & State",
+   "tier": 2,
+   "signals": "map component, Leaflet, Mapbox, Google Maps, marker, geolocation, pin picker",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 353
+  },
+  "React & Next.js": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 2,
+   "signals": "React, Next.js, app router, server components, RSC, getServerSideProps, Vercel, JSX",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 354
+  },
+  "Vue & Nuxt": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 2,
+   "signals": "Vue, Nuxt, composition API, Pinia, Vuetify, Vite Vue, ref reactive",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 355
+  },
+  "Angular": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 2,
+   "signals": "Angular, RxJS, NgModule, standalone components, Angular signals, CLI, zone.js",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 356
+  },
+  "Svelte, SvelteKit, Solid & Astro": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 2,
+   "signals": "Svelte, SvelteKit, SolidJS, Astro, islands, runes, qwik",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 357
+  },
+  "Blazor & .NET Frontend": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 2,
+   "signals": "Blazor, Razor components, Blazor Server, WebAssembly, MudBlazor, Razor pages",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 358
+  },
+  "Server-side Rendering, Hydration & Streaming": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 2,
+   "signals": "SSR, hydration, hydration mismatch, streaming SSR, SSG, ISR, prerender",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 359
+  },
+  "Routing, Navigation & Deep Links (web)": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 2,
+   "signals": "router, route guard, nested routes, query params, deep link web, navigation, redirect route",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 360
+  },
+  "Micro-frontends & Module Federation": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 3,
+   "signals": "micro frontend, module federation, single-spa, shell app, independent deploy frontend",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 361
+  },
+  "Web Components & Shadow DOM": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 2,
+   "signals": "web component, custom element, shadow DOM, Lit, Stencil, slot",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 362
+  },
+  "jQuery, Legacy & Vanilla JS Pages": {
+   "group": "WEB",
+   "area": "Frameworks & Rendering",
+   "tier": 2,
+   "signals": "jQuery, vanilla JS, legacy frontend, script tag, DOM manipulation, inline script, Razor views JS",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 363
+  },
+  "CSS Layout (Flexbox, Grid, Positioning)": {
+   "group": "WEB",
+   "area": "Styling & Layout",
+   "tier": 1,
+   "signals": "flexbox, grid, position, z-index, overflow, layout bug, alignment, CSS layout",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 364
+  },
+  "Graphics Programming (WebGL, WebGPU, Three.js)": {
+   "group": "WEB",
+   "area": "Styling & Layout",
+   "tier": 2,
+   "signals": "WebGL, WebGPU, Three.js scene, GLSL, webgl shader, fragment shader, canvas rendering, canvas pixel manipulation, canvas 2D, react-three-fiber",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 365
+  },
+  "Tailwind, Utility CSS & Design Tokens in Code": {
+   "group": "WEB",
+   "area": "Styling & Layout",
+   "tier": 1,
+   "signals": "Tailwind, utility class, tailwind.config, theme tokens, CSS variables, @apply",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 366
+  },
+  "CSS Architecture (modules, BEM, CSS-in-JS)": {
+   "group": "WEB",
+   "area": "Styling & Layout",
+   "tier": 2,
+   "signals": "CSS modules, BEM, styled-components, Emotion, CSS-in-JS, specificity, global styles",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 367
+  },
+  "Responsive, RTL & Theming": {
+   "group": "WEB",
+   "area": "Styling & Layout",
+   "tier": 2,
+   "signals": "responsive, breakpoint, RTL, dark mode, theme tokens, mobile layout, direction rtl",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 368
+  },
+  "Animations & Transitions": {
+   "group": "WEB",
+   "area": "Styling & Layout",
+   "tier": 1,
+   "signals": "animation, transition, Framer Motion, keyframes, GSAP, reduced motion, spring",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 369
+  },
+  "Icons, Fonts & Asset Loading": {
+   "group": "WEB",
+   "area": "Styling & Layout",
+   "tier": 1,
+   "signals": "icon set, SVG icon, web font, font loading, FOUT, preload font, favicon, sprite",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 370
+  },
+  "Print Styles & Printable Views": {
+   "group": "WEB",
+   "area": "Styling & Layout",
+   "tier": 1,
+   "signals": "print CSS, @media print, printable, print layout, page break, print receipt",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 371
+  },
+  "Email HTML & Templates (frontend)": {
+   "group": "WEB",
+   "area": "Styling & Layout",
+   "tier": 2,
+   "signals": "HTML email, email template, MJML, inline CSS email, Outlook rendering, responsive email",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 372
+  },
+  "Frontend Performance": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "bundle size, lazy load, render, Core Web Vitals, memo, frontend performance, LCP",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 373
+  },
+  "Bundling, Code Splitting & Build Tools": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "Webpack, Vite, esbuild, Rollup, code splitting, chunk, tree shaking, bundle analyzer, Turbopack",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 374
+  },
+  "Core Web Vitals (LCP, INP, CLS)": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "LCP, INP, CLS, web vitals, Lighthouse, PageSpeed, layout shift, TBT",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 375
+  },
+  "Images, Lazy Loading & Responsive Media": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "image optimization, srcset, lazy loading image, next/image, WebP, AVIF, picture element",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 376
+  },
+  "Browser Storage & Offline (localStorage, IndexedDB, PWA)": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "localStorage, IndexedDB, service worker, PWA, offline, cache storage, manifest",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 377
+  },
+  "Browser APIs (clipboard, notifications, camera, geolocation)": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "clipboard API, Notification API, camera, getUserMedia, geolocation, permissions API, web share",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 378
+  },
+  "Web Workers & Heavy Client Computation": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "web worker, offload main thread, WASM, heavy computation client, worker pool",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 379
+  },
+  "Cross-browser & Device Compatibility": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "Safari bug, cross browser, polyfill, browserslist, iOS Safari, old browser, compatibility",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 380
+  },
+  "Third-party Scripts, Tags & Consent Loading": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "third party script, tag manager, GTM, script loading, consent gated script, analytics snippet",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 381
+  },
+  "SEO, Meta Tags & Structured Data": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "SEO, meta tags, Open Graph, sitemap, robots.txt, canonical, structured data, JSON-LD, hreflang",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 382
+  },
+  "Frontend Security (XSS in UI, CSP, tokens in browser)": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 3,
+   "signals": "token in localStorage, XSS frontend, CSP frontend, sanitize HTML, dangerouslySetInnerHTML, CSRF frontend",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 383
+  },
+  "Frontend Error Handling & Boundaries": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "error boundary, unhandled rejection, fallback UI, error toast, retry UI, Sentry frontend",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 384
+  },
+  "Internationalized Frontend (i18n libs, formatting)": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "i18next, react-intl, FormatJS, Intl.NumberFormat, locale switch, pluralization UI, date-fns locale",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 385
+  },
+  "Frontend Testing Setup (Testing Library, Vitest)": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "Testing Library, Vitest, Jest DOM, component test, msw, Storybook test, snapshot UI",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 386
+  },
+  "Storybook & Component Documentation": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 1,
+   "signals": "Storybook, stories, component docs, controls, visual catalogue, design system docs",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 387
+  },
+  "Feature Flags & Experiments in UI": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "feature flag UI, A/B experiment, variant, flag SDK frontend, gradual rollout UI",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 388
+  },
+  "Browser Extensions & Userscripts": {
+   "group": "WEB",
+   "area": "Performance & Platform",
+   "tier": 2,
+   "signals": "browser extension, Chrome extension, manifest v3, content script, background worker, userscript",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 389
+  },
+  "Design Systems, Tokens & Component Libraries": {
+   "group": "UX",
+   "area": "Design Systems",
+   "tier": 2,
+   "signals": "design system, tokens, component library, Figma tokens, theme, variants, foundations",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 390
+  },
+  "Typography, Spacing & Visual Hierarchy": {
+   "group": "UX",
+   "area": "Design Systems",
+   "tier": 1,
+   "signals": "typography, font scale, spacing scale, hierarchy, line height, visual rhythm, 8pt grid",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 391
+  },
+  "Color, Contrast & Themes": {
+   "group": "UX",
+   "area": "Design Systems",
+   "tier": 2,
+   "signals": "color palette, contrast ratio, theme, dark mode design, semantic colors, brand color, WCAG contrast",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 392
+  },
+  "Iconography & Illustration": {
+   "group": "UX",
+   "area": "Design Systems",
+   "tier": 1,
+   "signals": "icon style, illustration, icon set choice, pictogram, empty state illustration, icon consistency",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 393
+  },
+  "Layout Grids, Density & Whitespace": {
+   "group": "UX",
+   "area": "Design Systems",
+   "tier": 1,
+   "signals": "layout grid, density, whitespace, compact mode, columns, alignment, gutter",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 394
+  },
+  "Component States (hover, focus, disabled, loading)": {
+   "group": "UX",
+   "area": "Design Systems",
+   "tier": 2,
+   "signals": "hover state, focus ring, disabled state, loading state, skeleton, pressed, active",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 395
+  },
+  "Design Handoff & Dev Parity (Figma to code)": {
+   "group": "UX",
+   "area": "Design Systems",
+   "tier": 2,
+   "signals": "Figma, handoff, dev mode, design parity, redline, spec, pixel perfect, design QA",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 396
+  },
+  "Brand Consistency & Visual Identity": {
+   "group": "UX",
+   "area": "Design Systems",
+   "tier": 1,
+   "signals": "brand, visual identity, logo usage, brand guidelines, tone, consistency",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 397
+  },
+  "UX Flows & Accessibility": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "user flow, a11y, ARIA, keyboard, screen reader, empty state, UX, user experience",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 398
+  },
+  "Information Architecture & Navigation Design": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "information architecture, navigation, menu structure, sitemap UX, findability, breadcrumbs, IA",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 399
+  },
+  "Onboarding, First-run & Empty States": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "onboarding, first run, empty state, getting started, tour, tooltip walkthrough, activation",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 400
+  },
+  "Forms UX (labels, errors, progressive disclosure)": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "form UX, inline error, label placement, progressive disclosure, multi step form, required marker, input mask",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 401
+  },
+  "Search & Filtering UX": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "search UX, filter UX, results page, no results state, sort options, applied filters chips",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 402,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Checkout & Payment UX": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 3,
+   "signals": "checkout UX, payment form UX, cart UX, trust signals, order summary, one page checkout",
+   "reviewers": {
+    "3": [
+     "uiux",
+     "finance"
+    ],
+    "4": [
+     "uiux",
+     "qa",
+     "finance"
+    ]
+   },
+   "n": 403
+  },
+  "Error, Loading & Feedback States": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "error state, loading state, feedback, toast vs inline, progress indicator, retry affordance, optimistic UI",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 404
+  },
+  "Confirmation, Destructive Actions & Undo UX": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 3,
+   "signals": "confirm dialog, destructive action, undo, are you sure, danger button, soft delete UX",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 405
+  },
+  "Notifications & Alerts UX": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "notification UX, alert banner, badge, notification center, interruptive vs passive, snackbar",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 406
+  },
+  "Settings, Preferences & Account UX": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "settings page, preferences UX, profile, account settings, toggle, save behaviour",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 407
+  },
+  "Tables, Lists & Bulk Actions UX": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "table UX, column config, bulk action bar, row selection, inline edit, sticky header",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 408,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Wizard & Multi-step Flow Design": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "wizard, stepper, multi step, progress steps, save draft, back navigation",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 409
+  },
+  "Usability Heuristics & Expert Review": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "heuristic evaluation, Nielsen, usability review, UX audit, cognitive load, affordance, consistency",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 410
+  },
+  "User Research, Interviews & Usability Testing": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "user research, interview, usability test, persona, journey map, survey, findings",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 411
+  },
+  "Conversion, Funnels & Growth UX": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 2,
+   "signals": "conversion, funnel, drop off, CTA, landing page UX, sign up flow, friction",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 412
+  },
+  "Microcopy, Labels & Tone of Voice": {
+   "group": "UX",
+   "area": "Flows & Usability",
+   "tier": 1,
+   "signals": "microcopy, label text, button copy, tone of voice, error message copy, placeholder text, UX writing",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 413
+  },
+  "WCAG Compliance & Accessibility Audit": {
+   "group": "UX",
+   "area": "Accessibility & Inclusion",
+   "tier": 3,
+   "signals": "WCAG, accessibility audit, AA, axe, Lighthouse a11y, accessibility report, VPAT",
+   "reviewers": {
+    "3": [
+     "uiux",
+     "compliance"
+    ],
+    "4": [
+     "uiux",
+     "qa",
+     "compliance"
+    ]
+   },
+   "n": 414
+  },
+  "Keyboard Navigation & Focus Management": {
+   "group": "UX",
+   "area": "Accessibility & Inclusion",
+   "tier": 2,
+   "signals": "keyboard navigation, tab order, focus management, focus trap, skip link, roving tabindex",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 415
+  },
+  "Screen Readers, ARIA & Semantics": {
+   "group": "UX",
+   "area": "Accessibility & Inclusion",
+   "tier": 2,
+   "signals": "screen reader, ARIA, aria-label, role, live region, semantic HTML, VoiceOver, NVDA",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 416
+  },
+  "Color Blindness, Contrast & Motion Sensitivity": {
+   "group": "UX",
+   "area": "Accessibility & Inclusion",
+   "tier": 2,
+   "signals": "color blind, contrast, reduced motion, vestibular, flashing, non color cue",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 417
+  },
+  "RTL, Arabic & Bidirectional UI": {
+   "group": "UX",
+   "area": "Accessibility & Inclusion",
+   "tier": 2,
+   "signals": "RTL, Arabic UI, bidi, mirrored layout, dir=rtl, logical properties, Arabic typography, Kurdish",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 418
+  },
+  "Localization UX & Cultural Adaptation": {
+   "group": "UX",
+   "area": "Accessibility & Inclusion",
+   "tier": 2,
+   "signals": "localization UX, date format locale, number format, cultural, text expansion, locale switcher",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 419
+  },
+  "Touch Targets, Mobile Ergonomics & Thumb Zones": {
+   "group": "UX",
+   "area": "Accessibility & Inclusion",
+   "tier": 2,
+   "signals": "touch target, 44px, thumb zone, mobile ergonomics, bottom nav, reachability",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 420
+  },
+  "Inclusive Design & Plain Language": {
+   "group": "UX",
+   "area": "Accessibility & Inclusion",
+   "tier": 1,
+   "signals": "inclusive design, plain language, readability level, cognitive accessibility, simple words",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 421
+  },
+  "Dashboard Design & Information Layout": {
+   "group": "UX",
+   "area": "Dashboards & Data UX",
+   "tier": 2,
+   "signals": "dashboard design, dashboard layout, widgets, KPI cards, overview page, dashboards, at a glance",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 422
+  },
+  "Data Visualization Choice & Chart Design": {
+   "group": "UX",
+   "area": "Dashboards & Data UX",
+   "tier": 2,
+   "signals": "chart choice, data viz, bar vs line, axis, legend, color in charts, misleading chart, sparkline",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 423
+  },
+  "KPI Cards, Numbers & Formatting in UI": {
+   "group": "UX",
+   "area": "Dashboards & Data UX",
+   "tier": 2,
+   "signals": "KPI card, big number, number formatting UI, trend indicator, delta, percentage display, abbreviation 1.2K",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 424
+  },
+  "Reports UX, Export & Print": {
+   "group": "UX",
+   "area": "Dashboards & Data UX",
+   "tier": 2,
+   "signals": "report UX, export button, print view, schedule report, filters on report, drill down",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 425
+  },
+  "Admin Panels & Back-office UX": {
+   "group": "UX",
+   "area": "Dashboards & Data UX",
+   "tier": 2,
+   "signals": "admin panel UX, back office, CRUD screens, data grid admin, bulk admin actions, admin navigation",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 426,
+   "suggest": [
+    "dynamicwhere"
+   ]
+  },
+  "Analytics & Monitoring Dashboards UX": {
+   "group": "UX",
+   "area": "Dashboards & Data UX",
+   "tier": 2,
+   "signals": "monitoring dashboard UX, Grafana layout, alert visibility, status page design, ops dashboard",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 427
+  },
+  "Empty, Partial & Error States in Dashboards": {
+   "group": "UX",
+   "area": "Dashboards & Data UX",
+   "tier": 2,
+   "signals": "dashboard empty state, no data, partial data, loading skeleton dashboard, error widget",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 428
+  },
+  "Motion Design & Micro-interactions": {
+   "group": "UX",
+   "area": "Motion & Product Design",
+   "tier": 1,
+   "signals": "motion, micro interaction, animation UX, easing, duration, delight, transition design",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 429
+  },
+  "Mobile App UX Patterns (iOS, Android HIG)": {
+   "group": "UX",
+   "area": "Motion & Product Design",
+   "tier": 2,
+   "signals": "iOS HIG, Material Design, mobile UX, bottom sheet, tab bar, pull to refresh, native pattern",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 430
+  },
+  "Prototyping & Design Tooling": {
+   "group": "UX",
+   "area": "Motion & Product Design",
+   "tier": 1,
+   "signals": "prototype, Figma prototype, wireframe, mockup, low fidelity, clickable prototype, design tool",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 431
+  },
+  "Design Review & Critique": {
+   "group": "UX",
+   "area": "Motion & Product Design",
+   "tier": 2,
+   "signals": "design review, critique, design feedback, UX review, visual QA, review rules, design checklist",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 432
+  },
+  "Landing Pages & Marketing UX": {
+   "group": "UX",
+   "area": "Motion & Product Design",
+   "tier": 2,
+   "signals": "landing page, hero, pricing page, marketing site UX, social proof, above the fold",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 433
+  },
+  "Gamification & Engagement Patterns": {
+   "group": "UX",
+   "area": "Motion & Product Design",
+   "tier": 2,
+   "signals": "gamification, streak, badge, progress, engagement loop, leaderboard, dark pattern check",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 434
+  },
+  "Printables, Receipts & Physical Output Design": {
+   "group": "UX",
+   "area": "Motion & Product Design",
+   "tier": 1,
+   "signals": "receipt design, printable layout, label design, thermal printer, ticket layout",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 435
+  },
+  "Voice, Chat & Conversational UX": {
+   "group": "UX",
+   "area": "Motion & Product Design",
+   "tier": 2,
+   "signals": "chatbot UX, conversational design, voice UI, prompt suggestions, assistant UX, AI chat UI",
+   "reviewers": {
+    "3": [
+     "uiux"
+    ],
+    "4": [
+     "uiux",
+     "qa"
+    ]
+   },
+   "n": 436
+  },
+  "Logo Design & Logomarks": {
+   "group": "GFX",
+   "area": "Brand Identity",
+   "tier": 2,
+   "signals": "logo, logomark, wordmark, monogram, logo concept, logo redesign, emblem, lettermark",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 437
+  },
+  "Brand Identity Systems & Guidelines": {
+   "group": "GFX",
+   "area": "Brand Identity",
+   "tier": 2,
+   "signals": "brand identity, brand book, brand guidelines document, brand system, identity kit, style guide brand",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 438
+  },
+  "Brand Strategy, Naming & Positioning": {
+   "group": "GFX",
+   "area": "Brand Identity",
+   "tier": 2,
+   "signals": "brand strategy, naming, brand name, positioning, brand personality, brand archetype, tagline",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 439
+  },
+  "Color Palettes & Brand Color Systems": {
+   "group": "GFX",
+   "area": "Brand Identity",
+   "tier": 1,
+   "signals": "color palette, brand palette, Pantone, CMYK color, hex palette, color harmony, swatches",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 440
+  },
+  "Brand Asset Kits & Templates": {
+   "group": "GFX",
+   "area": "Brand Identity",
+   "tier": 1,
+   "signals": "brand kit, templates, asset pack, letterhead, business card, email signature, stationery",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 441
+  },
+  "Rebrand & Brand Refresh": {
+   "group": "GFX",
+   "area": "Brand Identity",
+   "tier": 3,
+   "signals": "rebrand, brand refresh, brand migration, new brand launch, legacy logo, brand transition",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 442
+  },
+  "Trademark & Logo Clearance": {
+   "group": "GFX",
+   "area": "Brand Identity",
+   "tier": 3,
+   "signals": "trademark, logo clearance, similar logo, infringement risk, registered mark, brand conflict",
+   "reviewers": {
+    "3": [
+     "design",
+     "compliance"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 443
+  },
+  "Type Pairing & Font Selection": {
+   "group": "GFX",
+   "area": "Typography & Lettering",
+   "tier": 1,
+   "signals": "font pairing, typeface choice, brand fonts, choose fonts, serif, sans serif, display font, font selection",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 444
+  },
+  "Typesetting & Text Layout": {
+   "group": "GFX",
+   "area": "Typography & Lettering",
+   "tier": 1,
+   "signals": "typesetting, kerning, tracking, leading, widows, orphans, hyphenation, rag, baseline grid",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 445
+  },
+  "Lettering, Calligraphy & Custom Type": {
+   "group": "GFX",
+   "area": "Typography & Lettering",
+   "tier": 1,
+   "signals": "lettering, hand lettering, calligraphy, Arabic calligraphy logo, khat, custom typeface, glyph, type design",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 446
+  },
+  "Arabic & Multilingual Typography": {
+   "group": "GFX",
+   "area": "Typography & Lettering",
+   "tier": 2,
+   "signals": "Arabic typography, Arabic font, kashida, bilingual layout, Naskh, Kufi, multilingual type, Kurdish font",
+   "reviewers": {
+    "3": [
+     "design"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 447
+  },
+  "Font Licensing & Embedding": {
+   "group": "GFX",
+   "area": "Typography & Lettering",
+   "tier": 3,
+   "signals": "font license, desktop license, webfont license, app embedding, font EULA, commercial use font",
+   "reviewers": {
+    "3": [
+     "design",
+     "compliance"
+    ],
+    "4": [
+     "design",
+     "compliance"
+    ]
+   },
+   "n": 448
+  }
+ }
+}

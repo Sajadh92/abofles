@@ -1,7 +1,7 @@
 """Abo Fles topic data — the single source of truth for domains, areas, topics, tiers and signals.
 
 Read by scripts/gen_matrix.py (which generates topics.md, topic-index.md, matrix.md, workflow.md and
-hooks/workflow.json) — never by the model: the skill looks a topic up with `scripts/topic.py find "<ask>"`.
+hooks/workflow.json, the index, with its topic chunks hooks/workflow-topics-N.json) — never by the model: the skill looks a topic up with `scripts/topic.py find "<ask>"`.
 
 DOMAINS = [(code, name, blurb, {3: [reviewers], 4: [reviewers]}, [(area, [topic lines])])]
 

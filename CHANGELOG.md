@@ -2,6 +2,13 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.17.2 · abofles-guide 0.19.1 — 2026-12-14
+
+- abofles, abofles-guide: **ready for the Claude plugin directory checks.** Both plugins now pass `claude plugin validate --profile directory --strict`. Each `plugin.json` names its privacy policy (`privacyPolicyUrl`, https://abofles.com/privacy/) and every host it can reach (`network.hosts`), and each README has a **Data and privacy** section: what stays on your machine, and the few requests that leave it.
+- abofles: **no file over 256 KiB.** The hook is now a small loader plus six parts (`hooks/abofles_hook_1_core.py` … `_6_events.py`), loaded into one module as before. The last-good copy is the six parts joined, so a part broken while it is saved still falls back to it. `hooks/workflow.json` is an index plus three `workflow-topics-N.json` files that `gen_matrix.py` writes. Nothing you see changes.
+- abofles: **the tests moved out of the plugin** to `tests/abofles/` in the repository, with `check_sizes.py`, which fails when a plugin file reaches the directory's size limit. Installs no longer carry 1 MB of tests.
+- abofles: **the README explains the hook launcher** (`scripts/py`): which Python it looks for, the one cache file it writes, and that it makes no network call and installs nothing.
+
 ## abofles 2.17.1 — 2026-12-12
 
 - abofles: **an old reply no longer closes a new task.** On Claude Code before 2.1.339, a turn that ended with no text of its own handed the plugin the reply of the turn before. An old receipt could then close the new task, and an old "ready to archive" line could be checked again. Now the plugin sees that it is the same reply from an earlier turn and skips it. A reply you get twice on purpose still counts once it is in the conversation.

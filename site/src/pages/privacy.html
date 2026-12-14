@@ -1,0 +1,36 @@
+<!-- {
+  "path": "/privacy/",
+  "title": "Privacy policy — Abo Fles for Claude Code",
+  "description": "What the Abo Fles plugins keep on your machine, the few requests that leave it, and how to turn each one off. No telemetry, no server.",
+  "crumbs": [["Home", "/"], ["Privacy", "/privacy/"]]
+} -->
+<section class="page-hero"><div class="wrap narrow">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Privacy</span></nav>
+  <h1>Privacy policy</h1>
+  <p class="lede">Abo Fles counts every fils, and it keeps your data at home too. It has no server and sends no telemetry.</p>
+</div></section>
+<section><div class="wrap narrow prose">
+  <p>This policy covers the two Claude Code plugins <code>abofles</code> and <code>abofles-guide</code>, and this website. Last updated 14 December 2026.</p>
+
+  <h2>What stays on your machine</h2>
+  <ul>
+    <li><code>~/.abofles/</code>: the ledger of agents per session (model, effort, tokens, cost), hook state, compact summaries and your user-wide settings.</li>
+    <li><code>.claude/abofles-memo.md</code> and <code>.claude/abofles-memo.d/</code> in each project: the work memo. The plugin adds them to <code>.git/info/exclude</code>, so git does not commit them.</li>
+    <li>The <code>## abofles overrides</code> block in a project's <code>CLAUDE.md</code>, written only when you save it from the pane.</li>
+  </ul>
+  <p>We never receive any of these files. Delete them at any time; the plugins start fresh.</p>
+
+  <h2>What leaves your machine</h2>
+  <ul>
+    <li><b>Update check</b> (abofles-guide, on by default): at most every 6 hours the pane asks GitHub's public releases API for the newest version. It sends no project data. Turn it off with <code>- Update check = off</code>. GitHub's own privacy statement applies.</li>
+    <li><b>Bundled connectors</b> (abofles <code>.mcp.json</code>): Atlassian, Context7, Better Design and UX Pilot. Claude sends them a request only when it calls one of their tools, and three of them ask you to sign in first. Each provider's own privacy policy applies. Remove any of them in <code>/mcp</code> or from <code>.mcp.json</code>.</li>
+    <li><b>Pull request check</b> (abofles close check, off by default): with <code>Close PR check = on</code>, your own GitHub CLI runs a read-only <code>gh pr list</code>.</li>
+  </ul>
+  <p>Your prompts and code go to Anthropic through Claude Code itself, as they do without this plugin. Abo Fles adds no other destination.</p>
+
+  <h2>This website</h2>
+  <p>abofles.com is a static site on Cloudflare. It sets no cookies and runs no analytics or ads. Cloudflare may keep standard request logs under its own privacy policy.</p>
+
+  <h2>Contact</h2>
+  <p>Questions or a privacy concern: open an issue at <a href="https://github.com/Sajadh92/abofles/issues" rel="noopener">github.com/Sajadh92/abofles/issues</a>.</p>
+</div></section>

@@ -9,8 +9,11 @@ reviewers, intents and workflows live below. Edit, then run:
 It regenerates skills/abofles/references/topics.md (the domain table the skill reads),
 skills/abofles/references/topic-index.md (every topic by domain and area — for people, not the model),
 skills/abofles/references/matrix.md (tier bases, caps, reviewers per domain), skills/abofles/references/workflow.md
-and hooks/workflow.json (domains, topics with signals and overrides, tiers, caps — read by the hook's review gate and
-by scripts/topic.py, the lookup the skill calls). `--check` writes nothing and exits 1 when any file is out of date.
+and hooks/workflow.json with its topic chunks hooks/workflow-topics-N.json (domains, topics with signals and overrides, tiers,
+caps — read by the hook's review gate and by scripts/topic.py, the lookup the skill calls). workflow.json is the index: every key,
+`"topics": {}` and `"topic_files"`, the chunk names in order; each chunk holds `{"topics": {...}}`, at most 150,000 bytes, so no file
+outgrows the plugin directory's size limit. The chunks are written first and the index last; a chunk the index no longer lists is
+deleted. `--check` writes nothing and exits 1 when any file is out of date, a chunk is missing or an unlisted chunk is left over.
 """
 import json
 import re
@@ -29,6 +32,9 @@ INDEX_MD = ROOT / "skills/abofles/references/topic-index.md"
 MATRIX = ROOT / "skills/abofles/references/matrix.md"
 WORKFLOW_MD = ROOT / "skills/abofles/references/workflow.md"
 WORKFLOW_JSON = ROOT / "hooks/workflow.json"
+WORKFLOW_CHUNK = "workflow-topics-{}.json"  # the topic chunks next to workflow.json, numbered from 1
+WORKFLOW_CHUNK_GLOB = "workflow-topics-*.json"
+WORKFLOW_CHUNK_MAX = 150_000  # bytes per chunk: well under the plugin directory's 262,144-byte file limit
 
 SIDES = ["Read", "Analyse", "Plan", "Work", "Verify"]
 SIDE_NAMES = {
@@ -439,7 +445,32 @@ def build_workflow_md():
     return "\n".join(m)
 
 
+def chunk_text(topics):
+    return json.dumps({"topics": topics}, indent=1, ensure_ascii=False) + "\n"
+
+
+def topic_chunks(topics, limit=WORKFLOW_CHUNK_MAX):
+    """The topics packed in order into chunks of at most `limit` bytes each (as written by chunk_text): [{name: info}]."""
+    base = len(chunk_text({"k": 0}).encode()) - len('  "k": 0\n'.encode())  # the braces around the entries
+    chunks, cur, size = [], {}, base
+    for name, info in topics.items():
+        piece = len(chunk_text({name: info}).encode()) - base + (1 if cur else 0)  # one entry, plus its comma after the one before
+        if cur and size + piece > limit:
+            chunks.append(cur)
+            cur, size, piece = {}, base, piece - 1
+        cur[name] = info
+        size += piece
+    if cur:
+        chunks.append(cur)
+    for c in chunks:
+        if len(chunk_text(c).encode()) > limit:
+            raise ValueError(f"a workflow topic chunk is over {limit:,} bytes (one topic too big?)")
+    return chunks
+
+
 def build_workflow_json():
+    """[(path, text)]: the topic chunks (workflow-topics-1.json …) in order, then the index workflow.json — every key in its
+    usual order, `"topics": {}` and `"topic_files"` naming the chunks. Readers merge the chunks back (abofles_hook.workflow_table)."""
     topics = {}
     for code, name, blurb, areas in PARSED:
         for area, rows in areas:
@@ -460,12 +491,14 @@ def build_workflow_json():
             if t not in topics:
                 raise ValueError(f"suggestion {sug['key']} names unknown topic {t!r}")
             topics[t].setdefault("suggest", []).append(sug["key"])
-    return json.dumps({
+    chunks = topic_chunks(topics)
+    names = [WORKFLOW_CHUNK.format(i) for i in range(1, len(chunks) + 1)]
+    index = json.dumps({
         "suggestions": {s["key"]: {k: v for k, v in s.items() if k != "key"} for s in SUGGESTIONS},
         "reviewers": {k: {"word": v[0], "emoji": v[1], "agent": v[2]} for k, v in REVIEWERS.items()},
         "groups": {code: {"name": name, "blurb": DOMAIN_BLURB[code], "areas": [a for a, _ in DOMAIN_AREAS[code]],
                           "reviewers": {str(t): GROUP_REVIEWERS.get(code, {}).get(t, []) for t in (3, 4)}} for code, name, _ in TOPICS},
-        "topics": topics,
+        "topics": {},
         "tiers": {str(t): TIERS[t] for t in TIERS},
         "tiers_economy": {str(t): TIERS_ECONOMY[t] for t in TIERS_ECONOMY},
         "quality_sides": list(QUALITY_SIDES),
@@ -474,7 +507,9 @@ def build_workflow_json():
         "intents": {k: v[1] for k, v in INTENTS.items() if v[1]},
         "gate": {str(t): v for t, v in REVIEW_GATE.items()},
         "verify": {str(t): REVIEW_TIERS[t] for t in REVIEW_TIERS},
+        "topic_files": names,
     }, indent=1, ensure_ascii=False) + "\n"
+    return [(WORKFLOW_JSON.parent / n, chunk_text(c)) for n, c in zip(names, chunks)] + [(WORKFLOW_JSON, index)]
 
 
 if __name__ == "__main__":
@@ -482,15 +517,19 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Regenerate the topic matrix files (no flag), or check them (--check).")
     ap.add_argument("--check", action="store_true", help="write nothing; exit 1 when any file is out of date")
     args = ap.parse_args()  # an unknown flag (a typo of --check) exits 2 before anything is built or written
-    outputs = ((TOPICS_MD, build_topics_md()), (INDEX_MD, build_topic_index()), (MATRIX, build_matrix()), (WORKFLOW_MD, build_workflow_md()), (WORKFLOW_JSON, build_workflow_json()))
+    outputs = ((TOPICS_MD, build_topics_md()), (INDEX_MD, build_topic_index()), (MATRIX, build_matrix()), (WORKFLOW_MD, build_workflow_md()), *build_workflow_json())
+    listed = {p.name for p, _ in outputs}
+    extra = sorted(p for p in WORKFLOW_JSON.parent.glob(WORKFLOW_CHUNK_GLOB) if p.name not in listed)  # chunks the index no longer lists
     if args.check:
         stale = [p.name for p, new in outputs if not p.exists() or p.read_text() != new]
-        if stale:
-            print("stale: " + ", ".join(stale) + " (run gen_matrix.py)")
+        if stale or extra:
+            print("stale: " + ", ".join(stale + [f"{p.name} (extra)" for p in extra]) + " (run gen_matrix.py)")
             sys.exit(1)
         print("ok: up to date")
         sys.exit(0)
-    for p, new in outputs:
+    for p, new in outputs:  # the chunks before the index: the index never names a chunk not yet written
         p.write_text(new)
+    for p in extra:  # after the index: no index on disk lists them any more
+        p.unlink()
     count = sum(len(r) for _, _, r in TOPICS)
     print(f"ok: {count} topics, {len(TOPICS)} domains, {len(REVIEWERS)} reviewers -> " + ", ".join(p.name for p, _ in outputs))

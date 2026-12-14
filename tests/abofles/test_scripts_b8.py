@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Batch 8C checks: bill.py, status.py, overrides.py, topic.py, claims.py, gen_matrix.py and hooks/run.py; memo.py receipt and list (E4, E18).
 
-    python3 scripts/test_scripts_b8.py      prints one line per failed check, then ALL PASS (exit 0) or N FAILED (exit 1)
+    python3 tests/abofles/test_scripts_b8.py      prints one line per failed check, then ALL PASS (exit 0) or N FAILED (exit 1)
 
 Temp folders only: HOME, the ledgers, the states and the last-good copy all point into a fresh temp dir, never the real ~/.abofles.
 """
@@ -15,8 +15,10 @@ import tempfile
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-HOOKS = HERE.parent / "hooks"
+PLUGIN = Path(__file__).resolve().parents[2] / "plugins" / "abofles"
+SCRIPTS = PLUGIN / "scripts"
+HERE = SCRIPTS  # the scripts under test
+HOOKS = PLUGIN / "hooks"
 TMP = tempfile.mkdtemp(prefix="abofles-b8-")
 ENV = {k: v for k, v in os.environ.items() if k != "ABOFLES_SESSION"}  # a ghost session of the shell must not pick the ledger
 ENV.update(HOME=TMP, USERPROFILE=TMP, ABOFLES_LEDGER_DIR=str(Path(TMP, "led")), ABOFLES_STATE_DIR=str(Path(TMP, "st")),
