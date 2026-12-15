@@ -41,7 +41,7 @@ except Exception:  # pragma: no cover
     saving_text = lambda c, b, header=False, money=True, pct=None: f"saved {pct if pct is not None else 0}%"
     base_label_of = lambda rows, fallback="opus": label(fallback)
 
-LEDGER_DIR = Path(os.environ.get("ABOFLES_LEDGER_DIR", Path.home() / ".abofles" / "ledgers"))
+LEDGER_DIR = Path(os.environ.get("ABOFLES_LEDGER_DIR") or Path.home() / ".abofles" / "ledgers")
 SIDE_FULL = {"R": "Read", "A": "Analyse", "P": "Plan", "W": "Work", "V": "Verify"}
 SIDE_ORDER = ["Read", "Analyse", "Plan", "Work", "Verify"]
 

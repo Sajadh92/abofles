@@ -11,9 +11,11 @@ case "${OSTYPE:-}" in
   *) probe="${ABOFLES_PY_PROBE:-}" ;;
 esac
 ok='import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)'
-cache="${ABOFLES_PY_CACHE:-$HOME/.abofles/py-path}"
+home="${HOME:-}"  # Windows desktop app: HOME unset or "", USERPROFILE (C:\Users\me) read with / instead
+if [ -z "$home" ]; then home="${USERPROFILE:-}"; home="${home//\\//}"; fi
+cache="${ABOFLES_PY_CACHE:-}"; [ -z "$cache" ] && [ -n "$home" ] && cache="$home/.abofles/py-path"  # no home: no cache
 pick=""
-if [ -n "$probe" ] && [ -f "$cache" ]; then
+if [ -n "$probe" ] && [ -n "$cache" ] && [ -f "$cache" ]; then
   read -r pick < "$cache" 2>/dev/null
   [ -n "$pick" ] && ! command -v ${pick%% *} >/dev/null 2>&1 && pick=""
 fi
@@ -23,9 +25,9 @@ if [ -z "$pick" ]; then
     if [ "$c" = "python3" ] && [ -z "$probe" ]; then pick="$c"; break; fi  # Unix: python3 is real, no probe cost
     if $c -c "$ok" >/dev/null 2>&1; then pick="$c"; break; fi
   done
-  if [ -n "$pick" ] && [ -n "$probe" ]; then
+  if [ -n "$pick" ] && [ -n "$probe" ] && [ -n "$cache" ]; then
     [ -d "${cache%/*}" ] || mkdir -p "${cache%/*}" 2>/dev/null
-    printf '%s\n' "$pick" > "$cache" 2>/dev/null
+    { printf '%s\n' "$pick" > "$cache"; } 2>/dev/null
   fi
 fi
 if [ -z "$pick" ]; then

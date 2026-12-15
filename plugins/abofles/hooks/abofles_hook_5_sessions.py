@@ -1404,7 +1404,7 @@ def shell_input(seg, j):
 
 
 def shell_segments(cmd, depth=0):
-    """A shell command as [[word, …], …], one list per simple command: split on && || ; | & and newlines, quotes removed (a quoted
+    r"""A shell command as [[word, …], …], one list per simple command: split on && || ; | & and newlines, quotes removed (a quoted
     string is one word, so text inside a commit message is never a command), heredoc bodies skipped. A command line run by another
     command is read through too: `bash -c "…"`, `bash <<< "…"`, `echo "…" | sh`, `bash <(echo …)`, a heredoc fed to a shell, `eval "…"`,
     `watch "…"`, `env -S "…"`, `find … -exec <cmd> \;`."""

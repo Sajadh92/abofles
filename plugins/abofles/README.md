@@ -61,6 +61,8 @@ Abo Fles has no server and sends no telemetry. Everything it keeps stays on your
 - `~/.abofles/` — the ledger of agents per session, hook state, compact summaries and `config.json`.
 - `.claude/abofles-memo.md` and `.claude/abofles-memo.d/` in each project — the work memo, added to `.git/info/exclude` so it is never committed.
 
+On Windows, `~` means `%USERPROFILE%` (e.g. `C:\Users\you\.abofles`).
+
 What leaves your machine, and only then:
 
 - **Bundled connectors** (`.mcp.json`): Atlassian, Context7, Better Design and UX Pilot. Claude sends them a request only when it calls one of their tools, and Atlassian, Better Design and UX Pilot need you to sign in first. Each runs under its own provider's privacy policy. Remove a connector in `/mcp` or by deleting it from `.mcp.json`.

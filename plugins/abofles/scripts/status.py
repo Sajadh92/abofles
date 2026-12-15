@@ -47,11 +47,11 @@ try:
 except Exception:  # pragma: no cover
     import contextlib
     memo_trace = last_resolved_note = script_cmd = None
-    ledger_path = lambda sid: Path(os.environ.get("ABOFLES_LEDGER_DIR", Path.home() / ".abofles" / "ledgers")) / f"{re.sub(r'[^A-Za-z0-9_-]', '', sid or '') or 'unknown'}.jsonl"
+    ledger_path = lambda sid: Path(os.environ.get("ABOFLES_LEDGER_DIR") or Path.home() / ".abofles" / "ledgers") / f"{re.sub(r'[^A-Za-z0-9_-]', '', sid or '') or 'unknown'}.jsonl"
     state_lock = lambda sid: contextlib.nullcontext()
     replace_file = os.replace
 
-LEDGER_DIR = Path(os.environ.get("ABOFLES_LEDGER_DIR", Path.home() / ".abofles" / "ledgers"))
+LEDGER_DIR = Path(os.environ.get("ABOFLES_LEDGER_DIR") or Path.home() / ".abofles" / "ledgers")
 SIDE_FULL = {"R": "Read", "A": "Analyse", "P": "Plan", "W": "Work", "V": "Verify"}
 
 

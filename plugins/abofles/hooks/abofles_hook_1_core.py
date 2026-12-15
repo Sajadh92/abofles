@@ -261,8 +261,8 @@ def topic_cells(info, tier, wf=None, cwd=None, economy=None):
             cap = info["caps"][side]
         out[side] = (cell, cap, src)
     return out
-LEDGER_DIR = Path(os.environ.get("ABOFLES_LEDGER_DIR", Path.home() / ".abofles" / "ledgers"))
-STATE_DIR = Path(os.environ.get("ABOFLES_STATE_DIR", Path.home() / ".abofles" / "state"))
+LEDGER_DIR = Path(os.environ.get("ABOFLES_LEDGER_DIR") or Path.home() / ".abofles" / "ledgers")
+STATE_DIR = Path(os.environ.get("ABOFLES_STATE_DIR") or Path.home() / ".abofles" / "state")
 PRICE = {"haiku": 1, "sonnet": 20, "opus": 40, "fable": 80}
 EFFORT = {"low": 0.5, "medium": 1, "high": 1.5, "xhigh": 2.5, "max": 4}
 
@@ -600,7 +600,7 @@ def units(model, effort):
     return PRICE.get(model or "", 40) * EFFORT.get(effort or "", 1.5)
 
 
-USER_CLAUDE_MD = Path(os.environ.get("ABOFLES_USER_CLAUDE_MD", Path.home() / ".claude" / "CLAUDE.md"))
+USER_CLAUDE_MD = Path(os.environ.get("ABOFLES_USER_CLAUDE_MD") or Path.home() / ".claude" / "CLAUDE.md")
 
 
 def override_spans(lines):
@@ -1779,7 +1779,7 @@ WORK_MOVE_PCT = 60  # ... and the percentage of all the session's edits it must 
 NEEDS_CACHE_TTL = 600  # seconds other_projects() is cached in the session state
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 SCOPES = ("session", "project", "all")
-CONFIG_PATH = Path(os.environ.get("ABOFLES_CONFIG", Path.home() / ".abofles" / "config.json"))
+CONFIG_PATH = Path(os.environ.get("ABOFLES_CONFIG") or Path.home() / ".abofles" / "config.json")
 
 
 def repo_top(path):

@@ -8200,6 +8200,50 @@ def main():
         Path(fbin, "python").unlink()
         r2 = subprocess.run(["bash", str(PY), "-c", "print(3)"], capture_output=True, text=True, env=dict(wenv, ABOFLES_PY_CACHE=str(cache)))
         check("launcher: a cached interpreter that disappeared is re-probed (no stale cache)", r2.returncode == 0 and "not found" in r2.stderr)
+        # Windows desktop app: HOME unset or "" (USERPROFILE holds the home folder); a cache that cannot be written stays silent
+        Path(fbin, "python").symlink_to(sys.executable)
+        if shutil.which("mkdir") and not Path(fbin, "mkdir").exists():
+            os.symlink(shutil.which("mkdir"), Path(fbin, "mkdir"))
+        nohome = {k: v for k, v in wenv.items() if k not in ("HOME", "USERPROFILE", "ABOFLES_PY_CACHE")}
+        r = subprocess.run(["bash", str(PY), "-c", "print(4)"], capture_output=True, text=True, env=nohome, cwd=cwd)
+        check("launcher: no HOME, no USERPROFILE, no ABOFLES_PY_CACHE -> runs, no cache, stderr empty", r.returncode == 0 and r.stdout == "4\n" and r.stderr == "" and not Path(cwd, ".abofles").exists() and not Path("/.abofles/py-path").exists())
+        r = subprocess.run(["bash", str(PY), "-c", "print(5)"], capture_output=True, text=True, env=dict(nohome, HOME=""), cwd=cwd)
+        check("launcher: HOME=\"\" -> runs, no cache at /.abofles, stderr empty", r.returncode == 0 and r.stdout == "5\n" and r.stderr == "" and not Path(cwd, ".abofles").exists() and not Path("/.abofles/py-path").exists())
+        with tempfile.TemporaryDirectory() as prof:
+            r = subprocess.run(["bash", str(PY), "-c", "print(6)"], capture_output=True, text=True, env=dict(nohome, USERPROFILE=prof))
+            pp = Path(prof, ".abofles", "py-path")
+            check("launcher: USERPROFILE stands in for HOME: the probe is cached in <USERPROFILE>/.abofles/py-path", r.returncode == 0 and r.stdout == "6\n" and pp.is_file() and pp.read_text().strip() == "python")
+        with tempfile.TemporaryDirectory() as prof:
+            r = subprocess.run(["bash", str(PY), "-c", "print(8)"], capture_output=True, text=True, env=dict(nohome, USERPROFILE=prof.replace("/", "\\")), cwd=cwd)
+            pp = Path(prof, ".abofles", "py-path")
+            check("launcher: USERPROFILE with backslashes, HOME unset -> the cache goes under its / form", r.returncode == 0 and r.stdout == "8\n" and r.stderr == "" and pp.is_file() and pp.read_text().strip() == "python" and not any("\\" in f.name for f in Path(cwd).iterdir()))
+        blocker = Path(state, "a-file")
+        blocker.write_text("x")
+        r = subprocess.run(["bash", str(PY), "-c", "print(7)"], capture_output=True, text=True, env=dict(wenv, ABOFLES_PY_CACHE=str(blocker / "sub" / "py-path")))
+        check("launcher: a cache path under a regular file -> runs, the failed write says nothing on stderr", r.returncode == 0 and r.stdout == "7\n" and r.stderr == "")
+        Path(fbin, "python").unlink()
+        # every plugin .py file (and these tests) compiles with escape-sequence warnings as errors (SyntaxWarning 3.12+, DeprecationWarning before)
+        import warnings as _wn
+        bad = []
+        for f in sorted([*(sdir.parents[2] / "plugins" / "abofles").rglob("*.py"), *(sdir.parents[2] / "tests" / "abofles").glob("*.py")]):
+            with _wn.catch_warnings():
+                _wn.simplefilter("error", SyntaxWarning)
+                _wn.simplefilter("error", DeprecationWarning)
+                try:
+                    compile(f.read_text(encoding="utf-8"), str(f), "exec")
+                except (SyntaxError, SyntaxWarning, DeprecationWarning) as e:
+                    bad.append(f"{f.name}: {e}")
+        check("python: every plugin .py file compiles with warnings as errors (no invalid escape sequences)" + (f": {bad}" if bad else ""), bad == [])
+        # an empty ABOFLES_STATE_DIR / ABOFLES_LEDGER_DIR counts as unset: both fall back to ~/.abofles, never to the working folder
+        with tempfile.TemporaryDirectory() as wd:
+            code = ("import importlib.util as u,sys;s=u.spec_from_file_location('h',sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);"
+                    "print(m.STATE_DIR.resolve());print(m.LEDGER_DIR.resolve())")
+            r = subprocess.run([sys.executable, "-c", code, str(HOOK)], capture_output=True, text=True, cwd=wd,
+                               env=dict(os.environ, ABOFLES_STATE_DIR="", ABOFLES_LEDGER_DIR=""))
+            got = r.stdout.split("\n")[:2]
+            abo = (Path.home() / ".abofles").resolve()
+            check("python: ABOFLES_STATE_DIR=\"\" and ABOFLES_LEDGER_DIR=\"\" -> state and ledgers under ~/.abofles, not the working folder",
+                  r.returncode == 0 and got == [str(abo / "state"), str(abo / "ledgers")] and not Path(wd, ".abofles").exists())
         src = hook_source()
         check("windows: the UTF-8 relaunch skips test_hooks.py and gen_matrix.py", '"test_hooks.py", "gen_matrix.py"' in src)
         r = subprocess.run(["bash", "-c", " ".join(cmds[0].replace("${CLAUDE_PLUGIN_ROOT}", str(sdir.parent)).split()[:4]) + " start"], input=json.dumps({"session_id": "lz", "cwd": cwd, "source": "startup"}), capture_output=True, text=True, env=base)
@@ -9152,7 +9196,7 @@ def main():
                           ("env --unset X git reset --hard", "reset --hard"), ("env -S 'git reset --hard'", "reset --hard"), ("bash <<< 'git reset --hard'", "reset --hard"),
                           ("bash <<<\"git reset --hard\"", "reset --hard"), ("echo 'git reset --hard' | sh", "reset --hard"), ("printf 'git push -f' | bash -s", "push -f"),
                           ("bash <(echo git reset --hard)", "reset --hard"), ("bash <<'EOF'\ngit reset --hard\nEOF", "reset --hard"), ("cat <<EOF | sh\ngit reset --hard\nEOF", "reset --hard"),
-                          ("find . -name x -exec git reset --hard \;", "reset --hard"), ("git submodule foreach git reset --hard", "reset --hard"),
+                          ("find . -name x -exec git reset --hard \\;", "reset --hard"), ("git submodule foreach git reset --hard", "reset --hard"),
                           ("git submodule foreach --recursive 'git clean -fdx'", "clean -f"), ("bash -c 'bash -c \"bash -c \\\"git reset --hard\\\"\"'", "reset --hard"),
                           ("git -c alias.x='reset --hard' x", "reset --hard"), ("git -c alias.x='!git push -f' x", "push -f"), ("git config alias.nuke 'reset --hard'", "config alias.*"),
                           ("git config --global alias.p 'push -f'", "config alias.*"), ("git checkout -B main origin/main", "checkout -B"), ("git switch -C main origin/main", "switch -C"),

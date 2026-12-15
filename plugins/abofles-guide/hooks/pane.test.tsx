@@ -6,7 +6,7 @@ import { checkRelease, newer, releasesOf, updatePrompt, versionView } from './ve
 
 import { fmtWhen, headParts, receiptOf, spendOf } from './pane'
 import { spendCard } from './html'
-import { rawBase } from './editor'
+import { rawBase, shortPath } from './editor'
 import { QUIET_MS, canStop, fmtElapsed, isQuiet, liveOf, loopQuietSince, toolLabel, withSizes } from './running'
 import { cleanClose, cleanPane, COLOR_PAIRS, CONTINUE_PROMPT, shortHash } from './shared'
 import { closeFact, closeFill, closeView, whenOf } from './close'
@@ -55,14 +55,16 @@ const panePayload = (over: object = {}) => ({
 
 // One place that answers the state file, the pane calls, the process, the prompt box and the clipboard.
 // `w.state` is the whole state file (null: none); `w.canPlace` whether an unasked open is drawn (a narrow terminal: not).
-async function harness($: any, on: any, state: object | null, options: { canPlace?: boolean; store?: Record<string, unknown>; start?: boolean } = {}) {
+// `options.env` replaces the whole environment (default: a state dir and a HOME); `w.reads` is every path read, in order.
+async function harness($: any, on: any, state: object | null, options: { canPlace?: boolean; store?: Record<string, unknown>; start?: boolean; env?: Record<string, string> } = {}) {
   const clock = mock.clock(on, { now: NOW * 1000 })
   mock.store(on, options.store ?? {})
-  mock.env(on, { ABOFLES_STATE_DIR: '/state', HOME: '/home' })
+  mock.env(on, options.env ?? { ABOFLES_STATE_DIR: '/state', HOME: '/home' })
   const w = {
     clock,
     state: state as object | null,
     files: {} as Record<string, string>,
+    reads: [] as string[],
     canPlace: options.canPlace ?? true,
     open: [] as { id: string; isPlaced: boolean }[],
     opens: [] as { title?: string }[],
@@ -91,7 +93,7 @@ async function harness($: any, on: any, state: object | null, options: { canPlac
     w.registered.push(e.name)
     return { value: { command: e.name } }
   })
-  on('fs.read', ($: any, e: any) => (String(e.path).endsWith('.output') ? (e.path in w.files ? { value: w.files[e.path] } : { deny: 'too large' }) : w.state === null ? { deny: 'no such file' } : { value: JSON.stringify(w.state) }))
+  on('fs.read', ($: any, e: any) => (w.reads.push(String(e.path)), String(e.path).endsWith('.output') ? (e.path in w.files ? { value: w.files[e.path] } : { deny: 'too large' }) : w.state === null ? { deny: 'no such file' } : { value: JSON.stringify(w.state) }))
   on('ui.open', ($: any, e: any) => {
     w.opens.push({ title: e.title })
     const isPlaced = w.canPlace
@@ -350,6 +352,51 @@ test('a pane payload of another version is not used: nothing opens, the band is 
   expect(await has(band, 'use')).toBe(true)
   expect(await has(band, 'pane')).toBe(false)
   await band.unmount()
+})
+
+// The Windows desktop app runs the mod with HOME unset or "": the state file is found under USERPROFILE, never at /.abofles.
+test('Windows: USERPROFILE finds the state file when HOME is unset, and the cards draw', async ($, on) => {
+  const state = { guide: guideOf([item({ text: 'then escalate' })]), pane: panePayload() }
+  const w = await harness($, on, state, { env: { USERPROFILE: 'C:\\Users\\me' } })
+  expect(w.reads[0]).toEndWith('C:\\Users\\me/.abofles/state/sid-pane.json') // a POSIX test host resolves C:\… against the plugin folder
+  for (const surface of SURFACES) {
+    const ui = await mountPane($, surface)
+    expect(await said(ui, /^then escalate$/)).toBe(true) // the cards draw
+    await ui.unmount()
+  }
+})
+
+test('Windows: an empty ABOFLES_STATE_DIR counts as unset, so HOME places the state file', async ($, on) => {
+  const w = await harness($, on, { guide: guideOf([item()]), pane: panePayload() }, { env: { ABOFLES_STATE_DIR: '', HOME: '/home' } })
+  expect(w.reads[0]).toBe('/home/.abofles/state/sid-pane.json')
+})
+
+test('Windows: a USERPROFILE with a drive wins over the Git Bash HOME', async ($, on) => {
+  const w = await harness($, on, { guide: guideOf([item()]), pane: panePayload() }, { env: { USERPROFILE: 'C:\\Users\\me', HOME: '/c/Users/me' } })
+  expect(w.reads[0]).toEndWith('C:\\Users\\me/.abofles/state/sid-pane.json') // a POSIX test host resolves C:\… against the plugin folder
+})
+
+test('Windows: HOMEDRIVE+HOMEPATH win over a Git Bash HOME when USERPROFILE is unset', async ($, on) => {
+  const w = await harness($, on, { guide: guideOf([item()]), pane: panePayload() }, { env: { HOME: '/c/Users/me', HOMEDRIVE: 'C:', HOMEPATH: '\\Users\\me' } })
+  expect(w.reads[0]).toEndWith('C:\\Users\\me/.abofles/state/sid-pane.json') // a POSIX test host resolves C:\… against the plugin folder
+})
+
+test('no home folder at all: nothing reads /.abofles and nothing throws', async ($, on) => {
+  const w = await harness($, on, { guide: guideOf([item()]), pane: panePayload() }, { env: {} })
+  expect(w.reads.filter(r => r.startsWith('/.abofles'))).toEqual([])
+  const band = await mountBand($, 'desktop')
+  await band.unmount()
+  expect(w.reads.filter(r => r.startsWith('/.abofles'))).toEqual([])
+})
+
+test('shortPath: a Windows path under home reads as ~/… with /, without case; a Unix path as before', () => {
+  expect(shortPath('C:\\Users\\me\\.claude\\CLAUDE.md', '', 'C:\\Users\\me')).toBe('~/.claude/CLAUDE.md')
+  expect(shortPath('c:\\users\\ME\\.claude\\CLAUDE.md', '', 'C:\\Users\\me\\')).toBe('~/.claude/CLAUDE.md')
+  expect(shortPath('C:\\proj\\CLAUDE.md', 'C:\\proj', 'C:\\Users\\me')).toBe('CLAUDE.md')
+  expect(shortPath('/home/.claude/CLAUDE.md', '/proj', '/home')).toBe('~/.claude/CLAUDE.md')
+  expect(shortPath('/proj/CLAUDE.md', '/proj', '/home')).toBe('CLAUDE.md')
+  expect(shortPath('/homework/CLAUDE.md', '', '/home')).toBe('/homework/CLAUDE.md')
+  expect(shortPath('/home/notes\\v2.md', '', '/home')).toBe('~/notes\\v2.md')
 })
 
 test('Use, Copy, Re-check, Show and Undo work inside the pane (no Hide)', async ($, on) => {

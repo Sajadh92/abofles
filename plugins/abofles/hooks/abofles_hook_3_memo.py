@@ -527,7 +527,7 @@ def split_items(text):
 
 
 def field_lines(tag, items):
-    """`- \`tag\` → one item` when there is one; the tag alone and one indented sub-bullet per item when there are more."""
+    r"""`- \`tag\` → one item` when there is one; the tag alone and one indented sub-bullet per item when there are more."""
     items = [x for x in items if x]
     if not items:
         return []

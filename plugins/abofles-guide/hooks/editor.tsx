@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Pane, PaneOverrideKey, PaneOverrides } from '../types'
 import { chipSvg, overridesBlocks } from './html'
 import { GLYPH, applyOverrides, buttonRow, card, glyph, hasSvg, htmlSection, emptyPic, paneW, pic, heavyRule, ruled, type Look, claimSave, getPaneDraft, getPaneSaving, plain, refresh, releaseSave, setFold, setPaneView, updatePaneDraft } from './shared'
-import { plural } from './shared'
+import { homeDir, plural } from './shared'
 import type { Folds, IconName, SvgUi, Ui } from './shared'
 
 // The overrides of the Abo Fles pane, in two places. On the pane's main page, a short card: the values a file sets, each with what
@@ -172,10 +172,23 @@ export function askText(files: Record<Scope, string>, ov: PaneOverrides, d: Draf
     .join(' ')
 }
 
-// A path as the card shows it: relative to the project, or with ~ for the home folder.
-function shortPath(path: string, root: string, home: string): string {
-  if (root && path.startsWith(`${root}/`)) return path.slice(root.length + 1)
-  if (home && path.startsWith(`${home}/`)) return `~${path.slice(home.length)}`
+// A path as the card shows it: relative to the project, or with ~ for the home folder. Windows paths (C:\… or \\server\…)
+// read with / and compare without case; POSIX paths keep every character, a \ in a file name too.
+export function shortPath(path: string, root: string, home: string): string {
+  const win = (s: string) => /^[A-Za-z]:[\\/]/.test(s) || /^\\\\/.test(s)
+  const slash = (s: string) => (win(s) ? s.replace(/\\/g, '/') : s).replace(/\/+$/, '')
+  const p = slash(path)
+  const under = (base: string) => {
+    const b = slash(base)
+    if (!b) return null
+    const fold = win(base)
+    const head = p.slice(0, b.length + 1)
+    return (fold ? head.toLowerCase() === `${b}/`.toLowerCase() : head === `${b}/`) ? p.slice(b.length) : null
+  }
+  const inRoot = under(root)
+  if (inRoot !== null) return inRoot.slice(1)
+  const inHome = under(home)
+  if (inHome !== null) return `~${inHome}`
   return path
 }
 
@@ -401,7 +414,7 @@ function field($: EngineInterface, ui: Ui, look: Look, k: PaneOverrideKey, d: Dr
 // What the page and the short card both need: the draft, the file names, the counts.
 async function editorState($: EngineInterface, p: Pane, ov: PaneOverrides) {
   const d = (await getPaneDraft($)) ?? {}
-  const home = (await $.env.get('HOME')) ?? ''
+  const home = await homeDir($)
   const scope = scopeOf(d)
   const files = { project: shortPath(ov.files.project, p.root, home) || 'CLAUDE.md', user: shortPath(ov.files.user, p.root, home) || '~/.claude/CLAUDE.md' }
   return { d, scope, files, home, dirty: dirtyCount(ov, d) }

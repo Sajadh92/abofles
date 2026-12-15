@@ -2,6 +2,13 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.17.3 · abofles-guide 0.19.2 — 2026-12-15
+
+- abofles-guide: **the pane and the 🧭 band work on Windows.** The Claude desktop app on Windows runs plugins with no `HOME`, or an empty one. The pane looked for its state file under `/.abofles/state`, found nothing, and showed only Home, Running and Overrides. Now it finds your home folder the way Python does: `USERPROFILE` on Windows, else `HOME`, else `HOMEDRIVE` + `HOMEPATH`. Guide, Resume, Decisions, Agents and the band are back. The Overrides editor also shortens Windows paths to `~/…`.
+- abofles: **the Python launcher is quiet on Windows.** `scripts/py` falls back to `USERPROFILE` when `HOME` is missing, so it keeps its one cache file and no longer prints an error and looks for Python again on every hook. With no home folder at all it skips the cache.
+- abofles: **an empty `ABOFLES_STATE_DIR` or `ABOFLES_LEDGER_DIR` counts as unset**, in the hooks and in the pane alike, so both read the same folder.
+- abofles: no `SyntaxWarning` on Python 3.12 and later: two docstrings had escapes Python will refuse one day. The README says that `~` means `%USERPROFILE%` on Windows.
+
 ## abofles 2.17.2 · abofles-guide 0.19.1 — 2026-12-14
 
 - abofles, abofles-guide: **ready for the Claude plugin directory checks.** Both plugins now pass `claude plugin validate --profile directory --strict`. Each `plugin.json` names its privacy policy (`privacyPolicyUrl`, https://abofles.com/privacy/) and every host it can reach (`network.hosts`), and each README has a **Data and privacy** section: what stays on your machine, and the few requests that leave it.

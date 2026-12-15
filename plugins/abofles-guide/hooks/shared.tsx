@@ -920,9 +920,27 @@ let lastParsed: unknown = null
 // A read that finds no file throws `NoState`; a file that is not JSON throws the parser's SyntaxError.
 class NoState extends Error {}
 
+// The home folder. The Windows desktop app runs the hooks and this mod with HOME unset or "", so a Windows USERPROFILE
+// (C:\… or \\server\…) comes first, then HOME, then HOMEDRIVE+HOMEPATH. '' when there is none.
+// A Git Bash HOME (/c/…) yields to HOMEDRIVE+HOMEPATH, as Python's ntpath.expanduser does.
+// With HOME unset on macOS or Linux this reads nothing, while Python falls back to the passwd entry: accepted, a host always sets HOME there.
+// Each name is a literal call: a `$.env.get` with a variable name stops the module loading.
+export async function homeDir($: EngineInterface): Promise<string> {
+  const profile = (await $.env.get('USERPROFILE')) || ''
+  if (/^([A-Za-z]:[\\/]|\\\\)/.test(profile)) return profile
+  const home = (await $.env.get('HOME')) || ''
+  const drive = (await $.env.get('HOMEDRIVE')) || ''
+  const hpath = (await $.env.get('HOMEPATH')) || ''
+  if (home && !/^\/[a-zA-Z]\//.test(home)) return home
+  if (drive && hpath) return `${drive}${hpath}`
+  if (home) return home
+  return profile
+}
+
 async function sessionState($: EngineInterface): Promise<Record<string, unknown>> {
-  const home = (await $.env.get('HOME')) ?? ''
-  const dir = (await $.env.get('ABOFLES_STATE_DIR')) ?? `${home}/.abofles/state`
+  const home = await homeDir($)
+  const dir = (await $.env.get('ABOFLES_STATE_DIR')) || (home ? `${home}/.abofles/state` : '')
+  if (!dir) throw new NoState('no home folder') // never read /.abofles/state
   let text: string
   const path = `${dir}/${await $.session.id()}.json`
   try {
