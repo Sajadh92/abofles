@@ -43,6 +43,33 @@ def is_gate_question(questions):
     return not any(re.search(r"[?؟]", x) for x in [str(q.get("header") or "")] + [f"{o.get('label') or ''} {o.get('description') or ''}" for o in opts])
 
 
+FWF_MARK = "Abo Fles Fable workflow"  # the words the Fable workflow offer carries (FWF_OFFER_NOTE)
+FWF_LABELS = ("Fable workflow", "Everything on Fable", "Fable only where I asked")  # its options, in this order; the answer -> fable_wf state on / all / no
+FWF_STATES = ("on", "all", "no")
+
+
+def is_fwf_question(questions):
+    """The Fable workflow offer itself: one question carrying FWF_MARK, its options only FWF_LABELS, no second ask in it (one `?` at most in its
+    text, none in a header or option) — never the mark carrying another question."""
+    if len(questions or []) != 1:
+        return False
+    q = questions[0] or {}
+    t = str(q.get("question") or "")
+    opts = [o if isinstance(o, dict) else {"label": str(o or "")} for o in q.get("options") or []]
+    if FWF_MARK.lower() not in t.lower() or not opts or len(re.findall(r"[?؟]", t)) > 1:
+        return False
+    labels = [l.lower() for l in FWF_LABELS]
+    if any(str(o.get("label") or "").strip().lower().rstrip(".") not in labels for o in opts):
+        return False
+    return not any(re.search(r"[?؟]", x) for x in [str(q.get("header") or "")] + [f"{o.get('label') or ''} {o.get('description') or ''}" for o in opts])
+
+
+def fwf_answer(answer):
+    """The fable_wf state an answer to the offer records: on, all, or no (any other answer: the user did not take the workflow)."""
+    a = str(answer or "").strip().lower()
+    return next((v for l, v in zip(FWF_LABELS, FWF_STATES) if a.startswith(l.lower())), "no")
+
+
 def mode_of(st):
     return "orchestrator" if (st.get("main_model") or "opus") in ("opus", "fable") else "worker"
 
@@ -360,7 +387,7 @@ def unlock_live(st, rows, now=None):
 
 
 LOOP_GUARD = 3  # rounds with no word from the user before the hook stops a loop (`- Loop guard = N | off`)
-CHECK_WORDS = ("Verify",) + tuple(REVIEW_SIDES.values())  # the sides whose FAIL sends the work back for another round
+CHECK_WORDS = ("Verify", "Approve") + tuple(REVIEW_SIDES.values())  # the sides whose FAIL sends the work back for another round (Approve: the Fable workflow's)
 
 
 def loop_limit(cwd):
@@ -468,12 +495,13 @@ def qgate(data):
         low = budget_low(root, st)  # the guide invites "raise it?" here: the plugin's own question, not a code decision (DCMP 2026-11-05)
         budget_q = (low or time.time() - st.get("budget_ask_ts", 0) < BUDGET_ASK_WINDOW) and budget_question(qitems)
         gate_q = is_gate_question(qitems) and (gate_needed(root, st) or low)  # the agent gate question: only while the gate is unanswered this session (or reset by `/abofles:agents ask`), and only the gate's own question
+        fwf_q = is_fwf_question(qitems) and (st.get("fable_wf") or {}).get("state") == "offered"  # the Fable workflow offer: only while it is open, and only its own question
         loop_q = bool(st.get("loop_stop")) or bool(loop_tripped(st, loop_limit(root), None, None))  # the loop guard stopped (or would stop) the work: this question goes to the user with no Judge
-        if gate_q or questions_setting(root) == "off" or fast_minor or budget_q or loop_q:
+        if gate_q or fwf_q or questions_setting(root) == "off" or fast_minor or budget_q or loop_q:
             loop_reset(st)  # the user is reached: the loop counts start over
             if budget_q:
                 st.pop("budget_ask_ts", None)  # one question per deny
-            if not (gate_q or budget_q):  # the plugin's own questions are never a judged round a later re-ask could ride on
+            if not (gate_q or budget_q or fwf_q):  # the plugin's own questions are never a judged round a later re-ask could ride on
                 st["asked"] = (asked + [question_line(q) for q in qlist])[-12:]
                 st["asked_full"] = ((st.get("asked_full") or []) + [question_full(q) for q in qitems])[-12:]
             save_state(sid, st)
@@ -1328,7 +1356,7 @@ def cap_deny(cap):
     return f"Abo Fles (ابو فليس): {cap} background agent{'s are' if cap != 1 else ' is'} already running (Parallel = {cap}). Wait for one, or raise `Parallel`."
 
 
-SIDE_EMOJI = {"Read": "🔍", "Analyse": "🧠", "Plan": "📐", "Work": "🛠️", "Git": "🌿", "Scrum": "📋", "Verify": "✅", "Judge": "⚖️", "Explain": "💬",
+SIDE_EMOJI = {"Read": "🔍", "Analyse": "🧠", "Plan": "📐", "Work": "🛠️", "Git": "🌿", "Scrum": "📋", "Verify": "✅", "Approve": "🏁", "Judge": "⚖️", "Explain": "💬",
               "Security": "🛡️", "Finance": "💰", "Compliance": "📜", "Tester": "🧪", "QA": "🎯", "UIUX": "🎨", "Clean": "🧹", "DBA": "🗄️",
               "Ops": "⚙️", "Perf": "⚡", "Data": "📊", "Design": "🖌️", "Marketing": "📣"}  # SKILL.md rule 2
 
@@ -1379,24 +1407,37 @@ def route_user_mod(ti):
 ROUTE_WHY_MODS = ("User", "Scope", "Project Override", "Fallback", "User Cap")  # the modifiers that say why a call is off its cell
 
 
-def route_cell_note(ti, cwd, granted=False):
+def route_mod_named(ti, *names):
+    """True when the prompt header carries one of these modifiers (`Fallback: Opus Unavailable`, `Scope −1`)."""
+    return any(m.split(":")[0].split(" −")[0].split(" -")[0].strip() in names for m in route_mods(ti))
+
+
+def route_cell_note(ti, cwd, granted=False, wf_model=None):
     """(extra modifiers, note) for the route line hand-out from the topic's cell (route_cell): `Project Override` when the project's
     `Topic / Side` line set the cell and the call runs it; a note when the call runs off the cell and its header names no modifier that
     says why — the hook cannot know what the user asked, so the model adds it. `granted`: the user asked for Fable (fable_granted), so the modifier is
-    known: `User: Fable 5.2`, unless the header names a `User:` already. ((), None) when the cell is unknown."""
+    known: `User: Fable 5.2`, unless the header names a `User:` already. `wf_model`: the model the Fable workflow gives this side; a call on it
+    gets `Fable Workflow` and no model note — its effort is still the cell's. ((), None) when the cell is unknown."""
+    model, effort = str(ti.get("model") or "").lower(), str(ti.get("effort") or "").lower()
+    if wf_model and model == wf_model:
+        rc = route_cell(ti, cwd)
+        ce = ((rc[0].split("·") + [""])[1].strip().lower()) if rc else ""
+        if not ce or effort == ce or route_mod_named(ti, *ROUTE_WHY_MODS):
+            return ("Fable Workflow",), None
+        return ("Fable Workflow",), (f"this call runs {label(model, effort)}; the Fable workflow changes the model only, the cell's effort is {EFFORT_LABEL.get(ce, ce)}: "
+                                     "start it at that effort, or add the modifier that says why after the tier (`User: <what the user asked>`, `Scope −1`)")
     if granted:
         return (() if route_user_mod(ti) else (f"User: {label('fable')}",)), None
     rc = route_cell(ti, cwd)
     if not rc:
         return (), None
     cell, src = rc
-    model, effort = str(ti.get("model") or "").lower(), str(ti.get("effort") or "").lower()
     cm, ce = (cell.split("·") + [""])[:2]
     cm, ce = cm.strip().lower(), ce.strip().lower()
     on_cell = model == cm and (not ce or effort == ce)
     if on_cell:
         return (("Project Override",) if src == "project" else ()), None
-    if any(m.split(":")[0].split(" −")[0].split(" -")[0].strip() in ROUTE_WHY_MODS for m in route_mods(ti)):
+    if route_mod_named(ti, *ROUTE_WHY_MODS):
         return (), None
     return (), (f"this call runs {label(model, effort)}, the cell is {label(cm, ce) if ce else label(cm)}: add the modifier that says why after the tier "
                 "(`User: <what the user asked>`, `Scope −1`, `Project Override`, `Fallback: <Model> Unavailable`)")
@@ -1468,9 +1509,16 @@ BATCH_HINT = ("A mechanical change across many files (a rename, a migration, one
               "it splits the change into parts that run at once in worktrees, the user starts it (`Batch hint`).")
 
 
-def workflow_hint(tier):
-    """The SKILL Step 1½ workflow line with the tier and its `change` steps filled in; the model names the intent."""
-    steps = (workflow_table().get("change") or {}).get(str(tier or 2)) or []
+def workflow_hint(tier, fable=False):
+    """The SKILL Step 1½ workflow line with the tier and its `change` steps filled in; the model names the intent. `fable`: the Fable workflow is on —
+    the steps of a change carry their workflow model and end with Approve (Fable)."""
+    wf = workflow_table()
+    steps = (wf.get("change") or {}).get(str(tier or 2)) or []
+    if fable:
+        fw = wf.get("fable_workflow") or {}
+        ap = fw.get("approve_tiers") or [1, 2, 3, 4]
+        steps = [f"{s} ({(fable_wf_model(s) or '?').capitalize()})" for s in steps] + ([f"Approve ({(fable_wf_model('Approve') or 'fable').capitalize()})"] if (tier or 2) in ap else [])
+        return f"🧭 Workflow · <intent> · {tier_name(tier)} · Fable → " + " → ".join(steps)
     return f"🧭 Workflow · <intent> · {tier_name(tier)} → <steps>" + (f" (a change at this tier: {' → '.join(steps)})" if steps else "")
 
 
@@ -1498,7 +1546,7 @@ def pre(data):
         stc = load_state(data.get("session_id", ""))
         if close_agent_mode(project_root(data, stc)) == "off":
             deny("abofles: Close agent = off — the close check runs without the agent: skip it and show the stored verdict (memo.py close-check).")
-        if model != "sonnet" or effort not in CLOSE_AGENT_EFFORTS:  # before abofles:skip, like the memo agent: its cell is the plugin's, never the prompt's
+        if not (model == "sonnet" or model == "fable" and fable_granted(data, stype, "Verify")) or effort not in CLOSE_AGENT_EFFORTS:  # before abofles:skip, like the memo agent: its cell is the plugin's, never the prompt's (the user's Fable request passes)
             deny(f"abofles: the close agent runs at {label('sonnet', 'medium')} (or Low): model sonnet, effort medium.")
         cl = stc.get("close") if isinstance(stc.get("close"), dict) else None
         if (parse_header(prompt)[0] or "").strip().lower() != "close check" or not cl or (cl.get("turn_ts") or 0) != (stc.get("turn_ts") or 0):
@@ -1523,13 +1571,23 @@ def pre(data):
     if effort not in EFFORTS:
         problems.append(f"effort={effort or 'missing'} (need one of low|medium|high|xhigh|max)")
     own_type = stype.split(":")[-1].startswith("abofles-")  # an abofles agent type is its own side; any other type takes the side from its header
-    fable_off = model == "fable" and (any(s in stype for s in NO_FABLE) if own_type else hside not in ("Analyse", "Plan"))  # rule 4: no header names no Fable side
-    fable_user = fable_off and fable_granted(data, stype, hside)  # the user named Fable in their own message (Fable by request)
+    side_w = (side_of(stype, prompt)[1] if own_type else hside) or ""
+    side_w = "" if side_w == "?" else side_w
+    wf = False if is_memo or is_gate_agent(stype, prompt) else fable_wf_now(data)  # the Fable workflow runs this task
+    fable_off = model == "fable" and (any(s in stype for s in NO_FABLE) if own_type else hside not in ("Analyse", "Plan", "Approve"))  # rule 4: no header names no Fable side
+    fable_user = fable_off and fable_granted(data, stype, hside)  # the user named Fable in their own message (Fable by request): every side their work uses
     if fable_off and not fable_user:
         what = stype if own_type else f"the {hside} side" if hside else (stype or "this agent") + " with no abofles header"
         problems.append(f"fable is only for the Analyse and Plan sides; {what} is not one"
-                        + " (a Work, Verify or reviewer agent may run it once the user names Fable in their own message: `Fable by request`)"
+                        + " (any agent of the work may run it once the user names Fable in their own message: `Fable by request`)"
                         + ("" if own_type or hside else " (name the side in the header `abofles: <Topic> / Analyse · T<n>`, or start the prompt with `abofles:skip`)"))
+    approve_user = False
+    if side_w == "Approve":  # the Fable workflow's final check: only in that workflow, or on the user's own Fable request
+        approve_user = not wf and fable_granted(data, stype, "Approve")
+        if not (wf or approve_user):
+            problems.append("the Approve agent runs only in the Fable workflow (`Fable workflow`), or once the user asked for Fable in their own message")
+    wf_model = fable_wf_model(side_w) if wf and side_w else None
+    advice_model = wf_model or (fable_wf_model("Approve") if approve_user else None)  # a step off its workflow model, Approve too: advice, never a deny
     if problems:
         deny(
             "Abo Fles (ابو فليس) blocked this agent: " + "; ".join(problems)
@@ -1620,13 +1678,13 @@ def pre(data):
         printed = "" if is_memo else route_printed(msg_texts + said, route_side(ti), parse_header(prompt)[0])
         if not is_memo and not printed:  # printed already (this message, or since the last agent): no note
             try:
-                extra, rl_why = route_cell_note(ti, cwd, granted=fable_user)
+                extra, rl_why = route_cell_note(ti, cwd, granted=fable_user or approve_user and model == "fable", wf_model=wf_model)
             except Exception:
                 extra, rl_why = (), None
             rl = route_line(ti, tier or st.get("task_tier_max"), parallel=msg_agents > 1, extra=extra)
         if not over_budget and not over_cap and not is_q and work_spawns(st) == 0 and not st.get("inflight"):
             if not any("🧭 Workflow" in t for t in said):
-                wl = workflow_hint(tier or st.get("task_tier_max") or 2)  # the task's first work agent: the workflow line was missing on 143 of 160 tasks
+                wl = workflow_hint(tier or st.get("task_tier_max") or 2, fable=wf)  # the task's first work agent: the workflow line was missing on 143 of 160 tasks
             if not mid:
                 st.pop("review_missing", None)  # a new task begins: the last task's missing reviewers are history (a mid-turn close just raised them: keep)
                 st.pop("ultra_hint", None)  # and so is the last task's deep-review offer
@@ -1662,10 +1720,13 @@ def pre(data):
     lines = [x for x in (f"print the workflow line first, intent filled in, unless this message already shows it: {wl}" if wl else None, f"print this route line now, unless this message already shows it: {rl}" + (f" — {rl_why}" if rl_why else "") if rl else None,
                          f"new task — print this line next, exactly: `{show_ml}`" if show_ml else None, pm) if x]
     msgs = [m for m in (raise_note, en, ("abofles: " + "\n".join(lines)) if lines else None) if m]
-    asked = fable_user or route_user_mod(ti) or bool(re.search(r"·\s*user\s*:", printed))  # the user asked for this setting: no off-cell note
+    asked = fable_user or approve_user or bool(wf_model and model == wf_model) or route_user_mod(ti) or bool(re.search(r"·\s*user\s*:", printed))  # the user (or the Fable workflow) asked for this setting: no off-cell note
     tn = None if is_memo else topic_note(ti, cwd, sid, user=asked)  # "Memo Upkeep" is no routing topic
     if tn:
         msgs.append(tn)
+    if advice_model and model != advice_model and not route_mod_named(ti, "Fallback", "Scope"):  # advice only: the user's request passes every block
+        msgs.append(f"abofles: Fable workflow — {side_w} runs {label(advice_model)} in it; this call runs {label(model, effort)}. Advice only: keep it when the user asked for it "
+                    f"(`User: …` modifier), else start it on {advice_model} at the cell's effort.")
     if pc_note:
         msgs.append(pc_note)
     if msgs:
@@ -1822,11 +1883,13 @@ def fable_hear(st, text, ts):
     g = st.get("fable_user")
     if isinstance(g, dict) and (g.get("ts") or 0) <= (st.get("fable_end") or 0) < ts:
         st.pop("fable_user", None)
+        st.pop("fable_wf", None)  # the Fable workflow ends with the request it was offered on
     asked = fable_asked(text)
     if asked:
         st["fable_user"] = {"ts": ts}
     elif asked is False:
         st.pop("fable_user", None)
+        st.pop("fable_wf", None)
 
 
 FABLE_SCAN_MAX = 8_000_000  # bytes of the transcript one fable_sync reads at most (the newest)
@@ -1865,15 +1928,63 @@ def fable_sync(st, tp):
         pass
 
 
-FABLE_REQUEST_TYPES = ("abofles-worker", "abofles-verifier") + tuple(f"abofles-{k}" for k in REVIEW_SIDES)  # the agents the user may ask to run on Fable
-FABLE_REQUEST_SIDES = ("Work", "Verify") + tuple(REVIEW_SIDES.values())  # the same by the header's side, on any other agent type
+# The agents the user may ask to run on Fable: every agent their work uses (the user's request passes every setting and block of the plugin).
+# Only the background memo agent keeps its fixed cell (Haiku · Low); `Fable by request = off` is the owner's own switch.
+FABLE_REQUEST_TYPES = NO_FABLE + ("abofles-analyst", "abofles-planner", "abofles-approver")
+FABLE_REQUEST_SIDES = ("Read", "Analyse", "Plan", "Work", "Git", "Scrum", "Verify", "Approve", "Judge", "Explain", "Session") + tuple(REVIEW_SIDES.values())  # the same by the header's side, on any other agent type
+
+
+def fable_live(data, st):
+    """True when the user's Fable request stands in this state. What the user typed while a turn ran is heard first (not for an agent's own call); a
+    request of the session's first prompt, made before the session's role was known, is dropped once the app's record says a session wrote that
+    prompt. Call under the state lock; the caller saves."""
+    sid = data.get("session_id", "")
+    if not in_subagent(data):
+        fable_sync(st, data.get("transcript_path") or st.get("transcript_path") or "")
+    if isinstance(st.get("fable_user"), dict) and st["fable_user"].get("first"):  # asked in the first prompt, before the session's role was known
+        st.pop("session_role_at", None)  # ask the app's record now, whenever it was last asked
+        if is_sub_session(st, sid):
+            st.pop("fable_user")  # the parent session wrote that prompt
+            st.pop("fable_wf", None)
+        elif st.get("session_role"):
+            st["fable_user"].pop("first")
+    return isinstance(st.get("fable_user"), dict)
+
+
+def fable_wf_on(st, cwd):
+    """True when the Fable workflow runs this task: `Fable workflow = off` never; it needs the user's Fable request; `on` then always; `suggest`
+    once the user took the offer (st fable_wf state "on"; "all" = everything on Fable, no workflow). `Fable by request = off`: never."""
+    mode = select_override(cwd, "Fable workflow")
+    if mode == "off" or not isinstance(st.get("fable_user"), dict) or not hint_on(cwd, "Fable by request"):  # the owner's switch off: no workflow either
+        return False
+    if mode == "on":
+        return True
+    wf = st.get("fable_wf")
+    return isinstance(wf, dict) and wf.get("state") == "on"
+
+
+def fable_wf_now(data):
+    """fable_live and fable_wf_on for an Agent call, under the state lock: True when the Fable workflow runs this call's task. Any error: False."""
+    sid = data.get("session_id", "")
+    try:
+        cwd = project_root(data, load_state(sid))
+        if select_override(cwd, "Fable workflow") == "off" or not hint_on(cwd, "Fable by request"):
+            return False  # switched off: no transcript read, no state write
+        with state_lock(sid):
+            st = load_state(sid)
+            on = fable_live(data, st) and fable_wf_on(st, project_root(data, st))
+            if st:
+                save_state(sid, st)
+            return on
+    except Exception:
+        return False
 
 
 def fable_granted(data, stype, hside):
-    """True when the user asked for Fable in their own message (`Fable by request = on`) and this agent is a Work, Verify or reviewer agent. The
-    grant only permits Fable: the model and the effort stay the call's."""
+    """True when the user asked for Fable in their own message (`Fable by request = on`) and this agent is one their work uses (any side; never the
+    memo agent). The grant only permits Fable: the model and the effort stay the call's."""
     name = (stype or "").split(":")[-1]
-    if not (name in FABLE_REQUEST_TYPES if name.startswith("abofles-") else hside in FABLE_REQUEST_SIDES):
+    if is_memo_agent(stype) or not (name in FABLE_REQUEST_TYPES if name.startswith("abofles-") else not hside or hside in FABLE_REQUEST_SIDES):  # another type with no header: any agent of the work
         return False
     sid = data.get("session_id", "")
     try:
@@ -1881,17 +1992,18 @@ def fable_granted(data, stype, hside):
             st = load_state(sid)
             if not hint_on(project_root(data, st), "Fable by request"):
                 return False
-            if not in_subagent(data):
-                fable_sync(st, data.get("transcript_path") or st.get("transcript_path") or "")
-            if isinstance(st.get("fable_user"), dict) and st["fable_user"].get("first"):  # asked in the first prompt, before the session's role was known
-                st.pop("session_role_at", None)  # ask the app's record now, whenever it was last asked
-                if is_sub_session(st, sid):
-                    st.pop("fable_user")  # the parent session wrote that prompt
-                elif st.get("session_role"):
-                    st["fable_user"].pop("first")
+            live = fable_live(data, st)
             if st:
                 save_state(sid, st)
-            return isinstance(st.get("fable_user"), dict)
+            return live
+    except Exception:
+        return False
+
+
+def fable_grant_live(st, cwd):
+    """The user's Fable request stands and `Fable by request` is on — for a gate that holds the state already (start_session, the guide)."""
+    try:
+        return isinstance(st.get("fable_user"), dict) and hint_on(cwd, "Fable by request")
     except Exception:
         return False
 
@@ -1950,8 +2062,9 @@ def route_cell(ti, cwd, wf=None):
     """(cell `model·effort`, source) of an Agent call's topic and side at its tier — source `project` when the project's `Topic / Side` line
     set it, else topic_cells' (`topic` / `base`) — or None: no header topic in the index, or a side with no matrix cell (gate, reviewer)."""
     topic, side, tier = parse_header(ti.get("prompt") or "")
-    if not topic or side not in ("Read", "Analyse", "Plan", "Work", "Git", "Scrum", "Verify"):
+    if not topic or side not in ("Read", "Analyse", "Plan", "Work", "Git", "Scrum", "Verify", "Approve"):
         return None
+    side = "Analyse" if side == "Approve" else side  # the Fable workflow's Approve takes the topic's Analyse cell (its effort)
     wf = wf or workflow_table()
     info = (wf.get("topics") or {}).get(topic)
     if not info:

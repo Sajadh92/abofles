@@ -1,6 +1,6 @@
 # Agent details: background agents, fallback agents, re-verify
 
-Read when starting an agent in the background, when a model is unavailable, when the abofles agents are missing, or after a verifier FAIL.
+Read when starting an agent in the background, when a model is unavailable, when the abofles agents are missing, or after a verifier FAIL, and for the Approve agent of the Fable workflow.
 
 9. **Model not available** (the agent fails with a model-access or permission error): restart one step down at the next effort up — `fable` → `opus·xhigh`, `opus` → `sonnet·xhigh`, `sonnet` → `haiku·high`. Say so in the route line with the modifier ` · Fallback: Fable 5.2 Unavailable`. Never retry the same model.
 
@@ -11,3 +11,5 @@ Read when starting an agent in the background, when a model is unavailable, when
 If the abofles agents are not available (skill copied without the plugin), fall back to `Explore` for Read, `Plan` for Plan, `general-purpose` for Analyse/Work/Verify, and paste the reply format from `agents/<side>.md` into the prompt. Always pass `model` and `effort`.
 
 **After a verifier FAIL** (Step 4): a known fix of ≤ 3 tool calls is applied by the main session (rule 7). Then re-verify **only the failed criterion**: run its command in the main session, or start Verify at −1 effort with that one criterion. A full re-verify at the original setting is only for a fix that touched more than the failed criterion.
+
+**Approve agent (Fable workflow).** While the Fable workflow is on (`Fable workflow = on`, or the user picked it at the `suggest` question), or when the user asked for Fable, 🏁 `Approve` runs last, after Verify and the reviewers pass, at every tier: `abofles:abofles-approver`, model `fable`, effort = the topic's Analyse cell effort, line cap = the Verify cell cap; route line modifier `Fable Workflow`. It reads the diff and the replies, edits nothing, and opens with `STATUS`/`CONFIDENCE` plus `VERDICT: PASS | FAIL`; a FAIL goes back to Work and counts toward the loop guard like a verifier FAIL. With the workflow off and no Fable request it does not run. The workflow suggests models only; it never blocks a call, and a Fable request beats it. A task closed without it writes `Approve skipped: <reason>` in the receipt's `workflow` line.

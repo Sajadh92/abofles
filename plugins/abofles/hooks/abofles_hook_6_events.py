@@ -946,7 +946,7 @@ def prompt(data):
     if in_subagent(data):
         return
     sid = data.get("session_id", "")
-    rn = bn = mn = None
+    rn = bn = mn = fn = None
     try:
         st0 = load_state(sid)
         c0 = st0.get("close")
@@ -1002,6 +1002,10 @@ def prompt(data):
             if not st.get("spawns_since_receipt"):
                 st["connector_free"] = 0  # a new ask with no open task: its first fetch-by-key reads are free again
                 st["guard_task_warned"] = False  # ... and the direct-read guard may speak once in it
+        try:  # a live Fable request with no offer yet (given by this prompt, or typed while the last turn ran): offer the workflow (suggest) or say it is on (on)
+            fn = fwf_prompt_note(cwd, st, data=data, first=first)
+        except Exception:
+            fn = None
         un = None
         try:  # the User prompt checkup is advice: any error is swallowed; it never blocks (a block erases the user's message)
             if not notification and select_override(cwd, "User prompt checkup") != "off":
@@ -1042,9 +1046,36 @@ def prompt(data):
             if not open_q and not st.get("receipt_owed") and memo_offer_claim(cwd):  # nor a Stop-hook demand; the claim records the offer first:
                 mn = memo_agent_note(cwd, sid)  # ignored or not, the line is printed once per window per project, however many sessions prompt at once
         save_state(sid, st)
-    msg = "\n\n".join(m for m in (en, rn, inote, gn, bn, mn, pa, un) if m)
+    msg = "\n\n".join(m for m in (en, rn, inote, gn, bn, mn, pa, un, fn) if m)
     if msg:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": msg}}))
+
+
+FWF_ROLES = "Read on Sonnet · Analyse and Plan on Fable · Work, Verify and the reviewers (Tester too) on Opus · Approve on Fable before the receipt"
+FWF_OFFER_NOTE = (f"abofles: the user asked for Fable. Before the next agent, ask them once with AskUserQuestion: one question that starts with `{FWF_MARK}` "
+                  f"and names the workflow in one line ({FWF_ROLES}; every agent keeps its cell's effort), options in this order — `{FWF_LABELS[0]}`, "
+                  f"`{FWF_LABELS[1]}`, `{FWF_LABELS[2]}`. The question gate lets it through with no Judge; the hook records the answer. Then go on with the task.")
+FWF_ON_NOTE = (f"abofles: Fable workflow on for this task (`Fable workflow = on`): {FWF_ROLES}; every agent keeps its cell's effort, only the model changes. "
+               "The last check before the receipt is the Approve agent: abofles:abofles-approver, header `abofles: <Topic> / Approve · T<n>`.")
+
+
+def fwf_prompt_note(cwd, st, data=None, first=False):
+    """The Fable workflow note of a prompt hook while the user's Fable request stands and has no offer yet (st fable_wf missing; the request newer
+    than the last receipt) — given by this prompt, or typed while the last turn ran (fable_sync): `Fable workflow = suggest` -> the offer (st fable_wf
+    "offered"); on -> the workflow is on (no question); off, `Fable by request = off`, or a request already offered or answered -> None. A request of
+    the session's first prompt (`first`) waits while the session's role is unknown (a sub session's brief is the parent's text); a later prompt resolves
+    it (fable_live) and offers. Call under the state lock."""
+    g = st.get("fable_user")
+    if not isinstance(g, dict) or st.get("fable_wf") or (g.get("ts") or 0) <= (st.get("fable_end") or 0):
+        return None
+    mode = select_override(cwd, "Fable workflow")
+    if mode == "off" or not hint_on(cwd, "Fable by request"):  # the owner's switch off: no offer, no workflow
+        return None
+    if g.get("first"):
+        if first or data is None or not fable_live(data, st):  # not the first prompt: ask the app's record now; a sub session's drops the request
+            return None
+    st["fable_wf"] = {"state": "offered" if mode == "suggest" else "on", "ts": int(time.time())}
+    return FWF_OFFER_NOTE if mode == "suggest" else FWF_ON_NOTE
 
 
 def background_running(session_id, ended=()):
@@ -1185,6 +1216,46 @@ def review_gap(cwd, st, sid, text):
     return {"tier": tier, "required": required, "done": done, "skipped": skipped, "missing": missing, "mode": mode, "block": block, "topics": topics}
 
 
+def approve_gap(cwd, st, sid, text):
+    """The Fable workflow's Approve step at a receipt: {"tier", "topic"} when the workflow runs this task (fable_wf_on), a Work agent ran in it,
+    its newest Approve agent did not PASS (or none ran), and the receipt's `workflow` line names no `Approve skipped: <reason>`; else None."""
+    try:
+        if not fable_wf_on(st, cwd):
+            return None
+    except Exception:
+        return None
+    n = st.get("spawns_since_receipt", 0) or 0
+    if not n:
+        return None
+    spawned = [r for r in ledger_rows(sid) if not r.get("memo") and not r.get("skip") and not r.get("close") and r.get("side") != "Session"]
+    rows = [r for r in spawned[-n:] if not row_gate(r)]
+    work = [r for r in rows if r.get("side") == "Work"]
+    if not work:
+        return None
+    tier = max(r.get("tier") or topic_tier(cwd, r.get("topic") or "") or 0 for r in work) or 2
+    tiers = (workflow_table().get("fable_workflow") or {}).get("approve_tiers") or [1, 2, 3, 4]
+    approves = [r for r in rows if r.get("side") == "Approve"]
+    if tier not in tiers or approves and approves[-1].get("verdict") == "PASS":
+        return None
+    if re.search(r"\bApprove" + SKIP_TAIL, receipt_workflow(text), re.I):
+        return None
+    return {"tier": tier, "topic": work[-1].get("topic") or "its topic"}
+
+
+def approve_gate_text(cwd, gap):
+    """The refusal of a Fable workflow receipt with no Approve PASS: the agent, its header, model and effort (the topic's Analyse cell), its cap (the
+    Verify cap) and the skip form."""
+    topic, tier = gap["topic"], gap["tier"]
+    rc = route_cell({"prompt": f"abofles: {topic} / Approve · T{tier}"}, cwd)
+    effort = (rc[0].split("·") + [""])[1].strip().lower() if rc else ""
+    effort = effort if effort in EFFORT_LABEL else "medium"
+    cap = ((workflow_table().get("caps") or {}).get(str(tier)) or {}).get("Verify") or 20
+    return (f"abofles: Fable workflow — the change on {topic} is closing with no Approve PASS. Start the Approve agent now: agent abofles:abofles-approver, "
+            f"model fable, effort {effort} (the topic's Analyse cell, {label('fable', effort)}), prompt header `abofles: {topic} / Approve · T{tier}`, `Line cap: {cap}`; "
+            "give it the plan, the diff and the Verify and reviewer replies. Then give the receipt again with `Approve ✓` in its `workflow` line; "
+            "or name the skip with a reason there (`Approve skipped: <reason>`).")
+
+
 def review_gate_text(gap, tier_cell):
     names = ", ".join(REVIEW_SIDES[n] for n in gap["missing"])
     tags = " · ".join(f"`abofles: {gap['topics'][0]} / {REVIEW_SIDES[n]} · T{gap['tier']}`" for n in gap["missing"])
@@ -1205,11 +1276,16 @@ def receipt_close(root, st, sid, text, rc, own, foreign, stop_active):
     is not closed; a 🔴 change missing a required reviewer is refused once (`stop_active`: already refused). Caller holds the state lock."""
     closing = bool(st.get("spawns_since_receipt", 0) and (own or foreign))
     gap = review_gap(root, st, sid, text) if closing else None
-    asked_before = (st.get("review_refused") or {}).get("task") == [st.get("task_started"), st.get("task_seq") or 0]  # this open task was refused already
-    if gap and gap["missing"] and gap["block"] and not stop_active and not asked_before:  # once per task: a chain of receipts recorded one per background step was refused at every step, the task never closed (DCMP 2026-11-09: 3 refusals, one task)
-        st["review_refused"] = {"task": [st.get("task_started"), st.get("task_seq") or 0], "topic": gap["topics"][0], "ts": int(time.time()),
-                                "spawns": st.get("spawns_since_receipt", 0)}  # gate_refused_open: no context watch or mid-turn receipt closes it before the reviewers
-        return False, None, review_gate_text(gap, label(*verify_cell(gap["tier"])))  # the task stays open for the reviewers; the receipt after them is journaled
+    agap = approve_gap(root, st, sid, text) if closing else None  # the Fable workflow's Approve step
+    key = [st.get("task_started"), st.get("task_seq") or 0]
+    block = bool(gap and gap["missing"] and gap["block"]) and (st.get("review_refused") or {}).get("task") != key  # once per task: a chain of receipts recorded one per background step was refused at every step, the task never closed (DCMP 2026-11-09: 3 refusals, one task)
+    agap = agap if (st.get("approve_refused") or {}).get("task") != key else None  # the Approve step's own once per task: a review refusal before it does not spend it
+    if (block or agap) and not stop_active:
+        for name, on, topic in (("review_refused", block, gap["topics"][0] if block else ""), ("approve_refused", agap, (agap or {}).get("topic"))):
+            if on:
+                st[name] = {"task": key, "topic": topic, "ts": int(time.time()), "spawns": st.get("spawns_since_receipt", 0)}  # gate_refused_open: no context watch or mid-turn receipt closes it before the reviewers
+        why = [review_gate_text(gap, label(*verify_cell(gap["tier"]))) if block else None, approve_gate_text(root, agap) if agap else None]
+        return False, None, "\n\n".join(w for w in why if w)  # the task stays open for the reviewers; the receipt after them is journaled
     if not closing:
         return False, None, None  # only a receipt that closes its task is journaled: one memo.py already recorded (and closed) is not again
     if foreign and rc:
@@ -1237,9 +1313,9 @@ def receipt_held(st):
 def gate_refused_open(st):
     """True while the review gate's refusal of this open task stands: no agent started since. The refused receipt is still in the
     transcript; the context watch and a mid-turn receipt must not close the task on it (only the receipt given after the reviewers does)."""
-    rr = st.get("review_refused") or {}
     n = st.get("spawns_since_receipt", 0) or 0
-    return rr.get("task") == [st.get("task_started"), st.get("task_seq") or 0] and n <= (rr.get("spawns", n) or 0)
+    return any((st.get(k) or {}).get("task") == [st.get("task_started"), st.get("task_seq") or 0] and n <= ((st.get(k) or {}).get("spawns", n) or 0)
+               for k in ("review_refused", "approve_refused"))  # the Approve step's refusal (Fable workflow) holds it the same way
 
 
 def receipt_unread_text(root, st, sid):

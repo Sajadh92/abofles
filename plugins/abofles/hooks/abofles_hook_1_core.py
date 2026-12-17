@@ -715,7 +715,8 @@ OVERRIDE_KEYS = {
     "Break": {"kind": "number", "options": [], "default": "10"},  # minutes; `off` = never
     "Agents": {"kind": "select", "options": ["ask", "auto", "off"], "default": "ask"},  # or a fixed number N
     "Matrix": {"kind": "select", "options": ["quality", "economy"], "default": "quality"},  # quality: Opus writes, plans and analyses, Haiku/Sonnet read and verify; economy: the cells before 2.6 (Sonnet writes most code)
-    "Fable by request": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: a Work, Verify or reviewer agent may run on Fable after the user names it in their own message, until their first message after a receipt; off: Fable only analyses and plans
+    "Fable by request": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: any agent but the memo agent may run on Fable after the user names it in their own message, until their first message after a receipt; off: Fable only analyses and plans (and no Fable workflow)
+    "Fable workflow": {"kind": "select", "options": ["suggest", "on", "off"], "default": "suggest"},  # the user names Fable: suggest asks once (one box) whether the task runs the Fable workflow (Read Sonnet, Analyse/Plan Fable, Work/Verify/tests Opus, Approve Fable); on: always, no question; off: never (Fable by request as before)
     "Parallel": {"kind": "number", "options": [], "default": "3"},
     "Sub sessions": {"kind": "number", "options": [], "default": "3"},  # open (not archived) sub sessions one session may have started; at the cap start_session is refused; off = no cap
     "Session routing": {"kind": "select", "options": ["on", "warn", "off"], "default": "on"},  # the start_session gate: on refuses a fresh start off its Session cell, warn only notes it, off says nothing
@@ -1065,6 +1066,18 @@ def close_task(st, why):
     else:
         st.pop("fable_user", None)
         st.pop("fable_end", None)
+        st.pop("fable_wf", None)  # the Fable workflow lives as long as the request it was offered on
+
+
+FABLE_WF_MODELS = {"Read": "sonnet", "Analyse": "fable", "Plan": "fable", "Work": "opus", "Verify": "opus", "Review": "opus", "Approve": "fable"}  # workflow.json's fable_workflow, when it has none
+
+
+def fable_wf_model(side):
+    """The model the Fable workflow gives a side (workflow.json `fable_workflow`, else FABLE_WF_MODELS): every reviewer tag, Tester included, is
+    Review. None for a side the workflow does not name (Git, Scrum, Judge, Explain, Session)."""
+    side = "Review" if side in REVIEW_SIDES.values() else side
+    models = (workflow_table().get("fable_workflow") or {}).get("models")
+    return (models if isinstance(models, dict) and models else FABLE_WF_MODELS).get(side) or FABLE_WF_MODELS.get(side)
 
 
 CONTEXT_MARKS = (500, 600, 700, 750, 800, 850, 900, 950)  # thousands of tokens: each one warns
@@ -1150,12 +1163,13 @@ def guide_on(cwd):
     return select_of("Guide", override_value(cwd, "Guide")) != "off"
 
 
-def next_setting(model, effort, side, tier=None):
+def next_setting(model, effort, side, tier=None, fable=False):
     """Step 4, one step: +1 effort on the same model up to xhigh, then the next model at medium (fable only for Analyse/Plan).
     The top is opus·xhigh for Work/Verify/Read (opus·max only on T4) and fable·xhigh for Analyse/Plan (max only on T4);
+    `fable`: the user asked for Fable (Fable by request), so every side goes on to fable like Analyse/Plan.
     (None, None) = no further step: stop and report."""
     m, e = (model or "opus"), (effort or "medium")
-    deep = side in ("Analyse", "Plan")
+    deep = side in ("Analyse", "Plan") or fable
     if e in EFFORT_ORDER[:3]:
         return m, EFFORT_ORDER[EFFORT_ORDER.index(e) + 1]
     i = MODEL_ORDER.index(m) if m in MODEL_ORDER else 2
@@ -1278,7 +1292,7 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
         if r.get("owner_input") or r.get("status") == "pending" or r.get("how") in ("no_reply", "lost"):  # no reply text / lost: nothing to escalate
             continue
         if r.get("status") in ("partial", "blocked") or r.get("confidence") == "low":
-            nm, ne = next_setting(r.get("model"), r.get("effort"), r.get("side"), r.get("tier") or st.get("task_tier_max") or None)
+            nm, ne = next_setting(r.get("model"), r.get("effort"), r.get("side"), r.get("tier") or st.get("task_tier_max") or None, fable=fable_grant_live(st, root))
             who = (r.get("agent_id") or "")[:8] or r.get("topic") or "?"  # two same-side/model/status agents must read differently
             cur = f"{r.get('side')} {label(r.get('model'), r.get('effort'))} came back {r.get('status')}/{r.get('confidence')}"
             step = f"re-run that subtask at {label(nm, ne)} (Step 4), or say why not" if nm else \

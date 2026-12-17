@@ -132,6 +132,14 @@ CHANGE_WORKFLOWS = {
 }
 REVIEW_GATE = {3: "warn", 4: "on"}  # default `Review gate = auto`: T4 refuses the receipt once, T3 warns in the guide
 
+# The Fable workflow (`- Fable workflow = suggest | on | off`): once the user asks to work with Fable, the model of each step. The effort of
+# every agent stays its cell's (topic, tier, matrix, modifiers); only the model changes. Review = every specialist reviewer, Tester included.
+# Approve = the abofles-approver agent: the final check before the receipt, at every tier listed in approve_tiers.
+FABLE_WORKFLOW = {
+    "models": {"Read": "sonnet", "Analyse": "fable", "Plan": "fable", "Work": "opus", "Verify": "opus", "Review": "opus", "Approve": "fable"},
+    "approve_tiers": [1, 2, 3, 4],
+}
+
 TOPIC_RE = re.compile(r"^(?P<name>[^|]+?)\s*\|\s*T(?P<tier>[1-4])\s*\|\s*(?P<signals>[^|]*?)\s*(?:\|\s*(?P<rest>.*))?$")
 
 
@@ -406,6 +414,27 @@ def build_workflow_md():
         "",
         "**Review gate** (hook, at the receipt): a 🔴 change closed with a required reviewer missing is refused once, naming the missing reviewers; a 🟠 change gets a 🟠 guide item instead. A reviewer you skip on purpose is named in the receipt's `workflow` line — `Security skipped: <reason>` — and the gate lets it pass. `- Review gate = auto | on | warn | off` (auto = this; on = refuse on T3 too; warn = never refuse; off = silent).",
         "",
+        "## Fable workflow",
+        "",
+        "When the user asks to work with Fable, `- Fable workflow = suggest | on | off` (default suggest) picks the model of each step; the matrix is untouched and every agent keeps its cell's effort (topic, tier, matrix, modifiers). "
+        "suggest: the hook asks once, in one AskUserQuestion box carrying `Abo Fles Fable workflow` (options `Fable workflow` / `Everything on Fable` / `Fable only where I asked`; Everything on Fable = any agent on Fable, no workflow); on: it runs with no question; off: Fable by request as before. "
+        "It needs `Fable by request = on`: off, there is no offer and no workflow. "
+        "It holds until the user's first message after a receipt, or until they say not to use Fable.",
+        "",
+        "| Step | Model |",
+        "|---|---|",
+    ]
+    for side, model in FABLE_WORKFLOW["models"].items():
+        what = {"Review": "Review (every specialist reviewer, Tester too)", "Approve": "Approve (`abofles:abofles-approver`, 🏁)"}.get(side, side)
+        m.append(f"| {what} | {model.capitalize()} |")
+    m += [
+        "",
+        f"**Approve** runs at {', '.join(f'T{t}' for t in FABLE_WORKFLOW['approve_tiers'])} after Verify and the reviewers, before the receipt: it checks the plan against the diff and the Verify and reviewer replies (read-only; VERDICT PASS or FAIL, the verifier's format). "
+        "Its effort is the topic's Analyse cell, its cap the Verify cap; header `abofles: <Topic> / Approve · T<tier>`, route modifier `Fable Workflow`. "
+        "A FAIL counts in the loop guard like a Verify FAIL. The receipt of a change with no Approve PASS is refused once; `Approve skipped: <reason>` in its `workflow` line lets it pass. "
+        "The workflow only suggests models and never refuses an agent: the user's Fable request beats it (Fable on any step passes), and another model on a step, Approve included, gets an advice note (none with a `Fallback:` or `Scope` modifier). "
+        "Only an Approve agent with neither the workflow nor the user's Fable request is refused.",
+        "",
         "## Reviewers",
         "",
         "| Reviewer | Route tag | Agent | Checks | Tools |",
@@ -426,7 +455,7 @@ def build_workflow_md():
         m.append(f"| {emoji} {word} | `{word}` | `abofles:{agent}` | {owns} | {tools} |")
     m += [
         "",
-        "A specialist follows the work up, so it takes the topic's **economy Work cell** at its tier in both matrices (`scripts/topic.py` prints it as `Git/Scrum …`). Route line: `<emoji> `<Tag>` → **<Topic>** · <Model> · <Effort> · Cap <N> · <Tier>`. Prompt header: `abofles: <Topic> / Git · T<tier>` or `/ Scrum · T<tier>` (`/ Work` with the specialist's agent type is the same cell). Reply formats: Git — STATUS, CONFIDENCE, ACTIONS, STATE, CONFLICTS, LEFT; Scrum — STATUS, CONFIDENCE, TRACKER, ACTIONS, DRAFTS, BOARD, LEFT. Neither is a reviewer: they never trip the review gate, and Fable is refused for them. A ticket read for another side (a Judge or a Verifier that needs the acceptance criteria) is a Scrum agent's job when the tracker has a connector; a 🟢 read of one ticket the main session may still fetch itself.",
+        "A specialist follows the work up, so it takes the topic's **economy Work cell** at its tier in both matrices (`scripts/topic.py` prints it as `Git/Scrum …`). Route line: `<emoji> `<Tag>` → **<Topic>** · <Model> · <Effort> · Cap <N> · <Tier>`. Prompt header: `abofles: <Topic> / Git · T<tier>` or `/ Scrum · T<tier>` (`/ Work` with the specialist's agent type is the same cell). Reply formats: Git — STATUS, CONFIDENCE, ACTIONS, STATE, CONFLICTS, LEFT; Scrum — STATUS, CONFIDENCE, TRACKER, ACTIONS, DRAFTS, BOARD, LEFT. Neither is a reviewer: they never trip the review gate, and they run on Fable only when the user asks for Fable (`Fable by request`). A ticket read for another side (a Judge or a Verifier that needs the acceptance criteria) is a Scrum agent's job when the tracker has a connector; a 🟢 read of one ticket the main session may still fetch itself.",
         "",
         "## Reviewers per domain",
         "",
@@ -507,6 +536,7 @@ def build_workflow_json():
         "intents": {k: v[1] for k, v in INTENTS.items() if v[1]},
         "gate": {str(t): v for t, v in REVIEW_GATE.items()},
         "verify": {str(t): REVIEW_TIERS[t] for t in REVIEW_TIERS},
+        "fable_workflow": FABLE_WORKFLOW,
         "topic_files": names,
     }, indent=1, ensure_ascii=False) + "\n"
     return [(WORKFLOW_JSON.parent / n, chunk_text(c)) for n, c in zip(names, chunks)] + [(WORKFLOW_JSON, index)]

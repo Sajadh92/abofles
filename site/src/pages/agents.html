@@ -1,7 +1,7 @@
 <!-- {
   "path": "/agents/",
   "title": "Meet the agents — the Abo Fles family and its model matrix",
-  "description": "The 24 Abo Fles agents for Claude Code — sides, helpers and 13 specialist reviewers — and the model and effort each gets per risk tier.",
+  "description": "The 25 Abo Fles agents for Claude Code — sides, helpers and 13 specialist reviewers — and the model and effort each gets per risk tier.",
   "crumbs": [["Home", "/"], ["Agents", "/agents/"]]
 } -->
 <section class="page-hero"><div class="wrap">
@@ -33,6 +33,7 @@
       <article class="agent"><header><span class="e" aria-hidden="true">📋</span><div><h3>Scrum</h3><code>abofles-scrum</code></div></header><p>Scrum master for Jira, Linear, ClickUp, Asana, monday.com, Trello and GitHub Issues. Drafts first, writes only when you said so.</p></article>
       <article class="agent"><header><span class="e" aria-hidden="true">🗂️</span><div><h3>Memo</h3><code>abofles-memo</code></div></header><p>Tidies the work memo in the background on Haiku · Low: merges duplicate decisions, archives closed sessions. Never asks questions.</p></article>
       <article class="agent"><header><span class="e" aria-hidden="true">✅</span><div><h3>Close</h3><code>abofles-close</code></div></header><p>Answers “ready to archive?” on Sonnet 5.5: judges your own close rules and what you decided in chat against the check’s evidence. Read-only — it writes nothing.</p></article>
+      <article class="agent"><header><span class="e" aria-hidden="true">🏁</span><div><h3>Approve</h3><code>abofles-approver</code></div></header><p>The last word in the Fable workflow: after Verify and the reviewers pass, it reads the diff on Fable 5.2 and gives PASS or FAIL, at every tier. Edits nothing; it runs while the Fable workflow is on or when you asked for Fable.</p></article>
     </div>
   </div>
 
@@ -67,7 +68,7 @@
         <tr><td><span class="t3">🟠 Sensitive</span><br><span class="small muted">wrong prod behaviour</span></td><td><span class="m-haiku">Haiku</span> · Medium / 60</td><td><span class="m-opus">Opus</span> · Medium / 35</td><td><span class="m-opus">Opus</span> · Medium / 90</td><td><span class="m-opus">Opus</span> · High / 30</td><td><span class="m-sonnet">Sonnet</span> · High / 35</td><td><span class="m-sonnet">Sonnet</span> · High</td></tr>
         <tr><td><span class="t4">🔴 Critical</span><br><span class="small muted">money, auth, data loss</span></td><td><span class="m-sonnet">Sonnet</span> · Low / 100</td><td><span class="m-opus">Opus</span> · High / 50</td><td><span class="m-opus">Opus</span> · Extra / 150</td><td><span class="m-opus">Opus</span> · Extra / 40</td><td><span class="m-sonnet">Sonnet</span> · Extra / 60</td><td><span class="m-opus">Opus</span> · High</td></tr>
       </tbody></table></div>
-    <p class="small muted">Fable only thinks: Analyse and Plan, by escalation. It writes or reviews only when you ask for it by name. <code>max</code> effort is never a start value — only the last escalation step on a 🔴 task. A sub session gets Sonnet · Medium at 🟢 🟡, Opus · Medium at 🟠, Opus · High at 🔴.</p>
+    <p class="small muted">Fable only thinks: Analyse and Plan, by escalation — until you ask for it by name. Then any agent may run on Fable, past every limit; only the memo agent keeps its cell. Name Fable and the plugin offers, once, the Fable workflow (Read on Sonnet, Analyse and Plan on Fable, Work, Verify and the tests on Opus, then 🏁 Approve on Fable), everything on Fable, or Fable only where you asked — a suggestion, never a block. <code>max</code> effort is never a start value — only the last escalation step on a 🔴 task. A sub session gets Sonnet · Medium at 🟢 🟡, Opus · Medium at 🟠, Opus · High at 🔴.</p>
   </div>
 
   <div class="callout" id="for-ai">

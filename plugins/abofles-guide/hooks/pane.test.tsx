@@ -1049,14 +1049,14 @@ for (const surface of SURFACES) {
     await ui.unmount()
   })
 
-  test(`${surface}: Context warn, Resume context and Fable by request sit in Session and Agents with a help line each`, async ($, on) => {
+  test(`${surface}: Context warn, Resume context, Fable by request and Fable workflow sit in Session and Agents with a help line each`, async ($, on) => {
     const sel = (key: string, options: string[], d: string) => ({ key, kind: 'select', options, value: d, source: 'default', default: d })
-    const keys = [sel('Context warn', ['pane', 'chat'], 'pane'), sel('Resume context', ['changes', 'always'], 'changes'), sel('Fable by request', ['on', 'off'], 'on')]
+    const keys = [sel('Context warn', ['pane', 'chat'], 'pane'), sel('Resume context', ['changes', 'always'], 'changes'), sel('Fable by request', ['on', 'off'], 'on'), sel('Fable workflow', ['suggest', 'on', 'off'], 'suggest')]
     await harness($, on, ovState(keys, []))
     const ui = await mountEditor($, surface)
     expect(await said(ui, /^More$/)).toBe(false)
     for (const k of keys) expect(await has(ui, `sel:${k.key}`)).toBe(true)
-    for (const re of [/Marks that only warn/, /only when it changed/, /when you name it/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
+    for (const re of [/Marks that only warn/, /only when it changed/, /when you name it/, /asks once when you name Fable/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
     await ui.unmount()
   })
 

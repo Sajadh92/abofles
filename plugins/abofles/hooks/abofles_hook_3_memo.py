@@ -1904,6 +1904,14 @@ def decision(data):
         a = answers.get(qt) if isinstance(answers, dict) else None
         if not qt or not a or dismissed(str(a)):
             continue  # a dismissed question is not a decision
+        if is_fwf_question(ti.get("questions")):  # the Fable workflow offer: a setting of this task (the state has it), not a decision of the work
+            with state_lock(sid):
+                st = load_state(sid)
+                if isinstance(st.get("fable_user"), dict):  # the request it was offered on still stands
+                    st["fable_wf"] = {"state": fwf_answer(a), "ts": int(time.time())}
+                    note = FWF_RECORDED[st["fable_wf"]["state"]]
+                    save_state(sid, st)
+            continue
         if not is_gate_question(ti.get("questions")) and not budget_question(ti.get("questions")):  # the agent gate and the budget are settings of this session (the state has them), not decisions of the work
             memo_decision(cwd, sid, question_line(qt, (q or {}).get("header")), str(a), by="you")
             memo_resolve_matching(cwd, qt, str(a), (q or {}).get("options"), sid)  # the Needs-you item that raised this question: settled by an option, noted by free text
@@ -1914,6 +1922,14 @@ def decision(data):
                 save_state(sid, st)
     if note:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": f"abofles: {note} — recorded; continue the task."}}))
+
+
+FWF_RECORDED = {  # the note for each answer to the Fable workflow offer
+    "on": "Fable workflow on for this task: Read on Sonnet, Analyse and Plan on Fable, Work, Verify and the reviewers (Tester too) on Opus, then an Approve agent "
+          "(abofles:abofles-approver) on Fable before the receipt; every agent keeps its cell's effort",
+    "all": "Everything on Fable for this task: any agent of the work may run on Fable (the memo agent keeps its cell); no workflow notes",
+    "no": "Fable only where the user asked: Fable by request as before, no workflow",
+}
 
 
 def dismissed(answer):

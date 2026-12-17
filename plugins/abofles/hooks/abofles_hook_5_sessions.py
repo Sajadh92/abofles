@@ -314,6 +314,8 @@ def session_pre(data):
     got_m, got_e = gate_model(ti.get("model")), session_effort_word(ti.get("effort"))  # exact ids or bare aliases only
     if got_m == need_m and got_e == need_e:
         return say(f"abofles: print this route line now, exactly: `{line}`") if route["capped"] else None
+    if got_m == "fable" and got_e == need_e and fable_grant_live(st, cwd):  # the user asked for Fable in their own message: it passes the Session cell
+        return say(f"abofles: print this route line now: `{line.replace(label(need_m, need_e), label('fable', need_e), 1)} · User: {label('fable')}`")
     reason = (f"abofles: start_session needs model {MODEL_ID.get(need_m, need_m)} and effort {need_e} ({tn}){cap_txt}; "
               f"this call has model={ti.get('model') or 'missing'}, effort={ti.get('effort') or 'missing'}. "
               f"Print the route line `{line}` and start it again with both. To leave a start unrouted, begin the prompt with `abofles:skip`.")
@@ -395,7 +397,7 @@ def session_post(data):
             except Exception:
                 pass
             nm_, ne_ = route["need"]
-            above = sm in MODEL_RANK and se in EFFORT_RANK and (MODEL_RANK[sm] > MODEL_RANK.get(nm_, 9) or EFFORT_RANK[se] > EFFORT_RANK.get(ne_, 9))
+            above = sm in MODEL_RANK and se in EFFORT_RANK and (MODEL_RANK[sm] > MODEL_RANK.get(nm_, 9) and not (sm == "fable" and fable_grant_live(st, cwd)) or EFFORT_RANK[se] > EFFORT_RANK.get(ne_, 9))  # the user's Fable request passes the cell's model
             if mode == "off" or sub or str(ti.get("target") or "").lower() == "cloud":
                 pass  # the row only: routing off, a subagent's start (the line is the main session's), a cloud start (no model to set)
             elif above:
@@ -434,12 +436,12 @@ def sub_route_of(prompt, cwd, sid=""):
 
 def parse_header(prompt):
     """First line `abofles: <Topic> / <Side> · T<tier>` written by the skill. Side is a full word (Read, Analyse, Plan, Work, Verify); old one-letter codes still parse."""
-    sides = "|".join(["Read", "Analyse", "Analyze", "Plan", "Work", "Git", "Scrum", "Verify", "Judge", "Explain", *REVIEW_SIDES.values()])  # every reviewer tag parses
+    sides = "|".join(["Read", "Analyse", "Analyze", "Plan", "Work", "Git", "Scrum", "Verify", "Approve", "Judge", "Explain", *REVIEW_SIDES.values()])  # every reviewer tag parses
     m = re.match(r"\s*abofles:\s*(.+?)\s*/\s*(" + sides + r"|[RAPWVJE])\b(.*)$", prompt.splitlines()[0] if prompt else "", re.I)
     if not m:
         return None, None, None
     side = m.group(2)
-    canon = {w.lower(): w for w in list(SIDE_FULL.values()) + list(REVIEW_SIDES.values()) + ["Git", "Scrum"]}
+    canon = {w.lower(): w for w in list(SIDE_FULL.values()) + list(REVIEW_SIDES.values()) + ["Git", "Scrum", "Approve"]}
     side = SIDE_FULL.get(side.upper()) if len(side) == 1 else canon.get(side.lower().replace("analyze", "analyse"), side.capitalize())
     t = re.search(r"\bT([1-4])\b", m.group(3), re.I)  # a T# anywhere after the side: `· T4`, `· Critical (T4)`, `· T3 · Scope …`
     return m.group(1).strip(), side, (int(t.group(1)) if t else None)
@@ -503,12 +505,12 @@ def tail_section(text, names):
     return text[m.start():] if m else ""
 
 
-SIDES = ("reader", "analyst", "planner", "worker", "git", "scrum", "verifier", "judge", "explainer")
-LAST_SECTION = {"reader": "GAPS", "analyst": "RECOMMENDATION", "planner": "OPEN", "worker": "LEFT", "git": "LEFT", "scrum": "LEFT", "verifier": "NOTE", "judge": "EXPLAIN", "explainer": "EXPLAIN"}
+SIDES = ("reader", "analyst", "planner", "worker", "git", "scrum", "verifier", "approver", "judge", "explainer")  # approver: the Fable workflow's Approve
+LAST_SECTION = {"reader": "GAPS", "analyst": "RECOMMENDATION", "planner": "OPEN", "worker": "LEFT", "git": "LEFT", "scrum": "LEFT", "verifier": "NOTE", "approver": "NOTE", "judge": "EXPLAIN", "explainer": "EXPLAIN"}
 LAST_SECTION.update({k: "NOTE" for k in REVIEW_SIDES})  # a reviewer replies in the verifier's format
 
 
-SIDE_WORD = {"reader": "Read", "analyst": "Analyse", "planner": "Plan", "worker": "Work", "git": "Git", "scrum": "Scrum", "verifier": "Verify", "judge": "Judge", "explainer": "Explain", **REVIEW_SIDES}
+SIDE_WORD = {"reader": "Read", "analyst": "Analyse", "planner": "Plan", "worker": "Work", "git": "Git", "scrum": "Scrum", "verifier": "Verify", "approver": "Approve", "judge": "Judge", "explainer": "Explain", **REVIEW_SIDES}
 
 
 def side_of(stype, prompt=""):
@@ -591,8 +593,8 @@ def analyze(text, stype, cap, cwd, extra=(), kind=None):
     header sides included); None = from the type alone."""
     if kind is None:
         kind, _ = side_of(stype)
-    if kind in REVIEW_SIDES:
-        kind = "verifier"  # the same reply format and the same grading
+    if kind in REVIEW_SIDES or kind == "approver":
+        kind = "verifier"  # the same reply format and the same grading (a reviewer, the Fable workflow's Approve)
     lines = [l for l in text.splitlines() if l.strip()]
     header_ok = reply_has_header(text)
     status = (re.search(r"^\s*STATUS:\s*(\w+)", text, re.M) or [None, None])[1]

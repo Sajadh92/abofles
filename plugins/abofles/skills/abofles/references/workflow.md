@@ -26,6 +26,22 @@ Two inputs pick the workflow: the **topic** gives the tier, the **intent** (what
 
 **Review gate** (hook, at the receipt): a 🔴 change closed with a required reviewer missing is refused once, naming the missing reviewers; a 🟠 change gets a 🟠 guide item instead. A reviewer you skip on purpose is named in the receipt's `workflow` line — `Security skipped: <reason>` — and the gate lets it pass. `- Review gate = auto | on | warn | off` (auto = this; on = refuse on T3 too; warn = never refuse; off = silent).
 
+## Fable workflow
+
+When the user asks to work with Fable, `- Fable workflow = suggest | on | off` (default suggest) picks the model of each step; the matrix is untouched and every agent keeps its cell's effort (topic, tier, matrix, modifiers). suggest: the hook asks once, in one AskUserQuestion box carrying `Abo Fles Fable workflow` (options `Fable workflow` / `Everything on Fable` / `Fable only where I asked`; Everything on Fable = any agent on Fable, no workflow); on: it runs with no question; off: Fable by request as before. It needs `Fable by request = on`: off, there is no offer and no workflow. It holds until the user's first message after a receipt, or until they say not to use Fable.
+
+| Step | Model |
+|---|---|
+| Read | Sonnet |
+| Analyse | Fable |
+| Plan | Fable |
+| Work | Opus |
+| Verify | Opus |
+| Review (every specialist reviewer, Tester too) | Opus |
+| Approve (`abofles:abofles-approver`, 🏁) | Fable |
+
+**Approve** runs at T1, T2, T3, T4 after Verify and the reviewers, before the receipt: it checks the plan against the diff and the Verify and reviewer replies (read-only; VERDICT PASS or FAIL, the verifier's format). Its effort is the topic's Analyse cell, its cap the Verify cap; header `abofles: <Topic> / Approve · T<tier>`, route modifier `Fable Workflow`. A FAIL counts in the loop guard like a Verify FAIL. The receipt of a change with no Approve PASS is refused once; `Approve skipped: <reason>` in its `workflow` line lets it pass. The workflow only suggests models and never refuses an agent: the user's Fable request beats it (Fable on any step passes), and another model on a step, Approve included, gets an advice note (none with a `Fallback:` or `Scope` modifier). Only an Approve agent with neither the workflow nor the user's Fable request is refused.
+
 ## Reviewers
 
 | Reviewer | Route tag | Agent | Checks | Tools |
@@ -53,7 +69,7 @@ Route line of a reviewer: `<emoji> `<Tag>` → **<Topic>** · <Model> · <Effort
 | 📋 Scrum | `Scrum` | `abofles:abofles-scrum` | tickets and boards in Jira, ClickUp, Linear, Asana, monday.com, Trello or GitHub Issues: reads tickets for the other sides, refines stories and acceptance criteria, splits epics, estimates, plans sprints, keeps status and PR links in step with the code, standup and sprint reports; writes to the tracker only on the user's quoted ask, else drafts | all tools (the trackers' connectors) |
 | 🌿 Git | `Git` | `abofles:abofles-git` | every git and gh write: branches and worktrees, commits, merges and rebases, conflicts, PRs, tags and releases; claims for multi-session work | read + git/gh via Bash, edit (conflicts) |
 
-A specialist follows the work up, so it takes the topic's **economy Work cell** at its tier in both matrices (`scripts/topic.py` prints it as `Git/Scrum …`). Route line: `<emoji> `<Tag>` → **<Topic>** · <Model> · <Effort> · Cap <N> · <Tier>`. Prompt header: `abofles: <Topic> / Git · T<tier>` or `/ Scrum · T<tier>` (`/ Work` with the specialist's agent type is the same cell). Reply formats: Git — STATUS, CONFIDENCE, ACTIONS, STATE, CONFLICTS, LEFT; Scrum — STATUS, CONFIDENCE, TRACKER, ACTIONS, DRAFTS, BOARD, LEFT. Neither is a reviewer: they never trip the review gate, and Fable is refused for them. A ticket read for another side (a Judge or a Verifier that needs the acceptance criteria) is a Scrum agent's job when the tracker has a connector; a 🟢 read of one ticket the main session may still fetch itself.
+A specialist follows the work up, so it takes the topic's **economy Work cell** at its tier in both matrices (`scripts/topic.py` prints it as `Git/Scrum …`). Route line: `<emoji> `<Tag>` → **<Topic>** · <Model> · <Effort> · Cap <N> · <Tier>`. Prompt header: `abofles: <Topic> / Git · T<tier>` or `/ Scrum · T<tier>` (`/ Work` with the specialist's agent type is the same cell). Reply formats: Git — STATUS, CONFIDENCE, ACTIONS, STATE, CONFLICTS, LEFT; Scrum — STATUS, CONFIDENCE, TRACKER, ACTIONS, DRAFTS, BOARD, LEFT. Neither is a reviewer: they never trip the review gate, and they run on Fable only when the user asks for Fable (`Fable by request`). A ticket read for another side (a Judge or a Verifier that needs the acceptance criteria) is a Scrum agent's job when the tracker has a connector; a 🟢 read of one ticket the main session may still fetch itself.
 
 ## Reviewers per domain
 

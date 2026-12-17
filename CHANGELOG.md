@@ -2,6 +2,12 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.18.0 · abofles-guide 0.20.0 — 2026-12-17
+
+- abofles: **your Fable request beats every block.** Name Fable in your own message and any agent may run on Fable — Read, Analyse, Plan, Work, Verify, the reviewers, Git, Scrum, Judge, Explain, Close, Approve — and sub sessions too, past the escalation limits. Only the background memo agent keeps its cell. `Fable by request = off` still turns it off.
+- abofles: **the Fable workflow.** Name Fable in your message and the plugin asks once: Fable workflow, Everything on Fable, or Fable only where I asked. The workflow is a suggestion of models, never a block: Read on Sonnet 5.5, Analyse and Plan on Fable 5.2, Work, Verify and the tests on Opus 5.5, then a new 🏁 **Approve** agent (`abofles-approver`) on Fable 5.2 gives the final PASS or FAIL, at every tier; it also runs whenever you asked for Fable. The matrix and every agent's effort stay as they were; only the models change. The route line says `Fable Workflow`, and a task that closes without the Approve agent says why in the receipt (`Approve skipped: <reason>`). New override `Fable workflow = suggest | on | off` (default `suggest`: ask once; `on`: always; `off`: never).
+- abofles-guide: **`Fable workflow` in the pane's override editor**, in the Agents group, with a help line.
+
 ## abofles 2.17.3 · abofles-guide 0.19.2 — 2026-12-15
 
 - abofles-guide: **the pane and the 🧭 band work on Windows.** The Claude desktop app on Windows runs plugins with no `HOME`, or an empty one. The pane looked for its state file under `/.abofles/state`, found nothing, and showed only Home, Running and Overrides. Now it finds your home folder the way Python does: `USERPROFILE` on Windows, else `HOME`, else `HOMEDRIVE` + `HOMEPATH`. Guide, Resume, Decisions, Agents and the band are back. The Overrides editor also shortens Windows paths to `~/…`.

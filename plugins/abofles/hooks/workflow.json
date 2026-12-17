@@ -828,6 +828,23 @@
   "3": "sonnet·high",
   "4": "opus·high"
  },
+ "fable_workflow": {
+  "models": {
+   "Read": "sonnet",
+   "Analyse": "fable",
+   "Plan": "fable",
+   "Work": "opus",
+   "Verify": "opus",
+   "Review": "opus",
+   "Approve": "fable"
+  },
+  "approve_tiers": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
  "topic_files": [
   "workflow-topics-1.json",
   "workflow-topics-2.json",

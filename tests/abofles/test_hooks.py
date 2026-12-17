@@ -3101,7 +3101,7 @@ def batch5_tests(check):
         check("40 SessionStart: the echo is one short line (once per session); the topic lookup line is the command and `once per task`",
               len(echo) < 250 and "once per session" in echo and "\n" not in echo and "topic lookup = bash" in so40 and "once per task" in so40 and "3 matches" not in so40)
         check("40 agents: every description is at most 2 sentences and all of them together stay under 5,000 chars",
-              len(descs) == 24 and all(len(re.findall(r"[.!?](?:\s|\"?$)", d_)) <= 2 for d_ in descs) and sum(len(d_) for d_ in descs) < 5000)
+              len(descs) == 25 and all(len(re.findall(r"[.!?](?:\s|\"?$)", d_)) <= 2 for d_ in descs) and sum(len(d_) for d_ in descs) < 5000)
         # 41: run.py keeps a last-good copy and loads it when a live edit does not import
         hd = copy_hooks(Path(F.hh, "hk")); lg = Path(F.hh, "lastgood")
         P3, P6 = HOOK_PARTS[2], HOOK_PARTS[5]  # a middle part and the part that holds main()
@@ -5142,10 +5142,11 @@ def batch10_tests(check):
         check("F2: with no word from the user every Work, Verify and reviewer agent on Fable is refused, and the refusal names the key",
               all(refused(start_(seed(), t, sd)) for t, sd in WORK) and "Fable by request" in hso(start_(seed(), *WORK[0])).get("permissionDecisionReason", ""))
         check("F2: the user named Fable -> a Work, Verify or reviewer agent runs on it (abofles types and headers)", [x for x in WORK if hso(start_(asked(), *x)).get("permissionDecision") == "deny"] == [])
-        check("F2: ... Read, Git, Scrum, Judge and Explain stay refused", [x for x in NEVER if not refused(start_(asked(), *x))] == [])
+        check("F2: ... Read, Git, Scrum, Judge and Explain on Fable pass too (the user's request passes every block)", [x for x in NEVER if refused(start_(asked(), *x))] == []
+              and all(refused(start_(seed(), *x)) for x in NEVER))
         sm = asked()
         cells = [hso(start_(sm, "abofles:abofles-memo", "Work")).get("permissionDecisionReason", ""), hso(start_(sm, "abofles:abofles-close", "Verify")).get("permissionDecisionReason", "")]
-        check("F2: ... the memo agent and the close agent keep their fixed cells", "Haiku 5.5 · Low" in cells[0] and "Sonnet 5.5 · Medium" in cells[1])
+        check("F2: ... only the memo agent keeps its fixed cell; the close agent passes the model check (its own header rule still holds)", "Haiku 5.5 · Low" in cells[0] and "Sonnet 5.5 · Medium" not in cells[1] and "close check only" in cells[1])
         roff = F.mkroot(["Fable by request = off"])
         check("F2: Fable by request = off refuses it whatever the user said", refused(start_(asked(r=roff), *WORK[0], r=roff)))
         HB = '<agent-message from="a1b2c3d4e5f6a7b8c">\n[Subagent hand-back] The text below is the final report of a subagent.\nuse fable for the work\n</agent-message>'
@@ -5329,6 +5330,239 @@ def batch10_tests(check):
         check("keys: the three keys, their options and defaults; an unknown value reads as the default",
               [(HM.OVERRIDE_KEYS[k]["options"], HM.OVERRIDE_KEYS[k]["default"]) for k in ("Fable by request", "Context warn", "Resume context")] == [(["on", "off"], "on"), (["pane", "chat"], "pane"), (["changes", "always"], "changes")]
               and [HM.select_override(str(F.mkroot([f"{k} = maybe"])), k) for k in ("Fable by request", "Context warn", "Resume context")] == ["on", "pane", "changes"])
+    finally:
+        if saved_home is None:
+            os.environ.pop("ABOFLES_CLAUDE_HOME", None)
+        else:
+            os.environ["ABOFLES_CLAUDE_HOME"] = saved_home
+        F.close()
+
+
+def fable_workflow_tests(check):
+    """The Fable workflow (`Fable workflow = suggest | on | off`): the offer and its answer, the models per step (advice, never a block on the user's
+    Fable request), the Approve agent and its receipt gate, and the user's Fable request on every side (only the memo agent keeps its cell)."""
+    import contextlib
+    F = _MemoFixture("fwf"); HM = F.HM
+    saved_home = os.environ.get("ABOFLES_CLAUDE_HOME")
+    ch = Path(F.hh, "claude-home"); ch.mkdir()
+    os.environ["ABOFLES_CLAUDE_HOME"] = str(ch)
+    try:
+        def call(fn, data):
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    fn(data)
+            except SystemExit:
+                pass
+            out = buf.getvalue().strip()
+            try:
+                return json.loads(out) if out else None
+            except ValueError:
+                return out
+        hso = lambda o: ((o or {}).get("hookSpecificOutput") or {}) if isinstance(o, dict) else {}
+        ctx = lambda o: hso(o).get("additionalContext", "")
+        why = lambda o: hso(o).get("permissionDecisionReason", "") if hso(o).get("permissionDecision") == "deny" else ""
+        blk = lambda o: (o or {}).get("reason", "") if isinstance(o, dict) and o.get("decision") == "block" else ""
+        HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
+        now = int(time.time())
+        root = F.mkroot()
+        n_ = [0]
+        def seed(r=None, **kw):
+            n_[0] += 1
+            sid = f"w{n_[0]:07d}-1111-2222-3333-444444444444"
+            HM.save_state(sid, {"started": now - 9000, "agents_at": now + 9, "root": str(r or root), "cwd": str(r or root), "gate": "auto", "task_started": now - 900, "turn_ts": now - 60.5, "sub_route": None, **kw})
+            return sid
+        WF = dict(fable_user={"ts": now - 100}, fable_wf={"state": "on", "ts": now - 90})  # a state where the workflow runs
+        say = lambda sid, text, r=None: ctx(call(HM.prompt, {"session_id": sid, "cwd": str(r or root), "prompt": text}))
+        def start_(sid, stype, side="Work", model="opus", effort="medium", topic="Unit Test", mods="", r=None, tier=2, skip=False):
+            head = "abofles:skip x" if skip else f"abofles: {topic} / {side} · T{tier}{mods}"
+            return call(HM.pre, {"session_id": sid, "cwd": str(r or root), "tool_name": "Agent",
+                                 "tool_input": {"subagent_type": stype, "model": model, "effort": effort, "description": "x", "prompt": f"{head}\nChange `a.py` so that the tests pass and say what you did there.\nLine cap: 20"}})
+        QTEXT = f"{HM.FWF_MARK}: run this task as Read Sonnet, Analyse and Plan Fable, Work and Verify Opus, Approve Fable?"
+        def box(opts=HM.FWF_LABELS, q=QTEXT):
+            return {"questions": [{"question": q, "header": "Fable", "options": [{"label": o, "description": "the models of this task"} for o in opts]}]}
+        ask = lambda sid, ti=None, r=None: call(HM.qgate, {"session_id": sid, "cwd": str(r or root), "tool_name": "AskUserQuestion", "tool_input": ti or box()})
+        answer = lambda sid, a, r=None: ctx(call(HM.decision, {"session_id": sid, "cwd": str(r or root), "tool_name": "AskUserQuestion", "tool_input": box(), "tool_response": {"answers": {QTEXT: a}}}))
+        state = lambda sid: (HM.load_state(sid).get("fable_wf") or {}).get("state")
+        advice = lambda o: "abofles: Fable workflow —" in ctx(o)
+        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.5\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
+        WORK = ("abofles:abofles-worker", "Work")
+
+        # W1–W3: the offer and the question gate
+        s = seed(); c1 = say(s, "use fable for this change")
+        check("W1: a prompt that names Fable (Fable workflow = suggest) offers the workflow once: one box with the mark and the three options", HM.FWF_MARK in c1
+              and all(l in c1 for l in HM.FWF_LABELS) and state(s) == "offered")
+        check("W2: a second message naming Fable while the offer is open gets no second offer", HM.FWF_MARK not in say(s, "and fable for the plan too") and state(s) == "offered")
+        asked0 = list(HM.load_state(s).get("asked") or [])
+        check("W3: the offer passes the question gate with no Judge and is not kept as a judged question", not why(ask(s)) and (HM.load_state(s).get("asked") or []) == asked0)
+        check("W3: ... the mark on another question, or the offer with no offer open, is refused", why(ask(seed(**{"fable_user": {"ts": now}, "fable_wf": {"state": "offered", "ts": now}}), box(("Yes", "No"))))
+              and why(ask(seed(), box())) and why(ask(seed(**{"fable_user": {"ts": now}, "fable_wf": {"state": "offered", "ts": now}}), box(q=QTEXT + " And which database?"))))
+
+        # W4–W5: the answer
+        dec0 = HM.memo_read(str(root)).get("Decisions", "")
+        n4 = answer(s, "Fable workflow")
+        check("W4: `Fable workflow` -> the state is on, the hook says it is recorded, no memo decision", state(s) == "on" and "recorded" in n4 and "Approve" in n4
+              and HM.memo_read(str(root)).get("Decisions", "") == dec0)
+        s5 = seed(); say(s5, "use fable for the review"); n5 = answer(s5, "Fable only where I asked"); o5 = start_(s5, *WORK, model="fable")
+        check("W5: `Fable only where I asked` -> state no; Fable by request as before (a worker on Fable passes, no workflow note)", state(s5) == "no" and "recorded" in n5 and not why(o5) and not advice(o5))
+        sd = seed(); say(sd, "use fable"); answer(sd, "[User dismissed the question]")
+        check("W5: a dismissed offer stays open", state(sd) == "offered")
+
+        # W6–W8: on / off / the models while it runs
+        ron = F.mkroot(["Fable workflow = on"]); s6 = seed(ron); c6 = say(s6, "use fable for this change", ron); o6 = start_(s6, *WORK, model="fable", r=ron)
+        check("W6: Fable workflow = on: no question, a note that it is on; a worker on Fable still passes, with the workflow's advice note", HM.FWF_MARK not in c6
+              and "Fable workflow on for this task" in c6 and not why(o6) and advice(o6) and "Work runs Opus 5.5" in ctx(o6))
+        roff = F.mkroot(["Fable workflow = off"]); s7 = seed(roff); c7 = say(s7, "use fable for this change", roff); o7 = start_(s7, *WORK, model="fable", r=roff)
+        check("W7: Fable workflow = off: no offer, no note; a worker on Fable passes (Fable by request), no advice", HM.FWF_MARK not in c7 and "Fable workflow" not in c7 and not why(o7)
+              and not advice(o7) and "fable_wf" not in HM.load_state(s7))
+        kinds = [("abofles:abofles-worker", "Work"), ("abofles:abofles-verifier", "Verify"), ("abofles:abofles-tester", "Tester"), ("abofles:abofles-security", "Security")]
+        outs = [start_(seed(**WF), t, sd_, model="fable") for t, sd_ in kinds]
+        check("W8: workflow on and the user's Fable: worker, verifier, tester and security on Fable all pass, each with the advice note", all(not why(o) and advice(o) for o in outs))
+        outs = [start_(seed(**WF), t, sd_, model="fable") for t, sd_ in (("abofles:abofles-analyst", "Analyse"), ("abofles:abofles-planner", "Plan"))]
+        check("W8: ... analyst and planner on Fable pass with no advice note (their workflow model)", all(not why(o) and not advice(o) for o in outs))
+
+        # W9–W10: the Approve agent
+        AP = ("abofles:abofles-approver", "Approve")
+        w9 = why(start_(seed(), *AP, model="fable"))
+        check("W9: with no workflow and no Fable request the Approve agent is refused", "only in the Fable workflow" in w9 and "only in the Fable workflow" in why(start_(seed(), "general-purpose", "Approve", model="fable")))
+        o10 = [start_(seed(**WF), *AP, model=m, mods=md) for m, md in (("fable", ""), ("opus", ""), ("opus", " · Fallback: Fable 5.2 Unavailable"))]
+        check("W10: workflow on: the Approve agent passes on any model (the workflow never refuses); on Opus with no `Fallback:` it gets the advice note",
+              all(not why(o) for o in o10) and not advice(o10[0]) and advice(o10[1]) and "Approve runs Fable 5.2" in ctx(o10[1]) and not advice(o10[2])
+              and not why(start_(seed(**WF), "general-purpose", "Approve", model="fable")))
+        s10 = seed(roff); say(s10, "use fable", roff); o10b = start_(s10, *AP, model="fable", r=roff)
+        s10c = seed(roff); say(s10c, "use fable", roff); o10c = start_(s10c, *AP, model="opus", r=roff)
+        check("W10: ... with the workflow off the user's Fable request lets it run (on Fable: `User: Fable 5.2`; on Opus: the advice note)",
+              not why(o10b) and "User: Fable 5.2" in ctx(o10b) and not advice(o10b) and not why(o10c) and advice(o10c))
+
+        # W11–W13, W19: advice notes, route modifier, workflow line
+        o11 = [start_(seed(**WF), "abofles:abofles-reader", "Read", model=m, effort="low") for m in ("haiku", "sonnet")]
+        check("W11: workflow on: a reader on Haiku gets the advice note (never a deny); on Sonnet none", not why(o11[0]) and advice(o11[0]) and "Read runs Sonnet 5.5" in ctx(o11[0]) and not advice(o11[1]))
+        PLAIN = next(k for k, v in HM.workflow_table()["topics"].items() if not v.get("ov") and not v.get("caps"))
+        ce = lambda r, side, t: HM.route_cell({"prompt": f"abofles: {PLAIN} / {side} · T{t}"}, str(r))[0].split("·")[1]
+        a_ok = ctx(start_(seed(**WF), "abofles:abofles-analyst", "Analyse", model="fable", effort=ce(root, "Analyse", 2), topic=PLAIN))
+        a_off = ctx(start_(seed(**WF), "abofles:abofles-analyst", "Analyse", model="fable", effort="max", topic=PLAIN))
+        check("W12: a call on the workflow model gets `Fable Workflow` on its route line, no model note; an effort off the cell gets the effort note",
+              "· Fable Workflow" in a_ok and "the cell is" not in a_ok and "× the cell" not in a_ok and "the cell's effort is" not in a_ok and "· Fable Workflow" in a_off and "the cell's effort is" in a_off)
+        hints = [HM.workflow_hint(t, fable=True) for t in (1, 2, 3, 4)]
+        check("W13: the workflow line of the Fable workflow ends `Approve (Fable)` at T1..T4, the steps carry their models, the prefix stays",
+              all(h.startswith(f"🧭 Workflow · <intent> · {HM.tier_name(t)} · Fable → ") and h.endswith("Approve (Fable)") for t, h in zip((1, 2, 3, 4), hints))
+              and "Read (Sonnet)" in hints[1] and "Plan (Fable)" in hints[3] and "Work (Opus)" in hints[0] and HM.workflow_hint(2) == HM.workflow_hint(2, fable=False))
+        check("W13: ... the first work agent of a task in the workflow gets that line", "Approve (Fable)" in ctx(start_(seed(**WF), *WORK)))
+        reco = F.mkroot(["Matrix = economy"]); e1 = ce(reco, "Work", 1); q1 = ce(root, "Work", 1)
+        w_e = ctx(start_(seed(reco, **WF), *WORK, effort=e1, topic=PLAIN, tier=1, r=reco)); w_q = ctx(start_(seed(reco, **WF), *WORK, effort=q1, topic=PLAIN, tier=1, r=reco))
+        check("W19: Matrix = economy keeps the economy cell's effort: Opus at it is on the workflow, at the quality effort it gets the effort note",
+              e1 != q1 and "· Fable Workflow" in w_e and "the cell's effort is" not in w_e and "the cell's effort is" in w_q)
+
+        # W14–W17: the receipt gate, and how long it lasts
+        wrow = {"ts": now - 40, "agent_id": "ag1", "topic": PLAIN, "side": "Work", "tier": 2, "model": "opus", "effort": "medium", "agent": "abofles:abofles-worker", "status": "done", "confidence": "high"}
+        def task(*rows, **kw):
+            sid = seed(spawns_since_receipt=len(rows), **{**WF, **kw}); HM.ledger_path(sid).write_text("".join(json.dumps(r) + "\n" for r in rows)); return sid
+        stop_ = lambda sid, text=RCPT: blk(call(HM.receipt, {"session_id": sid, "cwd": str(root), "last_assistant_message": text}))
+        s14 = task(wrow); r1 = stop_(s14); r2 = stop_(s14)
+        check("W14: a receipt of the workflow with no Approve PASS is refused once (agent, header, effort, cap, skip form), then passes",
+              "no Approve PASS" in r1 and "abofles:abofles-approver" in r1 and f"/ Approve · T2" in r1 and "Line cap:" in r1 and "Approve skipped:" in r1 and r2 == "" and not HM.load_state(s14).get("spawns_since_receipt"))
+        apass = dict(wrow, agent_id="ag2", side="Approve", agent="abofles:abofles-approver", model="fable", verdict="PASS")
+        check("W14: ... an Approve PASS passes at once; an Approve FAIL after it does not", stop_(task(wrow, apass)) == "" and "no Approve PASS" in stop_(task(wrow, apass, dict(apass, agent_id="ag3", verdict="FAIL"))))
+        check("W14: ... no Work agent, the workflow off or `Everything on Fable`: no Approve needed",
+              stop_(task(dict(wrow, side="Read"))) == "" and stop_(task(wrow, fable_wf={"state": "no", "ts": now})) == "" and stop_(task(wrow, fable_wf={"state": "all", "ts": now})) == "")
+        check("W15: `Approve skipped: <reason>` in the receipt's workflow line passes it", stop_(task(wrow), RCPT.replace("- `open`", "- `workflow` → Work ✓ · Verify ✓ · Approve skipped: the user ships it\n- `open`")) == "")
+        s16 = seed(**WF, spawns_since_receipt=0); st = HM.load_state(s16); HM.close_task(st, "receipt"); HM.save_state(s16, st)
+        kept = state(s16); say(s16, "thanks, go on")
+        check("W16: a receipt keeps the workflow; the user's first message after it ends it", kept == "on" and "fable_wf" not in HM.load_state(s16) and "fable_user" not in HM.load_state(s16))
+        s17 = seed(**WF); say(s17, "no, not fable")
+        check("W17: \"not Fable\" ends the request and the workflow", not {"fable_user", "fable_wf"} & set(HM.load_state(s17)))
+
+        # W18: abofles:skip and a sub session's first prompt
+        o18 = start_(seed(**WF), *WORK, model="fable", skip=True)
+        sx = seed(); st = HM.load_state(sx); st.pop("sub_route"); st["session_role"] = "sub"; HM.save_state(sx, st); c18 = say(sx, "Read the code and use fable for the work.")
+        check("W18: an abofles:skip agent gets no deny and no note; a sub session's first prompt gets no offer", not why(o18) and not ctx(o18) and HM.FWF_MARK not in c18 and "fable_wf" not in HM.load_state(sx))
+
+        # W20: Approve in the loop guard and the grading
+        st = {}; HM.loop_count_verdict(st, {"side": "Approve", "verdict": "FAIL", "topic": "X"}); one = dict(st["loop"]["fails"]); HM.loop_count_verdict(st, {"side": "Approve", "verdict": "PASS", "topic": "X"})
+        fields = HM.analyze("STATUS: done\nCONFIDENCE: high\nVERDICT: FAIL\nEVIDENCE:\n- plan step 1 — FAIL — a.py:3\nISSUES:\nNOTE: none", "abofles:abofles-approver", 20, str(root))[0]
+        check("W20: an Approve FAIL counts in the loop guard like a Verify FAIL, a PASS ends it; its reply is graded as a verifier's",
+              one == {"Approve on X": 1} and not st["loop"]["fails"] and fields["verdict"] == "FAIL" and not fields["trailing_lines"]
+              and HM.side_of("abofles:abofles-approver") == ("approver", "Approve") and HM.parse_header("abofles: X / Approve · T3\n")[1:] == ("Approve", 3) and HM.SIDE_EMOJI["Approve"] == "🏁")
+
+        # W21: the generated files
+        g = subprocess.run([sys.executable, str(SCRIPTS / "gen_matrix.py"), "--check"], capture_output=True, text=True)
+        fw = HM.workflow_table().get("fable_workflow") or {}
+        check("W21: gen_matrix --check is clean; workflow.json carries fable_workflow (models, Approve at T1..T4); workflow.md has its section",
+              g.returncode == 0 and fw.get("approve_tiers") == [1, 2, 3, 4] and fw.get("models", {}).get("Approve") == "fable" and fw["models"].get("Review") == "opus"
+              and "## Fable workflow" in (HOOK.parent.parent / "skills/abofles/references/workflow.md").read_text() and HM.OVERRIDE_KEYS["Fable workflow"] == {"kind": "select", "options": ["suggest", "on", "off"], "default": "suggest"})
+
+        # W22–W24: the user's Fable request on every side
+        def granted(r=None):
+            sid = seed(r); say(sid, "use fable", r); return sid
+        o22 = [start_(granted(roff), t, sd_, model="fable", r=roff) for t, sd_ in (("abofles:abofles-reader", "Read"), ("abofles:abofles-git", "Git"), ("abofles:abofles-judge", "Judge"), ("general-purpose", "Scrum"))]
+        cl = why(start_(granted(roff), "abofles:abofles-close", "Verify", model="fable", r=roff)); mm = why(start_(granted(roff), "abofles:abofles-memo", "Work", model="fable", r=roff))
+        check("W22: the user's Fable request: reader, git, judge and a Scrum header on Fable pass; the close agent passes the model check; the memo agent keeps Haiku · Low",
+              all(not why(o) for o in o22) and "Sonnet 5.5" not in cl and "Haiku 5.5 · Low" in mm)
+        check("W22: ... escalation goes on to Fable on every side once the user asked (else Work stops at opus·xhigh)",
+              HM.next_setting("opus", "xhigh", "Work", 3, fable=True) == ("fable", "medium") and HM.next_setting("opus", "xhigh", "Work", 3) == (None, None))
+        s23 = seed(); say(s23, "use fable"); answer(s23, "Everything on Fable")
+        o23 = [start_(s23, *WORK, model="fable"), start_(s23, "abofles:abofles-reader", "Read", model="haiku", effort="low")]
+        check("W23: `Everything on Fable` -> state all: no workflow advice notes, a worker on Fable passes", state(s23) == "all" and all(not why(o) and not advice(o) for o in o23))
+        rno = F.mkroot(["Fable by request = off"])
+        check("W24: Fable by request = off: a reader on Fable is refused whatever the user said", "fable is only for" in why(start_(granted(rno), "abofles:abofles-reader", "Read", model="fable", r=rno)))
+        rno_on = F.mkroot(["Fable by request = off", "Fable workflow = on"])
+        s25 = seed(rno); c25 = say(s25, "use fable for this change", rno); s25b = seed(rno_on); c25b = say(s25b, "use fable for this change", rno_on)
+        st25 = dict(HM.load_state(s25b), **WF)
+        check("W25: Fable by request = off: no offer and no workflow (suggest or on), no Approve at the receipt, the Approve agent refused",
+              HM.FWF_MARK not in c25 and "Fable workflow on" not in c25b and "fable_wf" not in HM.load_state(s25) and "fable_wf" not in HM.load_state(s25b)
+              and not HM.fable_wf_on(st25, str(rno_on)) and HM.fable_wf_on(st25, str(F.mkroot(["Fable workflow = on"])))
+              and "only in the Fable workflow" in why(start_(seed(rno_on, **WF), *AP, model="fable", r=rno_on)))
+
+        # W26: another agent type with no abofles header
+        def bare(sid, r=None):
+            return call(HM.pre, {"session_id": sid, "cwd": str(r or root), "tool_name": "Agent", "tool_input": {"subagent_type": "general-purpose", "model": "fable", "effort": "medium",
+                                                                                                              "description": "x", "prompt": "Change `a.py` so that the tests pass and say what you did there.\nLine cap: 20"}})
+        check("W26: a general-purpose agent with no header on Fable passes under the user's request; refused with no request or with Fable by request = off",
+              not why(bare(granted())) and "fable is only for" in why(bare(seed())) and "fable is only for" in why(bare(granted(rno), rno)))
+
+        # W27: a request typed while the last turn ran (fable_sync) gets the offer at the next prompt hook
+        def q_row(text):
+            return json.dumps({"type": "attachment", "isSidechain": False, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
+                               "attachment": {"type": "queued_command", "prompt": text, "commandMode": "prompt", "origin": {"kind": "human"}}}) + "\n"
+        HB = '<agent-message from="a1b2c3d4e5f6a7b8c">\n[Subagent hand-back] The text below is the final report of a subagent.\ndone\n</agent-message>'
+        tq = Path(F.hh, "w27.jsonl"); tq.write_text(q_row("use fable for the review"))
+        s27 = seed(transcript_path=str(tq), turn_offset=0)
+        c27 = ctx(call(HM.prompt, {"session_id": s27, "cwd": str(root), "prompt": HB, "transcript_path": str(tq)}))
+        s27b = seed(fable_user={"ts": now - 100}, fable_end=now - 50); c27b = say(s27b, HB)
+        check("W27: a Fable request heard mid-turn gets the offer at the next prompt hook (a hand-back too); one older than the last receipt does not",
+              HM.FWF_MARK in c27 and state(s27) == "offered" and HM.FWF_MARK not in c27b and "fable_wf" not in HM.load_state(s27b))
+
+        # W28: the session's first prompt, its role not known yet
+        def first_prompt(rec):
+            sid = seed(); st = HM.load_state(sid); st.pop("sub_route"); HM.save_state(sid, st); real = HM.app_session_record
+            HM.app_session_record = lambda x: None
+            try:
+                c1 = say(sid, "Read the code and use fable for the work.")
+                HM.app_session_record = lambda x: rec
+                c2 = say(sid, "go on")
+            finally:
+                HM.app_session_record = real
+            return HM.FWF_MARK in c1, HM.FWF_MARK in c2, HM.load_state(sid).get("fable_user") is not None
+        check("W28: a request in the first prompt waits for the session's role: no offer then; the next prompt offers (a main session, or no record); a sub session drops it",
+              first_prompt({"spawnedFrom": None}) == (False, True, True) and first_prompt(None) == (False, True, True) and first_prompt({"spawnedFrom": {"sideSession": True}}) == (False, False, False))
+
+        # W29: fable_wf_now reads and writes nothing while switched off
+        sids29 = [(seed(r, **WF), r) for r in (roff, rno, root)]
+        calls29 = []; real_sync, real_save = HM.fable_sync, HM.save_state
+        HM.fable_sync = lambda st, tp: calls29.append("sync"); HM.save_state = lambda sid, st: (calls29.append("save"), real_save(sid, st))
+        try:
+            offs = [HM.fable_wf_now({"session_id": x, "cwd": str(r)}) for x, r in sids29[:2]]
+            quiet29 = list(calls29)
+            on29 = HM.fable_wf_now({"session_id": sids29[2][0], "cwd": str(root)})
+        finally:
+            HM.fable_sync, HM.save_state = real_sync, real_save
+        check("W29: Fable workflow = off or Fable by request = off: fable_wf_now is False before any transcript read or state write; on, it reads and saves",
+              offs == [False, False] and quiet29 == [] and on29 is True and "sync" in calls29 and "save" in calls29)
+
+        # W30: the Approve refusal has its own once-per-task mark
+        s30 = task(wrow); st = HM.load_state(s30); st["review_refused"] = {"task": [st.get("task_started"), st.get("task_seq") or 0], "topic": PLAIN, "ts": now, "spawns": 1}; HM.save_state(s30, st)
+        r30 = stop_(s30); held = HM.gate_refused_open(HM.load_state(s30)) if r30 else None; r30b = stop_(s30)
+        check("W30: ... the refusal holds the task open and the next receipt passes", "no Approve PASS" in r30 and held is True and r30b == "" and not HM.load_state(s30).get("spawns_since_receipt"))
     finally:
         if saved_home is None:
             os.environ.pop("ABOFLES_CLAUDE_HOME", None)
@@ -8788,7 +9022,7 @@ def main():
         check("README: ... and every COMPLEX_FORMS form (one row each)", len(form_marks) == len(HG.COMPLEX_FORMS) and all(re.search(r"^\| `" + re.escape(m), sec_, re.M) for m in form_marks))
         check("README: ... with defaults from the code, the pane editor, /abofles:pane and /abofles:history", all(f"| `{k}` |" in sec_ and (v["default"] in sec_ if v["default"] else True) for k, v in HG.OVERRIDE_KEYS.items()) and "/abofles:pane" in sec_ and "/abofles:history" in sec_ and "pane" in sec_.split("| `Main session`")[0])
         check("overrides.md: the six place forms are described and the form count matches the code", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
-              and f"Sixty-five forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 65)
+              and f"Sixty-six forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 66)
 
         # a receipt's Journal line keeps every field, and reads back
         rc_ = HG.parse_receipt("🧾 **1 Agent · 63K Tokens · $0.03**\n- `done` → the page\n- `why` → asked\n- `workflow` → Read ✓ · Work ✓\n- `check` → 181 pass\n- `open` → none\n- `next` → run /compact")
@@ -9549,6 +9783,7 @@ def main():
         close_8b_tests(check)
         batch9_tests(check)
         batch10_tests(check)
+        fable_workflow_tests(check)
         batch11_tests(check)
 
     print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
