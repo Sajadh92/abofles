@@ -57,6 +57,11 @@ def clean_value(key, spec, value):
         if key == "Receipt" and re.fullmatch(r"savings\s+\d+", low):
             return "savings " + str(int(low.split()[1]))
         raise Bad(f"{key}: '{v}' is not one of {', '.join(opts)}" + (" or a number N" if key == "Agents" else " or 'savings N'" if key == "Receipt" else ""))
+    if key == "Clear hint at":
+        m = re.fullmatch(r"(\d+)\s*[kK]?", v)
+        if not m or int(m.group(1)) == 0:
+            raise Bad(f"Clear hint at: '{v}' is not a context size in K tokens above 0 (e.g. 150 or 150K)")
+        return str(int(m.group(1)))
     zero = re.fullmatch(r"0+", v) is not None
     if key in _OFF_KEYS and (v.lower() in H.OFF_WORDS or zero) and not (key == "Sub sessions" and zero):
         return "off"

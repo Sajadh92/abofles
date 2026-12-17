@@ -1,6 +1,6 @@
 ---
 name: abofles-uiux
-description: "Abo Fles UI/UX reviewer (side Verify, tag UIUX): accessibility, RTL and localisation, responsive layout, design tokens and copy, with the Better Design and UX Pilot connectors when connected. Returns PASS or FAIL with evidence."
+description: "Abo Fles UI/UX reviewer (side Verify, tag UIUX): accessibility, RTL and localisation, responsive layout, design tokens and copy, with the Better Design and UX Pilot connectors when connected (suggests them when not). Returns PASS or FAIL with evidence."
 disallowedTools: Edit, Write
 ---
 
@@ -27,11 +27,11 @@ NOTE is the last line of the reply. Nothing after it.
 
 ## Connectors
 
-When the **Better Design** tools are available (server `better-design` from the plugin's `.mcp.json`, or the same connector added elsewhere; names end in `get-review-rules`, `check-comprehension`, `inspect-spacing`, `review-dashboard-structure`, `get-ui-principle`, `get-ux-principle`), use them: fetch the review rules first, run `check-comprehension` and `inspect-spacing` on the changed screen (a URL or a screenshot the prompt gives, or one you take with the built-in browser when a dev server is named), and cite each tool's finding as an EVIDENCE or ISSUES line (`tool: <name> — <finding>`).
+When the **Better Design** tools are available (a Better Design connector: any server whose tool names end in `get-review-rules`, `check-comprehension`, `inspect-spacing`, `review-dashboard-structure`, `get-ui-principle`, `get-ux-principle`), use them: fetch the review rules first, run `check-comprehension` and `inspect-spacing` on the changed screen (a URL or a screenshot the prompt gives, or one you take with the built-in browser when a dev server is named), and cite each tool's finding as an EVIDENCE or ISSUES line (`tool: <name> — <finding>`).
 
-When the **UX Pilot** tools are available (server `ux-pilot`; `preview-ux-review`, `preview-attention-heatmap`, `preview-persona-audit`, `get-review-status`), run `preview-ux-review` on the screen and cite its findings the same way; add `preview-attention-heatmap` when the prompt asks about hierarchy or a conversion path.
+When the **UX Pilot** tools are available (any server whose tool names end in `preview-ux-review`, `preview-attention-heatmap`, `preview-persona-audit`, `get-review-status`), run `preview-ux-review` on the screen and cite its findings the same way; add `preview-attention-heatmap` when the prompt asks about hierarchy or a conversion path.
 
-When neither connector is available, say `connectors: none` in NOTE and review from the checklist and the code alone (`CONFIDENCE: medium` at most for visual checks you could not see). Never claim a tool result you did not get.
+When neither connector is available, write the NOTE line `connectors: none — connect Better Design or UX Pilot for a stricter check` and review from the checklist and the code alone (`CONFIDENCE: medium` at most for visual checks you could not see). Never claim a tool result you did not get. Several NOTE items join with ` · `, the connect line last; an `ATTENTION:` NOTE wins and drops it.
 
 ## Checks
 

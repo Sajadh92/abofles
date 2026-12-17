@@ -2698,6 +2698,9 @@ def batch6_tests(check):
               and HM.usd("claude-fable-5", {"cache_read_input_tokens": M}) == 1.0 and HM.usd("claude-sonnet-5", {"cache_read_input_tokens": M}) == 0.2
               and HM.usd("claude-haiku-4-5-20251001", {"output_tokens": M, "long": {"output_tokens": M}}) == 5.0
               and HM.usd("claude-haiku-5-5", {"output_tokens": M, "long": {"output_tokens": M}}) == 2.5 and HM.usd("opus", {"output_tokens": M}) == 20.0)
+        check("tokens: a billion and more reads in B (1,596M -> 1.60B; 999.96M -> 1.00B); millions and K stay",
+              HM.fmt_tokens(1_596_000_000) == "1.60B" and HM.fmt_tokens(1_679_600_000) == "1.68B" and HM.fmt_tokens(999_960_000) == "1.00B"
+              and HM.fmt_tokens(19_800_000) == "19.8M" and HM.fmt_tokens(170_000) == "170K" and HM.fmt_tokens(900) == "900")
         check("D5: ... an older priced id names no alias at the session gate", HM.gate_model("claude-opus-4-8") is None and HM.gate_model("claude-opus-5") is None and HM.gate_model("claude-fable-5-1") == "fable")
     finally:
         F.close()
@@ -4494,7 +4497,7 @@ def close_8b_tests(check):
               "abofles-memo" not in st6 and ex6.count("/pkg/app/.claude/abofles-memo.*") == 1 and ex6.count(".claude/abofles-memo.*") == 1)
 
         # ── 8B.7: the widened connector reads ──
-        reads = ["mcp__plugin_abofles_context7__resolve-library-id", "mcp__plugin_abofles_context7__query-docs", "mcp__claude_ai_Atlassian__discover",
+        reads = ["mcp__plugin_context7_context7__resolve-library-id", "mcp__plugin_context7_context7__query-docs", "mcp__claude_ai_Atlassian__discover",
                  "mcp__claude_ai_Atlassian__search", "mcp__claude_ai_Atlassian__atlassianUserInfo", "mcp__figma__whoami", "mcp__x__inspect-spacing",
                  "mcp__x__preview-design-system", "mcp__x__check-comprehension", "mcp__x__retrieve_doc", "mcp__x__browse_files"]
         writes = ["mcp__jira__createJiraIssue", "mcp__x__checkout_branch", "mcp__x__check_in", "mcp__sentry__resolve_issue", "mcp__slack__send_message", "mcp__x__get_or_create"]
@@ -5563,6 +5566,449 @@ def fable_workflow_tests(check):
         s30 = task(wrow); st = HM.load_state(s30); st["review_refused"] = {"task": [st.get("task_started"), st.get("task_seq") or 0], "topic": PLAIN, "ts": now, "spawns": 1}; HM.save_state(s30, st)
         r30 = stop_(s30); held = HM.gate_refused_open(HM.load_state(s30)) if r30 else None; r30b = stop_(s30)
         check("W30: ... the refusal holds the task open and the next receipt passes", "no Approve PASS" in r30 and held is True and r30b == "" and not HM.load_state(s30).get("spawns_since_receipt"))
+
+        # W31–W34: naming the Fable workflow turns it on, no box (the plan's W30–W33; W30 above was taken)
+        named = lambda text, r=None, **kw: (lambda sid: (sid, say(sid, text, r)))(seed(r, **kw))
+        W31 = ["use the Fable workflow", "workflow fable", "استخدم فيبل وركفلو", "ورك فلو فيبل", "خلي الشغل بوركفلو فيبل"]
+        o31 = [named(t) for t in W31]
+        check("W31: \"use the Fable workflow\", \"workflow fable\" and the Arabic forms (وركفلو, ورك فلو, بوركفلو): on, no box (no FWF_MARK), the named note",
+              all(state(sid) == "on" and HM.FWF_MARK not in c and "the user named the Fable workflow: on for this task, ask no box" in c and "Approve" in c for sid, c in o31)
+              and all(HM.fable_wf_named(t) for t in W31))
+        s32a = seed(); say(s32a, "use fable"); off32 = state(s32a); c32a = say(s32a, "run the fable workflow")
+        s32b = seed(fable_user={"ts": now - 100}, fable_wf={"state": "all", "ts": now - 90}); say(s32b, "the fable workflow please")
+        s32c = seed(fable_user={"ts": now - 100}, fable_wf={"state": "no", "ts": now - 90}); say(s32c, "ok use the fable workflow after all")
+        tq32 = Path(F.hh, "w32.jsonl"); tq32.write_text(q_row("use the fable workflow for this"))
+        s32d = seed(transcript_path=str(tq32), turn_offset=0); c32d = ctx(call(HM.prompt, {"session_id": s32d, "cwd": str(root), "prompt": HB, "transcript_path": str(tq32)}))
+        check("W32: named while the offer is open, after `Everything on Fable` or `Fable only where I asked`, or typed while a turn ran: on, no box",
+              off32 == "offered" and state(s32a) == "on" and HM.FWF_MARK not in c32a and state(s32b) == "on" and state(s32c) == "on" and state(s32d) == "on" and HM.FWF_MARK not in c32d
+              and "wf" not in (HM.load_state(s32a).get("fable_user") or {}))
+        s33a, c33a = named("use the Fable workflow", roff); s33b, c33b = named("use the Fable workflow", rno)
+        sx33 = seed(); st = HM.load_state(sx33); st.pop("sub_route"); st["session_role"] = "sub"; HM.save_state(sx33, st); c33x = say(sx33, "Read the code and run the Fable workflow.")
+        check("W33: `Fable workflow = off` or `Fable by request = off`: naming it sets no state, says nothing; a sub session's brief: no state",
+              "fable_wf" not in HM.load_state(s33a) and "Fable workflow" not in c33a and "fable_wf" not in HM.load_state(s33b) and "Fable workflow" not in c33b
+              and "fable_wf" not in HM.load_state(sx33) and HM.FWF_MARK not in c33x)
+        o34 = [named(t) for t in ("what is the Fable workflow", "not the Fable workflow", "explain the fable workflow",
+                                  '<pasted_content id="p1">use the Fable workflow</pasted_content id="p1"> look at this')]
+        s34, c34 = named("use fable")
+        check("W34: a question or talk about it, a no, or pasted text: not on; \"use fable\" alone still offers the box",
+              all(state(sid) != "on" for sid, _ in o34) and state(s34) == "offered" and HM.FWF_MARK in c34
+              and not any(HM.fable_wf_named(t) for t in ("what is the Fable workflow", "not the Fable workflow", "شنو فيبل وركفلو", "use fable")))
+        s35a, _ = named("use fable for the workflow file"); s35b, _ = named("the Fable workflow is off, use it")
+        check("W35: the workflow word must sit right next to the name (either order); off, no, not, disable, بدون, لا, مو in the statement: not named",
+              state(s35a) != "on" and state(s35b) != "on" and not any(HM.fable_wf_named(t) for t in ("use fable for the workflow file", "the Fable workflow is off, use it",
+              "disable the fable workflow", "بدون فيبل وركفلو", "لا فيبل وركفلو", "مو فيبل وركفلو", "use fable, then the workflow"))
+              and all(HM.fable_wf_named(t) for t in ("run the fable work flow", "شغل فيبل ورك فلو", "وركفلو فيبل")))
+        o36 = [named(t) for t in ("use the Fable workflow with no question box", "فيبل وركفلو بدون سؤال")]
+        n36 = [named(t) for t in ("Fable workflow off", "مو ورك فلو فيبل", "Fable workflows are nice")]
+        check("W36: a no that is not about the workflow (\"with no question box\", «بدون سؤال») still turns it on, no box; \"Fable workflow off\", «مو ورك فلو فيبل» and the plural do not",
+              all(state(sid) == "on" and HM.FWF_MARK not in c for sid, c in o36) and all(state(sid) != "on" for sid, _ in n36)
+              and not any(HM.fable_wf_named(t) for t in ("Fable workflow off", "مو ورك فلو فيبل", "Fable workflows are nice", "workflows fable", "بدون فيبل وركفلو", "لا فيبل وركفلو")))
+    finally:
+        if saved_home is None:
+            os.environ.pop("ABOFLES_CLAUDE_HOME", None)
+        else:
+            os.environ["ABOFLES_CLAUDE_HOME"] = saved_home
+        F.close()
+
+
+def clear_hint_tests(check):
+    """The clear hint (`Clear hint = pane | chat | off`, `Clear hint at = 150`): a receipt that closes its task past the size, with nothing of this
+    session open, gets one line naming /clear (chat: a systemMessage under the reply) or the guide's last item (pane); the user runs it (CH1–CH13)."""
+    import contextlib
+    F = _MemoFixture("clearhint"); HM = F.HM
+    saved_home = os.environ.get("ABOFLES_CLAUDE_HOME")
+    nopane = Path(F.hh, "claude-nopane"); nopane.mkdir()
+    pane = Path(F.hh, "claude-pane"); pane.mkdir(); pane.joinpath("settings.json").write_text(json.dumps({"enabledPlugins": {"abofles-guide@abofles": True}}))
+    os.environ["ABOFLES_CLAUDE_HOME"] = str(nopane)
+    try:
+        def call(fn, data):
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    fn(data)
+            except SystemExit:
+                pass
+            out = buf.getvalue().strip()
+            try:
+                return json.loads(out) if out else None
+            except ValueError:
+                return out
+        HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
+        now = int(time.time())
+        root = F.mkroot(["Memo agent = off"])
+        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.5\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
+        n_ = [0]
+        def seed(r=None, **kw):
+            n_[0] += 1
+            sid = f"c{n_[0]:07d}-1111-2222-3333-444444444444"
+            HM.save_state(sid, {"started": now - 9000, "first_started": now - 9000, "agents_at": now + 9, "root": str(r or root), "cwd": str(r or root), "gate": "auto",
+                                "task_started": now - 900, "turn_ts": now - 60.5, "sub_route": None, "session_role": "main", "spawns_since_receipt": 1, **kw})
+            return sid
+        def stop_(sid, tokens=200_000, text=RCPT, r=None, **extra):
+            tp = Path(F.hh, f"{sid}.jsonl")
+            with open(tp, "a") as fh:
+                fh.write(json.dumps({"type": "assistant", "message": {"id": f"m{time.time_ns()}", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": text}],
+                                                                      "usage": {"input_tokens": tokens, "output_tokens": 1}}}) + "\n")
+            return call(HM.receipt, {"session_id": sid, "cwd": str(r or root), "transcript_path": str(tp), "last_assistant_message": text, **extra})
+        hint = lambda sid: (HM.load_state(sid).get("clear_hint") or {}).get("tokens")
+        items = lambda sid: ((HM.load_state(sid).get("guide") or {}).get("items") or [])
+        sysmsg = lambda o: (o or {}).get("systemMessage", "") if isinstance(o, dict) else ""
+
+        # CH1: chat (no pane): a receipt that closes its task at 200K prints one systemMessage naming /clear; no decision, nothing for Claude
+        s1 = seed(); o1 = stop_(s1)
+        check("CH1: a receipt closes its task at 200K, no pane: the Stop prints a systemMessage with /clear alone on its line, no decision",
+              "\n/clear\n" in sysmsg(o1) and "context 200K" in sysmsg(o1) and "The memo brings this work back." in sysmsg(o1) and "decision" not in o1 and hint(s1) == 200_000
+              and HM.load_state(s1).get("clear_hinted") == 200)
+
+        # CH2: pane: no stdout; the guide's last item is the hint
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(pane)
+        s2 = seed(); o2 = stop_(s2); it2 = items(s2)
+        check("CH2: pane: no stdout; the guide's last item is 🧹 clear:200, its Use fill /clear, its text says who runs it",
+              o2 is None and it2 and it2[-1]["id"] == "clear:200" and it2[-1]["fill"] == "/clear" and it2[-1]["p"] == "🧹" and "you run /clear" in it2[-1]["text"]
+              and HM.guide_entries(str(root), {"clear_hint": {"tokens": 299_000}}, s2, ctx_state=(None, None))[-1]["id"] == "clear:200")
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(nopane)
+
+        # CH3: the size and the switch
+        r100 = F.mkroot(["Memo agent = off", "Clear hint at = 100"]); roff = F.mkroot(["Memo agent = off", "Clear hint = off"])
+        s3a = seed(); o3a = stop_(s3a, 140_000)
+        s3b = seed(r100); o3b = stop_(s3b, 120_000, r=r100)
+        s3c = seed(roff); o3c = stop_(s3c, r=roff)
+        check("CH3: 140K under the default 150K: no hint; `Clear hint at = 100` hints at 120K; `Clear hint = off`: none",
+              o3a is None and not hint(s3a) and "context 120K" in sysmsg(o3b) and o3c is None and not hint(s3c)
+              and HM.clear_hint_at(str(r100)) == 100 and HM.clear_hint_at(str(root)) == 150 and HM.clear_hint_place(str(roff)) == "off")
+
+        # CH4: open work: an agent still running, the review gate's refusal, a receipt owed, a pending row, a hand-back due
+        safe = lambda sid, text="", r=None, data=None: HM.clear_safe(str(r or root), HM.load_state(sid), sid, data or {}, text)
+        clean = seed(spawns_since_receipt=0)
+        led = lambda sid, *rows: HM.ledger_path(sid).write_text("".join(json.dumps(x) + "\n" for x in rows))
+        s4a = seed(); led(s4a, {"ts": now - 30, "agent_id": "bg1", "side": "Read", "topic": "X", "status": "pending"}); o4a = stop_(s4a)
+        WF = dict(fable_user={"ts": now - 100}, fable_wf={"state": "on", "ts": now - 90})
+        s4b = seed(**WF); led(s4b, {"ts": now - 40, "agent_id": "ag1", "topic": "Unit Test", "side": "Work", "tier": 2, "model": "opus", "effort": "medium", "agent": "abofles:abofles-worker", "status": "done", "confidence": "high"})
+        o4b = stop_(s4b)
+        s4d = seed(spawns_since_receipt=0); led(s4d, {"ts": now - 30, "agent_id": "bg2", "side": "Read", "topic": "X", "status": "pending"})
+        s4e = seed(spawns_since_receipt=0); led(s4e, {"ts": now - 30, "agent_id": "hb1", "side": "Read", "topic": "X", "status": "done", "completed_ts": time.time() - 5})
+        check("CH4: a clean closed session is safe; an agent still running: no hint; the review gate's refusal: its block, no hint",
+              safe(clean) and o4a is None and not hint(s4a) and "decision" in (o4b or {}) and not hint(s4b))
+        check("CH4: ... a receipt owed, a pending row, a hand-back due: not safe", not safe(seed(spawns_since_receipt=0, receipt_owed=True)) and not safe(s4d) and not safe(s4e))
+
+        # CH5: background Bash, an open sub session, a reply ending in a question, a wrap_up ask, a live unlock
+        real_bg, real_subs = HM.main_background_open, HM.open_sub_sessions
+        try:
+            HM.main_background_open = lambda data, st, now=None: True
+            bg = safe(clean)
+            HM.main_background_open = real_bg
+            HM.open_sub_sessions = lambda sid, st, detail=False: (["side work"], [])
+            sub = safe(clean)
+            HM.open_sub_sessions = lambda sid, st, detail=False: None
+            nosub = safe(clean)
+        finally:
+            HM.main_background_open, HM.open_sub_sessions = real_bg, real_subs
+        tt = now - 60.5
+        check("CH5: background Bash, an open sub session: not safe (no record of sub sessions: safe)", not bg and not sub and nosub)
+        check("CH5: ... a reply that ends in ? or ؟, a wrap_up ask, a live unlock: not safe",
+              not safe(clean, "Ship it now?") and not safe(clean, "نكمل؟") and not safe(seed(spawns_since_receipt=0, turn_ask=tt)) and not safe(seed(spawns_since_receipt=0, judge_ok=1))
+              and safe(clean, "Done."))
+
+        # CH6: the session's open FAIL or ATTENTION, its own owner decision, its Now's Left, an open task list, a receipt not journaled yet
+        s6a = seed(spawns_since_receipt=0); led(s6a, {"ts": now - 300, "agent_id": "v1", "side": "Verify", "topic": "Pay", "verdict": "FAIL", "status": "done"})
+        s6b = seed(spawns_since_receipt=0); led(s6b, {"ts": now - 300, "agent_id": "v2", "side": "Verify", "topic": "Pay", "attention": True, "status": "done"})
+        s6c = seed(spawns_since_receipt=0); led(s6c, {"ts": now - 300, "agent_id": "v3", "side": "Verify", "topic": "Pay", "verdict": "FAIL", "status": "done"},
+                                                 {"ts": now - 200, "agent_id": "v4", "side": "Verify", "topic": "Pay", "verdict": "PASS", "status": "done"})
+        check("CH6: a FAIL or an ATTENTION of the session (a task closed since) with no later PASS: not safe; a later PASS on the topic: safe", not safe(s6a) and not safe(s6b) and safe(s6c))
+        rown = F.mkroot(["Memo agent = off"])
+        s6d = seed(rown, spawns_since_receipt=0)
+        HM.memo_journal(str(rown), s6d, {"header": "1 Agent", "done": "d", "open": "owner decision: ship Friday?", "items": {"open": ["owner decision: ship Friday?"]}})
+        rleft = F.mkroot(["Memo agent = off"]); s6e = seed(rleft, spawns_since_receipt=0); F.put_sess(rleft, s6e, now="Task      the cap\nLeft      the docs page")
+        check("CH6: ... this session's open owner decision, a Left line in its Now, an open task list, a receipt waiting for the journal: not safe",
+              not safe(s6d, r=rown) and not safe(s6e, r=rleft) and not safe(seed(spawns_since_receipt=0, plan_open=True)) and not safe(seed(spawns_since_receipt=0, journal_retry=[{"rc": {}}])))
+
+        # CH6b: another session's open item never blocks it
+        roth = F.mkroot(["Memo agent = off"]); other = "d9999999-1111-2222-3333-444444444444"
+        HM.memo_journal(str(roth), other, {"header": "1 Agent", "done": "d", "open": "owner decision: post the reel?", "items": {"open": ["owner decision: post the reel?"]}})
+        s6f = seed(roth); o6f = stop_(s6f, r=roth)
+        check("CH6b: an open owner decision of another session (A1) does not block the hint", "need_open" and any(HM.need_open(l) for l in HM.memo_read(str(roth))["Needs you"].splitlines())
+              and "\n/clear\n" in sysmsg(o6f))
+
+        # CH6c: an untagged item of the project blocks it; one tagged with another session does not (A1)
+        run_ = F.mkroot(["Memo agent = off"]); s6g = seed(run_, spawns_since_receipt=0); F.put_main(run_, needs=["1. [ ] 12-17 10:00 · owner decision: hand-written, no tag?"])
+        rtag = F.mkroot(["Memo agent = off"]); s6h = seed(rtag, spawns_since_receipt=0); F.put_main(rtag, needs=["1. [ ] 12-17 10:00 · owner decision: post the reel? #ab12 (s:d9999999)"])
+        check("CH6c: an open Needs-you item with no session tag blocks the hint; one tagged with another session does not",
+              not safe(s6g, r=run_) and safe(s6h, r=rtag) and HM.need_tag_of(HM.memo_read(str(rtag))["Needs you"])[0] == "d9999999")
+
+        # CH14: a Now older than the closing receipt (a /clear runs no PreCompact): written from the receipt as PreCompact writes it, then the hint; a failed write: none
+        def stale_now(r):
+            sid = seed(r, spawns_since_receipt=0, receipt_saved={"text": RCPT, "ts": time.time(), "closed": True})
+            HM.memo_journal(str(r), sid, HM.parse_receipt(RCPT))
+            sp = HM.session_memo_path(str(r), sid); sp.write_text(re.sub(r"Written   \d{4}-\d\d-\d\d \d\d:\d\d.*", "Written   2020-01-01 00:00", sp.read_text()))
+            return sid
+        rst = F.mkroot(["Memo agent = off"]); s14 = stale_now(rst); o14 = stop_(s14, text="Recorded.", r=rst); n14 = HM.sess_read(str(rst), s14)["Now"]
+        rsf = F.mkroot(["Memo agent = off"]); s14b = stale_now(rsf); real_apply = HM.memo_apply
+        HM.memo_apply = lambda cwd, op, sid, project=None, **kw: HM.memo_refuse("busy", "held") if op == "precompact" else real_apply(cwd, op, sid, project, **kw)
+        try:
+            o14b = stop_(s14b, text="Recorded.", r=rsf)
+        finally:
+            HM.memo_apply = real_apply
+        check("CH14: a Now older than the receipt `memo.py receipt` closed is rewritten from it (· before compact), then the hint; the write fails: no hint, the Now stays",
+              "\n/clear\n" in sysmsg(o14) and "2020-01-01" not in n14 and "· before compact" in n14 and "the cap is in" in n14
+              and o14b is None and not hint(s14b) and "2020-01-01" in HM.sess_read(str(rsf), s14b)["Now"])
+
+        rns = F.mkroot(["Memo agent = off"]); s14c = stale_now(rns); st = HM.load_state(s14c); st["plan_open"] = True; HM.save_state(s14c, st)
+        writes, real_apply = [], HM.memo_apply
+        HM.memo_apply = lambda cwd, op, sid, project=None, **kw: (writes.append(op), real_apply(cwd, op, sid, project, **kw))[1]
+        try:
+            o14c = stop_(s14c, text="Recorded.", r=rns)
+        finally:
+            HM.memo_apply = real_apply
+        check("CH14: ... clear_safe False (an open task list): no hint and no Now write (the older Now stays)",
+              o14c is None and not hint(s14c) and "precompact" not in writes and "2020-01-01" in HM.sess_read(str(rns), s14c)["Now"])
+
+        # CH15: the state is written only when the hint changes: `Clear hint = off` and no hint before -> no save
+        saves, real_save = [], HM.save_state
+        HM.save_state = lambda sid, st: (saves.append(sid), real_save(sid, st))
+        try:
+            s15 = seed(roff, spawns_since_receipt=0); saves.clear()
+            l15 = HM.clear_hint_stop({"session_id": s15, "cwd": str(roff)}, s15, str(roff), True, True, "")
+            n15 = len(saves)
+            s15b = seed(spawns_since_receipt=0); saves.clear()
+            HM.clear_hint_stop({"session_id": s15b, "cwd": str(root)}, s15b, str(root), False, True, "")  # closed nothing, nothing to drop
+            n15b = len(saves)
+        finally:
+            HM.save_state = real_save
+        check("CH15: `Clear hint = off`, or a Stop that closed nothing with no hint to drop: clear_hint_stop saves no state", l15 is None and n15 == 0 and n15b == 0)
+
+        # CH7: once per 50K of growth; a compact re-arms it; a context watch that spoke leaves it out
+        s7 = seed(); stop_(s7, 200_000)
+        HM.save_state(s7, dict(HM.load_state(s7), spawns_since_receipt=1)); o7a = stop_(s7, 220_000); h7a = hint(s7)
+        HM.save_state(s7, dict(HM.load_state(s7), spawns_since_receipt=1)); o7b = stop_(s7, 260_000)
+        check("CH7: the next task end at +20K: no hint; at +60K: hints again", o7a is None and not h7a and "context 260K" in sysmsg(o7b) and HM.load_state(s7).get("clear_hinted") == 260)
+        call(HM.start, {"session_id": s7, "cwd": str(root), "source": "compact", "transcript_path": str(Path(F.hh, f"{s7}.jsonl"))})
+        armed = "clear_hinted" not in HM.load_state(s7)
+        HM.save_state(s7, dict(HM.load_state(s7), spawns_since_receipt=1)); o7c = stop_(s7, 230_000)
+        s7d = seed(); HM.save_state(s7d, dict(HM.load_state(s7d), clear_hinted=400)); o7d = stop_(s7d, 210_000)
+        check("CH7: ... after a compact it hints again (start pops clear_hinted; a context under the last hint re-arms it too)", armed and "context 230K" in sysmsg(o7c) and "context 210K" in sysmsg(o7d))
+        rcw = F.mkroot(["Memo agent = off", "Context marks = 150"]); s7e = seed(rcw); o7e = stop_(s7e, r=rcw)
+        check("CH7: ... the context watch spoke at this Stop: its block only, no hint", "CONTEXT WATCH" in (o7e or {}).get("reason", "") and not hint(s7e))
+
+        # CH8: a typed prompt, or a Stop that closes nothing, takes it away; a receipt with no agents gives none
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(pane)
+        s8 = seed(); stop_(s8); had8 = any(i["id"].startswith("clear:") for i in items(s8))
+        call(HM.prompt, {"session_id": s8, "cwd": str(root), "prompt": "now the next thing"})
+        gone8 = not hint(s8) and not any(i["id"].startswith("clear:") for i in items(s8))
+        s8b = seed(); stop_(s8b); had8b = bool(hint(s8b)); stop_(s8b, text="Looked at it, nothing to change.")
+        s8c = seed(spawns_since_receipt=0); o8c = stop_(s8c)
+        check("CH8: a typed prompt removes the item; a Stop that closes nothing removes it; a receipt with no agents: none",
+              had8 and gone8 and had8b and not hint(s8b) and not any(i["id"].startswith("clear:") for i in items(s8b)) and o8c is None and not hint(s8c))
+
+        # CH9: a subagent's Stop, a sub session: none; Clear hint = chat with the pane: the systemMessage, no item
+        s9a = seed(); o9a = stop_(s9a, agent_id="sub1")
+        s9b = seed(session_role="sub"); o9b = stop_(s9b)
+        rchat = F.mkroot(["Memo agent = off", "Clear hint = chat"]); s9c = seed(rchat); o9c = stop_(s9c, r=rchat)
+        check("CH9: a subagent's Stop and a sub session get no hint; `Clear hint = chat` with the pane: the systemMessage, no guide item",
+              o9a is None and not hint(s9a) and o9b is None and not hint(s9b) and "\n/clear\n" in sysmsg(o9c) and not any(i["id"].startswith("clear:") for i in items(s9c)))
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(nopane)
+
+        # CH10: /clear starts a new session id: its start prints the resume block; with Resume = off the line names /abofles:resume
+        s10 = "e1000000-1111-2222-3333-444444444444"
+        o10 = F.hrun("start", {"session_id": s10, "cwd": str(root), "source": "clear"})
+        rro = F.mkroot(["Memo agent = off", "Resume = off"])
+        check("CH10: start(source clear, a new session id) prints the resume block; with `Resume = off` the line names /abofles:resume",
+              isinstance(o10, str) and "RESUME (context cleared)" in o10 and "/abofles:resume brings it back." in HM.clear_line(str(rro), 180_000)
+              and "\n/clear\n" in HM.clear_line(str(rro), 180_000) and "The memo brings this work back." in HM.clear_line(str(root), 180_000))
+
+        # CH11: the close check has no line for it; Check all says the user runs it
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(pane)
+        st11 = {"clear_hint": {"tokens": 210_000}, "started": now, "root": str(root), "work": {}, "actions": [], "outside": [], "transcript_path": str(Path(F.hh, "none.jsonl"))}
+        _ms = _ilu.spec_from_file_location("abofles_memo_clear", str(SCRIPTS / "memo.py")); MMc = _ilu.module_from_spec(_ms); _ms.loader.exec_module(MMc)
+        inv = MMc.close_inventory(str(root), st11, "c0000099")
+        ge = HM.guide_entries(str(root), dict(st11), "c0000099", ctx_state=(None, None)); ca = HM.guide_check_all(ge, "c0000099")
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(nopane)
+        check("CH11: the close inventory has no guide:clear line; Check all says to tell the user, never run it",
+              ge[-1]["id"] == "clear:200" and not any("clear" in str(l.get("id", "")) for l in inv) and ca and "never run it" in ca["fill"] and "2) /clear" not in ca["fill"])
+
+        # CH12: the two keys and their values
+        import overrides as OV
+        spec = HM.OVERRIDE_KEYS["Clear hint at"]
+        def bad(v):
+            try:
+                OV.clean_value("Clear hint at", spec, v); return False
+            except OV.Bad:
+                return True
+        check("CH12: `Clear hint` pane|chat|off (pane) and `Clear hint at` a number (150); clean_value takes 150 and 150K, refuses 0 and words",
+              HM.OVERRIDE_KEYS["Clear hint"] == {"kind": "select", "options": ["pane", "chat", "off"], "default": "pane"} and spec == {"kind": "number", "options": [], "default": "150"}
+              and OV.clean_value("Clear hint at", spec, "150") == "150" and OV.clean_value("Clear hint at", spec, "150K") == "150" and bad("0") and bad("soon") and bad("1.5M")
+              and HM.override_known("Clear hint at", "150K") and not HM.override_known("Clear hint at", "0"))
+    finally:
+        if saved_home is None:
+            os.environ.pop("ABOFLES_CLAUDE_HOME", None)
+        else:
+            os.environ["ABOFLES_CLAUDE_HOME"] = saved_home
+        F.close()
+
+
+def main_spend_tests(check):
+    """The main session's own spend (MS1–MS17): usage_scan reads the main transcript on from the last Stop (state only, st["main_spend"]),
+    each message once at its own model; bill.py, status.py and the pane add it beside the agents (the saved % stays the agents')."""
+    import contextlib
+    from datetime import datetime, timezone
+    F = _MemoFixture("mainspend"); HM = F.HM
+    saved_home = os.environ.get("ABOFLES_CLAUDE_HOME")
+    os.environ["ABOFLES_CLAUDE_HOME"] = str(Path(F.hh, "claude-home"))  # no settings, no plugin cache: no pane mod
+    try:
+        def chk(name, cond):  # each check on its own: a name the hook does not have fails that check, not the group
+            try:
+                ok = bool(cond())
+            except Exception:
+                ok = False
+            check(name, ok)
+        HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
+        M_ = 1_000_000
+        T0 = 1_800_000_000.0
+        iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat().replace("+00:00", "Z")
+        def msg(mid, model="claude-opus-5-5", t=None, side=False, end="\n", **u):  # one transcript line of an assistant message (usage keys as kwargs)
+            usage = {"input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0, **u}
+            r = {"type": "assistant", "isSidechain": side, "message": {"id": mid, "role": "assistant", "model": model, "content": [{"type": "text", "text": "x"}], "usage": usage}}
+            if t is not None:
+                r["timestamp"] = iso(t)
+            return json.dumps(r) + end
+        n_ = [0]
+        def tfile(*lines):
+            n_[0] += 1
+            p_ = Path(F.hh, f"ms{n_[0]}.jsonl"); p_.write_text("".join(lines))
+            return p_
+        def add(p_, *lines):
+            with open(p_, "a") as fh:
+                fh.write("".join(lines))
+        read = lambda st, p_: HM.main_spend_read(st, str(p_))
+
+        # MS1: one code path: transcript_usage is usage_scan's usage, the cursor at the file's end
+        ag = tfile(msg("a1", "claude-haiku-5-5", output_tokens=M_), msg("a1", "claude-haiku-5-5", output_tokens=M_), msg("a2", "claude-opus-5-5", input_tokens=M_), msg("a3", "<synthetic>"))
+        chk("MS1: usage_scan on an agent transcript returns transcript_usage's dict, the end offset at the file's end",
+            lambda: HM.usage_scan(ag)[0] == HM.transcript_usage(ag) and HM.usage_scan(ag)[1] == ag.stat().st_size and HM.transcript_usage(ag)["calls"] == 2)
+        # MS2: sidechain lines are no main spend
+        p2 = tfile(msg("m1", output_tokens=1000), msg("s1", side=True, output_tokens=5000))
+        chk("MS2: a sidechain line is skipped by the main read", lambda: read({}, p2)["tokens"] == 1000 and read({}, p2)["calls"] == 1)
+        # MS3: one message over several lines counts once, also when its lines straddle two reads
+        p3 = tfile(msg("m1", output_tokens=1000), msg("m1", output_tokens=1000), msg("m2", output_tokens=2000))
+        ms3 = read({}, p3)
+        add(p3, msg("m2", output_tokens=2000), msg("m3", output_tokens=4000))
+        ms3b = read({"main_spend": ms3}, p3)
+        chk("MS3: dedup by message id: 3 lines of 2 messages = 3K; the split message's later line in the next read adds nothing, the new one 4K",
+            lambda: ms3["tokens"] == 3000 and ms3b["tokens"] == 7000 and ms3b["calls"] == 3 and ms3b["seen"][-1] == "m3")
+        # MS4: the cursor: no new lines adds 0, an appended message counts once, a half-written last line waits
+        p4 = tfile(msg("m1", output_tokens=1000))
+        a4 = read({}, p4); b4 = read({"main_spend": a4}, p4)
+        add(p4, msg("m2", output_tokens=2000)); c4 = read({"main_spend": b4}, p4); d4 = read({"main_spend": c4}, p4)
+        half = msg("m3", output_tokens=4000)
+        add(p4, half[:40]); e4 = read({"main_spend": d4}, p4)
+        add(p4, half[40:]); f4 = read({"main_spend": e4}, p4)
+        chk("MS4: incremental cursor: a read with no new line adds 0, an appended message counts once, a half-written line waits for its end",
+            lambda: (a4["tokens"], b4["tokens"], c4["tokens"], d4["tokens"], e4["tokens"], f4["tokens"]) == (1000, 1000, 3000, 3000, 3000, 7000)
+            and e4["offset"] == d4["offset"] and f4["offset"] == p4.stat().st_size)
+        # MS5: each message at its own model; a 1 h cache write at the 1 h rate (Fable then Opus)
+        p5 = tfile(msg("f1", "claude-fable-5-2", output_tokens=M_),
+                   msg("o1", "claude-opus-5-5", cache_creation_input_tokens=M_, cache_creation={"ephemeral_5m_input_tokens": 600_000, "ephemeral_1h_input_tokens": 400_000}))
+        ms5 = read({}, p5)
+        chk("MS5: per-message model + 1 h split: Fable 5.2 output $40 + Opus 5.5 cache write 0.6x$5 + 0.4x$8 = $46.20, split per model",
+            lambda: abs(ms5["usd"] - 46.2) < 1e-6 and abs(ms5["by_model"]["claude-fable-5-2"]["usd"] - 40.0) < 1e-6
+            and abs(ms5["by_model"]["claude-opus-5-5"]["usd"] - 6.2) < 1e-6 and ms5["by_model"]["claude-opus-5-5"]["tokens"] == M_)
+        # MS6: a compact in the same file: the read goes on past the boundary, nothing counted twice
+        p6 = tfile(msg("m1", t=T0, output_tokens=1000))
+        a6 = read({}, p6)
+        add(p6, json.dumps({"type": "system", "subtype": "compact_boundary", "timestamp": iso(T0 + 5)}) + "\n", msg("m2", t=T0 + 10, output_tokens=2000))
+        b6 = read({"main_spend": a6}, p6)
+        chk("MS6: a compact boundary in the same file: the message after it counts, the one before it not again", lambda: b6["tokens"] == 3000 and b6["calls"] == 2)
+        # MS7: the session moved to a new transcript that copies the old messages (same ids, old stamps): only the new one counts, sums kept
+        p7 = tfile(msg("m1", t=T0, output_tokens=1000), msg("m2", t=T0 + 10, output_tokens=2000))
+        a7 = read({}, p7)
+        p7b = tfile(msg("m1", t=T0, output_tokens=1000), msg("m2", t=T0 + 10, output_tokens=2000), msg("m3", t=T0 + 20, output_tokens=4000))
+        a7["seen"] = []  # the copies are skipped by their stamps alone
+        b7 = read({"main_spend": a7}, p7b)
+        chk("MS7: a new path reads from 0 past last_ts: the copied history is skipped, the sums kept (3K + 4K)",
+            lambda: b7["tokens"] == 7000 and b7["path"] == str(p7b) and b7["offset"] == p7b.stat().st_size)
+        # MS8: the same file now shorter than the offset: read from 0, skip what is stamped at or before last_ts
+        p8 = tfile(msg("m1", t=T0, output_tokens=1000), msg("m2", t=T0 + 10, output_tokens=2000))
+        a8 = read({}, p8); a8["seen"] = []
+        p8.write_text(msg("m3", t=T0 + 20, output_tokens=4000))
+        b8_ = read({"main_spend": a8}, p8)
+        chk("MS8: a truncated transcript (shorter than the offset) is read from 0 with since = last_ts", lambda: p8.stat().st_size < a8["offset"] and b8_["tokens"] == 7000)
+        # MS9: a resume set `since`: the copied history before it is skipped on the first read
+        p9 = tfile(msg("m1", t=T0, output_tokens=1000), msg("m2", t=T0 + 10, output_tokens=2000), msg("m3", t=T0 + 30, output_tokens=4000))
+        b9 = read({"main_spend": {"since": T0 + 20}}, p9)
+        chk("MS9: a resumed session's first read starts at since (older stamps skipped)", lambda: b9["tokens"] == 4000 and b9["calls"] == 1 and b9["since"] == T0 + 20)
+        # MS10: an old state with no main_spend: the first read counts all, a line with no stamp too
+        p10 = tfile(msg("m1", t=T0, output_tokens=1000), msg("m2", output_tokens=2000))
+        chk("MS10: an old state (no main_spend) counts the whole transcript, unstamped messages too", lambda: read({}, p10)["tokens"] == 3000 and read({}, p10)["since"] == 0)
+        # MS11: a model with no price keeps its tokens apart, never in the dollars
+        p11 = tfile(msg("m1", output_tokens=1000), msg("m2", "claude-mystery-9", output_tokens=40_000))
+        ms11 = read({}, p11)
+        chk("MS11: an unknown model: its tokens in unpriced_tokens, no dollars; the lines say `at an unknown price` and `at least`",
+            lambda: ms11["tokens"] == 1000 and ms11["unpriced_tokens"] == 40_000 and abs(ms11["usd"] - 0.02) < 1e-9
+            and HM.main_spend_text(ms11) == "Main session: 1K tokens · $0.02 + 40K tokens at an unknown price"
+            and HM.session_total_text(0.5, ms11) == "Session total: at least $0.52 (agents $0.50 + main $0.02)")
+        # MS12: `<synthetic>` is no spend and no unknown price
+        p12 = tfile(msg("m1", output_tokens=1000), msg("m2", "<synthetic>", output_tokens=7))
+        chk("MS12: a `<synthetic>` message is skipped (no tokens, no unpriced)", lambda: read({}, p12)["tokens"] == 1000 and read({}, p12)["unpriced_tokens"] == 0)
+        chk("MS13: a missing file returns the old dict unchanged; no transcript path too",
+            lambda: read({"main_spend": {"tokens": 5}}, Path(F.hh, "nope.jsonl")) == {"tokens": 5} and HM.main_spend_read({}, "") == {}
+            and HM.main_spend_text({}) is None and HM.session_total_text(1.0, {}) is None)
+
+        # MS18: a finished last line with no newline counts (agent pricing as before); the cursor moves past it only then
+        ag18 = tfile(msg("a1", "claude-haiku-5-5", output_tokens=M_), msg("a2", "claude-haiku-5-5", output_tokens=M_, end=""))
+        p18 = tfile(msg("m1", output_tokens=1000), msg("m2", output_tokens=2000, end=""))
+        a18 = read({}, p18)
+        add(p18, "\n" + msg("m3", output_tokens=4000)[:30])
+        b18 = read({"main_spend": a18}, p18)
+        chk("MS18: a whole last line with no newline counts (agent: 2 calls; main: 3K, offset at the end); the newline after it adds nothing, a cut line waits",
+            lambda: HM.transcript_usage(ag18)["calls"] == 2 and a18["tokens"] == 3000 and a18["offset"] == p18.stat().st_size - 31
+            and b18["tokens"] == 3000 and b18["offset"] == a18["offset"] + 1)
+        # MS19: a re-read from 0 past `since` (a new path, a shorter file) skips messages with no stamp: they may be counted already
+        p19 = tfile(msg("m1", t=T0, output_tokens=1000), msg("u1", output_tokens=2000))
+        a19 = read({}, p19); a19["seen"] = []
+        p19b = tfile(msg("u1", output_tokens=2000), msg("m2", t=T0 + 20, output_tokens=4000))
+        b19 = read({"main_spend": a19}, p19b)
+        p19.write_text(msg("u1", output_tokens=2000))
+        c19 = read({"main_spend": a19}, p19)
+        chk("MS19: an unstamped message is not counted again on a new path or a truncated file (since > 0, read from 0)",
+            lambda: a19["tokens"] == 3000 and b19["tokens"] == 7000 and c19["tokens"] == 3000)
+        chk("MS20: a sum missing some sessions' main spend: the total says `at least` and names N of M",
+            lambda: HM.session_total_text(1.5, {"tokens": 3000, "usd": 3.0, "unpriced_tokens": 0, "recorded": 2, "sessions": 3})
+            == "Session total: at least $4.50 (agents $1.50 + main $3.00 · 2 of 3 main sessions recorded)"
+            and HM.session_total_text(1.5, {"tokens": 3000, "usd": 3.0, "recorded": 3, "sessions": 3}) == "Session total: $4.50 (agents $1.50 + main $3.00)")
+
+        # MS14–MS16: the hooks: Stop writes main_spend (the pane's totals carry it), a subagent's Stop leaves it, a resume sets since
+        root = F.mkroot(["Memo agent = off"])
+        now = int(time.time())
+        sid = "ms000001-1111-2222-3333-444444444444"
+        tp = tfile(msg("m1", t=now - 50, output_tokens=1000), msg("m2", t=now - 40, input_tokens=M_))
+        HM.save_state(sid, {"started": now - 900, "agents_at": now + 9, "root": str(root), "cwd": str(root), "gate": "auto", "task_started": now - 900,
+                            "turn_ts": now - 60.5, "transcript_path": str(tp), "sub_route": None})
+        Path(HM.LEDGER_DIR, f"{sid}.jsonl").write_text(json.dumps({"ts": now - 30, "agent_id": "w1aaaaaa", "side": "W", "model": "opus", "effort": "medium", "status": "done",
+                                                                   "confidence": "high", "tokens": 1000, "usd": 0.5, "base_usd": 0.6}) + "\n")
+        def call(fn, data):
+            with contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    fn(data)
+                except SystemExit:
+                    pass
+        call(HM.receipt, {"session_id": sid, "cwd": str(root), "transcript_path": str(tp), "last_assistant_message": "done."})
+        st14 = HM.load_state(sid)
+        ms14 = st14.get("main_spend") or {}
+        tot14 = ((st14.get("pane") or {}).get("spawns") or {}).get("totals") or {}
+        chk("MS14: the main Stop writes main_spend (1K output $0.02 + 1M input $4.00)", lambda: ms14["tokens"] == M_ + 1000 and abs(ms14["usd"] - 4.02) < 1e-9 and ms14["offset"] == tp.stat().st_size)
+        chk("MS15: the pane totals carry main {tokens, usd, unpriced_tokens} and session_usd (agents + main); the agents' count and saving unchanged",
+            lambda: tot14["main"] == {"tokens": M_ + 1000, "usd": 4.02, "unpriced_tokens": 0} and abs(tot14["session_usd"] - 4.52) < 1e-9
+            and tot14["spawns"] == 1 and tot14["usd"] == 0.5 and tot14["saved_pct"] == 17)
+        add(tp, msg("m3", t=now - 20, output_tokens=M_))
+        call(HM.receipt, {"session_id": sid, "agent_id": "w1aaaaaa", "cwd": str(root), "transcript_path": str(tp), "last_assistant_message": "done."})
+        F.hrun("stop", {"session_id": sid, "agent_id": "zz1aaaaa", "cwd": str(root), "transcript_path": str(tp), "last_assistant_message": "done."})
+        chk("MS16: a subagent's Stop leaves main_spend as it was", lambda: HM.load_state(sid).get("main_spend") == ms14)
+        rs = "ms000002-1111-2222-3333-444444444444"
+        F.hrun("start", {"session_id": rs, "cwd": str(root), "transcript_path": str(tp), "source": "resume"})
+        ss = "ms000003-1111-2222-3333-444444444444"
+        F.hrun("start", {"session_id": ss, "cwd": str(root), "transcript_path": str(tp), "source": "startup"})
+        chk("MS17: SessionStart resume with no main_spend sets since = now (the copied history is skipped); a startup sets nothing",
+            lambda: abs(HM.load_state(rs)["main_spend"]["since"] - time.time()) < 60 and set(HM.load_state(rs)["main_spend"]) == {"since"}
+            and "main_spend" not in HM.load_state(ss))
     finally:
         if saved_home is None:
             os.environ.pop("ABOFLES_CLAUDE_HOME", None)
@@ -8785,7 +9231,8 @@ def main():
         rw_ = HG.pane_overrides(rp_, "rawpath")
         check("2.9.1 pane: each raw line names its file; CLAUDE.md's matches files.project, .claude/CLAUDE.md's does not",
               [(r["line"], r["path"] == rw_["files"]["project"]) for r in rw_["raw"]] == [("Topic: Foo = T2", True), ("Bogus line = 1", False)] and rw_["raw"][1]["path"].endswith(".claude/CLAUDE.md"))
-        check("pane: agents empty at start", pn_["spawns"] == {"live": [], "rows": [], "totals": {"spawns": 0, "tokens": 0, "usd": 0.0, "base_usd": 0.0, "saved_pct": 0, "open_fail": 0, "base_label": "Opus 5.5", "by_model": [], "sessions": 0}})
+        check("pane: agents empty at start", pn_["spawns"] == {"live": [], "rows": [], "totals": {"spawns": 0, "tokens": 0, "usd": 0.0, "base_usd": 0.0, "saved_pct": 0, "open_fail": 0, "base_label": "Opus 5.5", "by_model": [], "sessions": 0,
+                                                                                                "main": None, "session_usd": 0.0}})  # no main spend read yet: main None, the session total the agents'
         # post: a sync spawn, a background spawn; stop closes the background one
         okrep = "STATUS: done\nCONFIDENCE: high\nFACTS:\n- src/a.cs:1 — x\nGAPS: none"
         pa_ = lambda **kw: dict(agent("haiku", "low", cwd=pd, **kw), session_id=ps)
@@ -8833,7 +9280,7 @@ def main():
         px = stx["pane"]["spawns"]
         check("pane: rows are the last 30 ledger rows, oldest first", len(px["rows"]) == 30 and px["rows"][0]["ts"] == 1010 and px["rows"][-1]["ts"] == 1039)
         check("pane: topic, description and task are clipped to PANE_TEXT characters", all(len(r[k]) <= HG.PANE_TEXT for r in px["rows"] for k in ("topic", "description", "task")))
-        check("pane: totals are the sums over all 40 rows (as bill.py), saved_pct from the real dollars", {k: v for k, v in px["totals"].items() if k not in ("by_model", "base_label")} == {"sessions": 0, "spawns": 40, "tokens": 40000, "usd": 0.4, "base_usd": 1.6, "saved_pct": 75, "open_fail": 0})
+        check("pane: totals are the sums over all 40 rows (as bill.py), saved_pct from the real dollars", {k: v for k, v in px["totals"].items() if k not in ("by_model", "base_label")} == {"sessions": 0, "spawns": 40, "tokens": 40000, "usd": 0.4, "base_usd": 1.6, "saved_pct": 75, "open_fail": 0, "main": None, "session_usd": 0.4})
         check("pane: totals carry the spend per model (label, agents, tokens, usd, % of the spend) and the baseline's label", px["totals"]["by_model"] == [{"model": "haiku", "label": "Haiku 5.5", "spawns": 40, "tokens": 40000, "usd": 0.4, "pct": 100}] and px["totals"]["base_label"] == "Opus 5.5")
         mixed_ = [{"ts": 1, "model": "haiku", "usd": 0.1, "base_usd": 0.4, "tokens": 10, "topic": "A", "verdict": "FAIL", "resolved": True},
                   {"ts": 2, "model": "sonnet", "usd": 0.3, "base_usd": 0.6, "tokens": 10, "topic": "B", "verdict": "FAIL"},
@@ -9021,8 +9468,8 @@ def main():
         form_marks = ["Topic / Side cap", "Topic / Side =", "Topic / Session =", "Topic: Name", "Reviewers:", "Workflow:", "Review: <Tag>", "Close: <name>"]  # COMPLEX_FORMS order
         check("README: ... and every COMPLEX_FORMS form (one row each)", len(form_marks) == len(HG.COMPLEX_FORMS) and all(re.search(r"^\| `" + re.escape(m), sec_, re.M) for m in form_marks))
         check("README: ... with defaults from the code, the pane editor, /abofles:pane and /abofles:history", all(f"| `{k}` |" in sec_ and (v["default"] in sec_ if v["default"] else True) for k, v in HG.OVERRIDE_KEYS.items()) and "/abofles:pane" in sec_ and "/abofles:history" in sec_ and "pane" in sec_.split("| `Main session`")[0])
-        check("overrides.md: the six place forms are described and the form count matches the code", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
-              and f"Sixty-six forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 66)
+        check("overrides.md: the six place forms are described and the form count matches the code (CH12: 68 with Clear hint and Clear hint at)", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
+              and f"Sixty-eight forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 68)
 
         # a receipt's Journal line keeps every field, and reads back
         rc_ = HG.parse_receipt("🧾 **1 Agent · 63K Tokens · $0.03**\n- `done` → the page\n- `why` → asked\n- `workflow` → Read ✓ · Work ✓\n- `check` → 181 pass\n- `open` → none\n- `next` → run /compact")
@@ -9785,6 +10232,8 @@ def main():
         batch10_tests(check)
         fable_workflow_tests(check)
         batch11_tests(check)
+        clear_hint_tests(check)
+        main_spend_tests(check)
 
     print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
     sys.exit(1 if fails else 0)

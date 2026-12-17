@@ -4,11 +4,11 @@ import type { PlanStatus } from '../types'
 import type { OpEventResult } from 'claude-code'
 import { checkRelease, newer, releasesOf, updatePrompt, versionView } from './version'
 
-import { fmtWhen, headParts, receiptOf, spendOf } from './pane'
+import { fmtWhen, fmtTokens, headParts, receiptOf, spendOf } from './pane'
 import { spendCard } from './html'
 import { rawBase, shortPath } from './editor'
 import { QUIET_MS, canStop, fmtElapsed, isQuiet, liveOf, loopQuietSince, toolLabel, withSizes } from './running'
-import { cleanClose, cleanPane, COLOR_PAIRS, CONTINUE_PROMPT, shortHash } from './shared'
+import { cleanClose, cleanPane, cleanSpawns, COLOR_PAIRS, CONTINUE_PROMPT, shortHash } from './shared'
 import { closeFact, closeFill, closeView, whenOf } from './close'
 
 const SURFACES = ['terminal', 'desktop'] as const
@@ -519,6 +519,45 @@ test('Context warn = pane with the pane not up: the opener row says a passed war
   w.state = at(null) as never
   await $.classic.PostCompact({ trigger: 'manual', compact_summary: 'x' } as never)
   expect(await said(band, /Passed/)).toBe(false)
+  await band.unmount()
+})
+
+// The clear hint (`Clear hint = pane`): the hooks add the last guide item, id clear:<K>, fill /clear.
+const CLEAR_TEXT = 'context 200K · next task unrelated? you run /clear · the memo brings this work back'
+const clearItem = (id = 'clear:200') => item({ p: '🧹', id, text: CLEAR_TEXT, fill: '/clear' })
+
+test('Clear hint: the band and the opener row show the clear line dim, and only when the item is there', async ($, on) => {
+  const at = (items: It[], guide = 'band') => ({ guide: guideOf(items), pane: panePayload({ places: { guide, resume: 'output', spawns: 'output' } }) })
+  on('classic.PostCompact', () => ({}))
+  const w = await harness($, on, at([item({ p: '✅', id: 'ok', text: 'all closed' }), clearItem()]), { canPlace: false })
+  const reread = async (s: object) => { w.state = s as never; await $.classic.PostCompact({ trigger: 'manual', compact_summary: 'x' } as never) }
+  const dim = async (ui: any) => (await ui.find({ type: 'Text', text: new RegExp(`^${CLEAR_TEXT.replace(/[?/]/g, '\\$&')}$`) }))?.props.dimColor === true
+  for (const surface of SURFACES) {
+    await reread(at([item({ p: '✅', id: 'ok', text: 'all closed' }), clearItem()]))
+    const band = await mountBand($, surface)
+    expect([surface, await dim(band)]).toEqual([surface, true])
+    await reread(at([item({ p: '✅', id: 'ok', text: 'all closed' }), clearItem()], 'pane')) // the guide in a pane that is not up: the opener row
+    expect([surface, await said(band, /^Abo Fles · ✅ all closed$/)]).toEqual([surface, true])
+    expect([surface, await dim(band)]).toEqual([surface, true])
+    await reread(at([item()], 'pane'))
+    expect([surface, await said(band, /you run \/clear/)]).toEqual([surface, false])
+    await band.unmount()
+  }
+})
+
+test('Clear hint: Hide holds while the id stays, and a new id (100K more) brings the band back', async ($, on) => {
+  const at = (id: string) => ({ guide: guideOf([item(), clearItem(id)]), pane: panePayload({ places: { guide: 'band', resume: 'output', spawns: 'output' } }) })
+  on('classic.PostCompact', () => ({}))
+  const w = await harness($, on, at('clear:200'))
+  const reread = async (s: object) => { w.state = s as never; await $.classic.PostCompact({ trigger: 'manual', compact_summary: 'x' } as never) }
+  const band = await mountBand($, 'desktop')
+  expect(await said(band, /you run \/clear/)).toBe(true)
+  await band.press({ key: 'hide' })
+  expect(await said(band, /you run \/clear/)).toBe(false)
+  await reread(at('clear:200'))
+  expect(await said(band, /you run \/clear/)).toBe(false)
+  await reread(at('clear:300'))
+  expect(await said(band, /you run \/clear/)).toBe(true)
   await band.unmount()
 })
 
@@ -1057,6 +1096,21 @@ for (const surface of SURFACES) {
     expect(await said(ui, /^More$/)).toBe(false)
     for (const k of keys) expect(await has(ui, `sel:${k.key}`)).toBe(true)
     for (const re of [/Marks that only warn/, /only when it changed/, /when you name it/, /asks once when you name Fable/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
+    await ui.unmount()
+  })
+
+  test(`${surface}: Clear hint and Clear hint at sit in Session with a help line each`, async ($, on) => {
+    const keys = [
+      { key: 'Clear hint', kind: 'select', options: ['pane', 'chat', 'off'], value: 'pane', source: 'default', default: 'pane' },
+      { key: 'Clear hint at', kind: 'number', options: [], value: '150', source: 'default', default: '150' },
+    ]
+    await harness($, on, ovState(keys, []))
+    const ui = await mountEditor($, surface)
+    expect(await said(ui, /^Session$/)).toBe(true)
+    expect(await said(ui, /^More$/)).toBe(false)
+    expect(await has(ui, 'sel:Clear hint')).toBe(true)
+    expect(await has(ui, 'in:Clear hint at')).toBe(true)
+    for (const re of [/offers \/clear for an unrelated next task; you run it/, /before the clear hint shows/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
     await ui.unmount()
   })
 
@@ -3044,4 +3098,38 @@ test('desktop: Close place = chat or off keeps the Ready to archive? card and it
     expect(await has(ui, 'close-run')).toBe(false)
     await ui.unmount()
   }
+})
+
+test('token counts of a billion and more read in B, millions and K stay', () => {
+  expect(fmtTokens(1_596_000_000)).toBe('1.60B')
+  expect(fmtTokens(1_679_600_000)).toBe('1.68B')
+  expect(fmtTokens(999_960_000)).toBe('1.00B')
+  expect(fmtTokens(19_800_000)).toBe('19.8M')
+  expect(fmtTokens(170_000)).toBe('170K')
+})
+
+test('the spend card with the main session: Agent tokens, Main session and Session total; the saving says agents only', () => {
+  const t = { spawns: 3, tokens: 2_000_000, usd: 0.41, base_usd: 0.8, saved_pct: 49, open_fail: 0, base_label: 'Opus 5.5', by_model: [], sessions: 0, main: { tokens: 1_200_000, usd: 3.1, unpriced_tokens: 0 }, session_usd: 3.51 }
+  const s = spendOf(t, false)
+  expect(s.versus.endsWith(' · agents only')).toBe(true)
+  expect(s.facts.map(f => f.label)).toEqual(['Agent tokens', 'Main session', 'Session total'])
+  expect(s.facts[1]!.value).toBe('1.2M tokens · $3.10')
+  expect(s.facts[2]!.value).toBe('$3.51 (agents $0.41 + main $3.10)')
+  expect(s.alt.join(' ')).toContain('Session total')
+})
+
+test('the spend card: an unknown price keeps the tokens and makes the total a floor, never $0; older payloads look as before', () => {
+  const base = { spawns: 1, tokens: 1000, usd: 0.1, base_usd: 0.2, saved_pct: 50, open_fail: 0, base_label: '', by_model: [], sessions: 0 }
+  const s = spendOf({ ...base, main: { tokens: 50_000, usd: 0, unpriced_tokens: 40_000 } }, false)
+  expect(s.facts[1]!.value).toBe('50K tokens · $0.00 + 40K at an unknown price')
+  expect(s.facts[2]!.value.startsWith('at least ')).toBe(true)
+  const old = spendOf(base, false)
+  expect(old.facts.map(f => f.label)).toEqual(['Tokens'])
+  expect(old.versus.includes('agents only')).toBe(false)
+})
+
+test('a main session with only unknown-price tokens still shows', () => {
+  const s = cleanSpawns({ live: [], rows: [], totals: { spawns: 0, tokens: 0, usd: 0, base_usd: 0, saved_pct: 0, open_fail: 0, base_label: '', by_model: [], main: { tokens: 0, usd: 0, unpriced_tokens: 30_000 } } })
+  expect(s.totals.main?.unpriced_tokens).toBe(30_000)
+  expect(cleanSpawns({ totals: {} }).totals.main).toBeUndefined()
 })

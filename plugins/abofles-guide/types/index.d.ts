@@ -74,7 +74,9 @@ export type PaneRow = {
 
 export type PaneModel = { model: string; label: string; spawns: number; tokens: number; usd: number; pct: number } // pct: share of the spend
 
-export type PaneTotals = { spawns: number; tokens: number; usd: number; base_usd: number; saved_pct: number; open_fail: number; base_label: string; by_model: PaneModel[]; sessions?: number } // sessions: Session rows (no agents), counted apart
+export type PaneTotals = { spawns: number; tokens: number; usd: number; base_usd: number; saved_pct: number; open_fail: number; base_label: string; by_model: PaneModel[]; sessions?: number; main?: PaneMain; session_usd?: number } // main: the main session's own spend (newer hooks); session_usd: agents + main; sessions: Session rows (no agents), counted apart
+
+export type PaneMain = { tokens: number; usd: number; unpriced_tokens: number } // unpriced_tokens: tokens of a model with no known price, never counted as $0
 
 export type PaneSpawns = { live: PaneLive[]; rows: PaneRow[]; totals: PaneTotals } // rows: the last 30, oldest first
 

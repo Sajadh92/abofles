@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Abo Fles bill: what the subagents of a session cost, in relative units.
+"""Abo Fles bill: what a session cost — its subagents in relative units and real dollars, plus the main session's own spend.
 
     bill.py                 newest session ledger
     bill.py --all           every ledger
@@ -11,6 +11,9 @@ Cost index = output-price ratio x effort factor. haiku 1, sonnet 20, opus 40,
 fable 80 (list price per output token, Haiku = 1). Effort: low 0.5, medium 1,
 high 1.5, xhigh 2.5, max 4. Reply length is not known, so one agent = one unit
 of work. These are relative numbers for comparing routes, not dollars.
+
+Bill = agents + main: the real spend adds the main session's own tokens and dollars (read from its transcript, `Main session`)
+and the `Session total`. The saving compares the agents only (against the same tokens on the main model).
 """
 import json
 import os
@@ -24,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 try:
     from abofles_hook import label, newest_state, newest_session_id, usd, fmt_tokens, fmt_usd, PRICE_USD, session_arg, history_totals, load_state, reprice_rows
     from abofles_hook import PRICE, EFFORT, units as cost, saving_text, base_label_of  # the hook's tables and wording: never a copy here
+    from abofles_hook import main_spend_read, main_spend_text, session_total_text, main_spend_partial
 except Exception:  # pragma: no cover
     newest_state = lambda *a, **k: {}
     newest_session_id = lambda *a, **k: ""
@@ -40,22 +44,48 @@ except Exception:  # pragma: no cover
     cost = lambda model, effort: 0.0
     saving_text = lambda c, b, header=False, money=True, pct=None: f"saved {pct if pct is not None else 0}%"
     base_label_of = lambda rows, fallback="opus": label(fallback)
+    main_spend_read = lambda st, path: (st or {}).get("main_spend") or {}
+    main_spend_text = lambda ms, head="Main session": None
+    session_total_text = lambda agent_usd, ms: None
+    main_spend_partial = lambda ms: ""
 
 LEDGER_DIR = Path(os.environ.get("ABOFLES_LEDGER_DIR") or Path.home() / ".abofles" / "ledgers")
 SIDE_FULL = {"R": "Read", "A": "Analyse", "P": "Plan", "W": "Work", "V": "Verify"}
 SIDE_ORDER = ["Read", "Analyse", "Plan", "Work", "Verify"]
 
 
-def load(all_sessions, sess=None):
+def candidates(sess=None):
+    """The session ids this command may mean, in order: ABOFLES_SESSION, --session, the newest session of this folder."""
+    for c in (os.environ.get("ABOFLES_SESSION"), sess, newest_session_id(os.getcwd(), sess)):
+        c = "" if "${" in (c or "") else re.sub(r"[^A-Za-z0-9_-]", "", c or "")
+        if c:
+            yield c
+
+
+def ledger_files(all_sessions, sess=None):
     if all_sessions:
-        files = sorted(LEDGER_DIR.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
-    else:  # this project's session only (state root == cwd), never the newest ledger of another project
-        files = []
-        for c in (os.environ.get("ABOFLES_SESSION"), sess, newest_session_id(os.getcwd(), sess)):
-            c = "" if "${" in (c or "") else re.sub(r"[^A-Za-z0-9_-]", "", c or "")
-            if c and (LEDGER_DIR / f"{c}.jsonl").exists():
-                files = [LEDGER_DIR / f"{c}.jsonl"]
-                break
+        return sorted(LEDGER_DIR.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+    # this project's session only (state root == cwd), never the newest ledger of another project
+    return next(([LEDGER_DIR / f"{c}.jsonl"] for c in candidates(sess) if (LEDGER_DIR / f"{c}.jsonl").exists()), [])
+
+
+def main_spend(all_sessions, sess=None, files=None):
+    """(the main session's spend, its line head) — one session: main_spend_read on its state's transcript, never written back (the first
+    candidate with a state when it has no ledger yet); --all: the stored main_spend of each ledger's session summed, `Main sessions (N of M recorded)`."""
+    if all_sessions:
+        files = ledger_files(True) if files is None else files
+        got = [ms for ms in ((load_state(f.stem) or {}).get("main_spend") for f in files) if main_spend_text(ms)]
+        tot = {k: sum((ms.get(k) or 0) for ms in got) for k in ("tokens", "usd", "unpriced_tokens")}
+        tot.update(recorded=len(got), sessions=len(files))  # the session total of a partial sum says `at least` (main_spend_partial)
+        return tot, f"Main sessions ({len(got)} of {len(files)} recorded)"
+    sids = [f.stem for f in files] if files else [c for c in candidates(sess) if load_state(c)][:1]
+    st = load_state(sids[0]) if sids else {}
+    ms = main_spend_read(st or {}, (st or {}).get("transcript_path") or "") if st else {}
+    return ms, "Main session"
+
+
+def load(all_sessions, sess=None, files=None):
+    files = ledger_files(all_sessions, sess) if files is None else files
     rows = []
     for f in files:
         st = load_state(f.stem)
@@ -102,16 +132,23 @@ def main():
         if se:
             be, assumed, from_session = se, False, True
     baseline = label(bm, be or "high")
-    rows = load(all_sessions, sess)
+    files = ledger_files(all_sessions, sess)
+    rows = load(all_sessions, sess, files)
+    ms, head = main_spend(all_sessions, sess, files)
+    main_line = main_spend_text(ms, head)
     if not rows:
         print("abofles: no agents logged yet." if all_sessions else "abofles: no ledger for this session yet")
+        if main_line:
+            print(main_line)
         return
 
     if "--history" in args:
-        return print_history(rows, bm, be or "high")
+        return print_history(rows, bm, be or "high", ms)
     rows = [r for r in rows if r.get("side") != "Session"]  # a sub session's row is no agent: no count, no cost, no bar (its cost is phase 2)
     if not rows:
         print("abofles: no agents logged yet." if all_sessions else "abofles: no agents in this session yet")
+        if main_line:
+            print(main_line)
         return
 
     by_model = Counter()
@@ -178,10 +215,10 @@ def main():
     else:
         note = " (every agent ran on Opus or Fable — under Matrix = quality Opus writes at every tier, and the saving comes from the cheaper Read and Verify cells)"
     print(f"Versus {baseline}: {saving_text(total, base_total, money=False)}{note}")
-    print_real_spend(rows, bm)
+    print_real_spend(rows, bm, ms, head)
 
 
-def print_history(rows, bm, be):
+def print_history(rows, bm, be, ms=None):
     """One line per agent, oldest first, then the totals (the sums of the pane's Agents tab)."""
     for r in rows:
         t = time.strftime("%m-%d %H:%M", time.localtime(r["ts"])) if r.get("ts") else "--:--"
@@ -195,20 +232,30 @@ def print_history(rows, bm, be):
     print(f"Total: {t['spawns']} agent{'' if t['spawns'] == 1 else 's'} · {fmt_tokens(t['tokens'])} tokens · {fmt_usd(t['usd'])} "
           + (f"(same tokens on {t['base_label']}: {fmt_usd(t['base_usd'])}) · " if t["base_usd"] else "")
           + (saving_text(t["usd"], t["base_usd"], money=False) if t["base_usd"] else saving_text(0, 0, money=False, pct=t["saved_pct"]))
-          + (f" · {t['open_fail']} open FAIL" if t["open_fail"] else ""))
+          + (f" · {t['open_fail']} open FAIL" if t["open_fail"] else "")
+          + (f" · main {fmt_usd(float(ms.get('usd') or 0))} · session total {'at least ' if ms.get('unpriced_tokens') or main_spend_partial(ms) else ''}"
+             f"{fmt_usd(t['usd'] + float(ms.get('usd') or 0))}" + (f" ({main_spend_partial(ms)[3:]})" if main_spend_partial(ms) else "") if main_spend_text(ms) else ""))
 
 
-def print_real_spend(rows, base_model):
-    """Real tokens and dollars from the rows that carry them (subagent transcripts), priced at list prices."""
+def print_real_spend(rows, base_model, ms=None, head="Main session"):
+    """Real tokens and dollars from the rows that carry them (subagent transcripts), priced at list prices; then the main session's own
+    spend and the session total (agents + main). The saving stays the agents' only."""
     real = [r for r in rows if r.get("tokens")]
+    main_line = main_spend_text(ms, head)
     if not real:
+        if main_line:
+            print()
+            print(main_line)
         return
     tokens = sum(r["tokens"] for r in real)
     cost = sum(r.get("usd") or 0 for r in real)
     base = sum(r.get("base_usd") or 0 for r in real)
     print()
     print(f"Real spend ({len(real)} of {len(rows)} agents had a transcript): {fmt_tokens(tokens)} tokens · {fmt_usd(cost)}")
-    print(f"Same tokens on {base_label_of(real, base_model)}: {fmt_usd(base)} · {saving_text(cost, base)}" if base else "")
+    print(f"Same tokens on {base_label_of(real, base_model)}: {fmt_usd(base)} · {saving_text(cost, base)} (agents only)" if base else "")
+    if main_line:
+        print(main_line)
+        print(session_total_text(cost, ms))
 
 
 if __name__ == "__main__":

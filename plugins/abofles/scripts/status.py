@@ -26,8 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 try:
     from abofles_hook import label, context_tokens, context_marks, newest_transcript, newest_state, newest_session_id, usd, fmt_tokens, fmt_usd, PRICE_USD, session_arg
     from abofles_hook import PRICE, EFFORT, units as cost, saving_text, base_label_of, reprice_rows, load_state  # the hook's tables, wording and re-price rule: never a copy here
+    from abofles_hook import clear_line, main_spend_read, main_spend_text
 except Exception:  # pragma: no cover
-    context_tokens = context_marks = newest_transcript = None
+    context_tokens = context_marks = newest_transcript = clear_line = None
     newest_state = lambda *a, **k: {}
     newest_session_id = lambda *a, **k: ""
     session_arg = lambda argv, keep=False: None
@@ -42,6 +43,8 @@ except Exception:  # pragma: no cover
     base_label_of = lambda rows, fallback="opus": label(fallback)
     reprice_rows = lambda rows, st, sid: rows
     load_state = lambda sid: {}
+    main_spend_read = lambda st, path: {}
+    main_spend_text = lambda ms, head="Main session": None
 try:
     from abofles_hook import memo_trace, memo_path, state_path, ledger_path, state_lock, replace_file, last_resolved_note, script_cmd
 except Exception:  # pragma: no cover
@@ -287,13 +290,20 @@ def main():
 
     units = f"{total:.1f}" if total < 10 else f"{total:,.0f}"
     real = [r for r in rows if r.get("tokens")]
+    ms = {}
+    if not all_sessions:  # the main session's own spend (read on from its last Stop, not written back): one session only
+        st_ms = load_state(files[0].stem) or {}
+        ms = main_spend_read(st_ms, st_ms.get("transcript_path") or "") if st_ms else {}
+    mu = float(ms.get("usd") or 0) if main_spend_text(ms) else None
     if real:
         tokens = sum(r["tokens"] for r in real); rcost = sum(r.get("usd") or 0 for r in real); rbase = sum(r.get("base_usd") or 0 for r in real)
         sv = f" · {saving_text(rcost, rbase)} vs all {base_label_of(real, bm)}" if rbase else ""
         unpriced = f" ({len(real)} of {len(rows)} priced — {len(rows) - len(real)} had no transcript)" if len(real) < len(rows) else ""  # the $ and the saving are of the priced agents only
-        print(f"Abo Fles (ابو فليس) — status, {scope}: {len(rows)} agent{'' if len(rows) == 1 else 's'} · {fmt_tokens(tokens)} tokens · {fmt_usd(rcost)}{unpriced}{sv}")
+        mt = f" · main {fmt_usd(mu)} · total {'at least ' if ms.get('unpriced_tokens') else ''}{fmt_usd(rcost + mu)}" if mu is not None else ""  # the saving stays the agents'
+        print(f"Abo Fles (ابو فليس) — status, {scope}: {len(rows)} agent{'' if len(rows) == 1 else 's'} · {fmt_tokens(tokens)} tokens · {fmt_usd(rcost)}{unpriced}{sv}{mt}")
     else:
-        print(f"Abo Fles (ابو فليس) — status, {scope}: {len(rows)} agent{'' if len(rows) == 1 else 's'} · {units} u · {saving_text(total, base, money=False)} vs all {baseline}")
+        mt = f" · main {fmt_usd(mu)} · total at least {fmt_usd(mu)}" if mu is not None else ""  # no agent dollars known: the main's is a floor
+        print(f"Abo Fles (ابو فليس) — status, {scope}: {len(rows)} agent{'' if len(rows) == 1 else 's'} · {units} u · {saving_text(total, base, money=False)} vs all {baseline}{mt}")
     if context_tokens and not all_sessions:
         st0 = load_state(files[0].stem)  # the session of the ledger shown (`--session`), never the newest state of another session
         tp = st0.get("transcript_path") or ""
@@ -302,6 +312,9 @@ def main():
             marks = context_marks(st0.get("root") or os.getcwd())
             nxt = next((m for m in marks if tk < m * 1000), None)
             print(f"Context:    {tk // 1000}K tokens · " + (f"next compact warning at {nxt}K" if nxt else "past the last mark — run /compact at a task boundary"))
+        ch = st0.get("clear_hint") if isinstance(st0.get("clear_hint"), dict) else {}
+        if ch.get("tokens") and clear_line:
+            print(clear_line(st0.get("root") or os.getcwd(), ch["tokens"]))  # the task closed past `Clear hint at` with nothing open (the Stop hook's clear hint)
     print()
     print("Agents per model")
     mx = max(by_model.values()) if by_model else 1

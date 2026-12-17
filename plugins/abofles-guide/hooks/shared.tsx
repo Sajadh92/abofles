@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { CloseLine, CloseState, Guide, GuideItem, Pane, PaneCheckup, PaneClose, PaneDecision, PaneDecisions, PaneHealth, PaneLive, PaneModel, PaneOverrideKey, PaneOverrides, PanePlaces, PaneResume, PaneRow, PaneSpawns, PaneTotals, PaneVersion, Plan, PlanStatus } from '../types'
+import type { CloseLine, CloseState, Guide, GuideItem, Pane, PaneCheckup, PaneClose, PaneDecision, PaneDecisions, PaneHealth, PaneLive, PaneMain, PaneModel, PaneOverrideKey, PaneOverrides, PanePlaces, PaneResume, PaneRow, PaneSpawns, PaneTotals, PaneVersion, Plan, PlanStatus } from '../types'
 import { ICONS, emptyCard, headerBlock, headerWidth, paneWidth, svgOf, textOf, tileSvg } from './html'
 import type { Block, IconName, Tone } from './html'
 
@@ -590,7 +590,7 @@ export function htmlSection(ui: Ui, look: Look, head: { icon: IconName; tone: To
   )
 }
 
-export const fmtTokens = (n: number): string => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}K` : String(n))
+export const fmtTokens = (n: number): string => (n >= 999.95e6 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}K` : String(n))
 export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
 const EFFORT: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra', max: 'Max' }
@@ -788,13 +788,15 @@ function cleanModel(v: unknown): PaneModel | null {
   return { model: v.model, label: strOr(v.label, v.model), spawns: isNum(v.spawns) ? v.spawns : 0, tokens: isNum(v.tokens) ? v.tokens : 0, usd: isNum(v.usd) ? v.usd : 0, pct: isNum(v.pct) ? v.pct : 0 }
 }
 
-function cleanSpawns(raw: unknown): PaneSpawns {
+export function cleanSpawns(raw: unknown): PaneSpawns {
   const s = isObj(raw) ? raw : {}
   const live = Array.isArray(s.live) ? s.live.map(cleanLive).filter((r): r is PaneLive => r !== null) : []
   const rows = Array.isArray(s.rows) ? s.rows.map(cleanRow).filter((r): r is PaneRow => r !== null) : []
   const t = isObj(s.totals) ? s.totals : {}
+  // the main session's own spend: absent on older hooks; a payload with no tokens shows nothing
+  const mainOf = (m: unknown): PaneMain | undefined => (isObj(m) && isNum(m.tokens) && (m.tokens > 0 || (isNum(m.unpriced_tokens) && m.unpriced_tokens > 0)) ? { tokens: m.tokens, usd: isNum(m.usd) ? m.usd : 0, unpriced_tokens: isNum(m.unpriced_tokens) ? m.unpriced_tokens : 0 } : undefined)
   const byModel = Array.isArray(t.by_model) ? t.by_model.map(cleanModel).filter((m): m is PaneModel => m !== null) : []
-  const totals: PaneTotals = { spawns: isNum(t.spawns) ? t.spawns : rows.length, tokens: isNum(t.tokens) ? t.tokens : 0, usd: isNum(t.usd) ? t.usd : 0, base_usd: isNum(t.base_usd) ? t.base_usd : 0, saved_pct: isNum(t.saved_pct) ? t.saved_pct : 0, open_fail: isNum(t.open_fail) ? t.open_fail : 0, base_label: strOr(t.base_label, ''), by_model: byModel, sessions: isNum(t.sessions) ? t.sessions : 0 }
+  const totals: PaneTotals = { spawns: isNum(t.spawns) ? t.spawns : rows.length, tokens: isNum(t.tokens) ? t.tokens : 0, usd: isNum(t.usd) ? t.usd : 0, base_usd: isNum(t.base_usd) ? t.base_usd : 0, saved_pct: isNum(t.saved_pct) ? t.saved_pct : 0, open_fail: isNum(t.open_fail) ? t.open_fail : 0, base_label: strOr(t.base_label, ''), by_model: byModel, sessions: isNum(t.sessions) ? t.sessions : 0, main: mainOf(t.main), session_usd: isNum(t.session_usd) ? t.session_usd : undefined }
   return { live, rows, totals }
 }
 
@@ -1107,6 +1109,9 @@ export function needsMemo(ctx: Guide['ctx']): boolean {
 
 // A warn-only context mark was passed (`Context warn = pane`): the warning the chat no longer gives. Gone once the size is under the mark again.
 export const passedLine = (g: Guide): string | undefined => (g.ctx?.warned != null && g.ctx.tokens >= g.ctx.warned * 1000 ? `Passed ${g.ctx.warned}K: run /compact when the task ends.` : undefined)
+
+// The clear hint (`Clear hint = pane`): a task closed with a big context and nothing open; the person may run /clear for an unrelated next task.
+export const clearLine = (g: Guide): string | undefined => (Array.isArray(g.items) ? g.items.find(i => typeof i.id === 'string' && i.id.startsWith('clear:'))?.text : undefined)
 
 // The dim second line: `ctx 412K / 500K · task 3 spawns · $0.41 · budget 2 left · suggest Opus 5.5 · Medium`.
 export function meterOf(g: Guide): string {

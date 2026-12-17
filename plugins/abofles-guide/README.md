@@ -105,9 +105,9 @@ first rows and `Show all N` (`Show fewer` to fold it back).
 - **Running**: what works now, from the engine's own events, with no model call: the main turn, each agent (its side, ask, last tool, model, tool count, tokens, elapsed), background commands and scheduled wake-ups. A command whose output has not grown for 30 minutes (a server, a watcher), or an
   agent with no tool returned for as long, turns grey with `quiet Nm`: it still shows, the Tasks card and the close check do not wait
   on it, and its time moves once a minute. An agent inside one long tool is never quiet. An agent has `Full details` (the tools it ran, newest first) and, when TaskStop can stop it (a background, named or teammate agent), `Stop`; a command has `Full details` (the end of its output) and `Stop`, and Stop asks first. In the terminal an agent has `Open` instead, which puts its transcript in the main view: a desktop has no main view a plugin can switch. The nav icon carries a dot while an agent or a command runs, and Home shows the first three of them. `Running place = off` hides the page and the card.
-- **Agents**: the saving first (`32% saved`, `$14.36 of $21.26 on Opus 5.5`), a meter split by model and a table with five titled
+- **Agents**: the saving first (`32% saved`, `$14.36 of $21.26 on Opus 5.5`; the agents against the main model), a meter split by model and a table with five titled
   columns (Model, Tokens, Agents, Cost, %; a pane too narrow for them puts the numbers under each model, each with its word), total Tokens, and Open FAIL in red when a FAIL is still open (one resolved by
-  hand with evidence is not). History (newest first, five rows, then `Show all`) holds activity rows: the status dot
+  hand with evidence is not). Under the table the spend card shows `Main session` (the main session's own tokens and $) and `Session total` (agents + main). History (newest first, five rows, then `Show all`) holds activity rows: the status dot
   (green done/pass, red fail, amber partial/blocked, orange pending while a background agent still works; a sub session's row is
   `open`, grey with its word, until it is `done`, green; a status it does not know is grey with its word, never red), the side in
   semibold (a sub session the main session started reads `🪟 Session`, its title as the ask) and the ask (two rows, then Read more), the
@@ -139,7 +139,7 @@ draft is kept). It edits the simple keys of the `## abofles overrides` block (th
 
 - Each setting has its own target, so a project value and an all-projects value can sit side by side. The project file wins
   over the user file when both set a key.
-- The keys in folding groups: **Session** (Main session, Sub session, Session cap, Context marks, Context stop, Context warn, Break, Resume context, Pace, Continue after compact, Side question hint), **Agents** (Agents,
+- The keys in folding groups: **Session** (Main session, Sub session, Session cap, Context marks, Context stop, Context warn, Break, Resume context, Pace, Continue after compact, Side question hint, Clear hint, Clear hint at), **Agents** (Agents,
   Matrix, Fable by request, Fable workflow, Parallel, Sub sessions, Session routing, Budget raise, Loop guard, Git guard, Poll guard, Prompt checkup, Agent budgets, Questions, Review gate, Review memory, Rewind hint, Plan mode hint, Batch hint, Ultra review hint), **Memo** (Judge notes, Memo agent, Memo agent every, Memo on compact, Archive items, Archive sessions, Other items, Memo repair), **Output** (Receipt, Guide, Resume, Language), **Where it shows**
   (Guide place, Resume place, Agents place, Running place, Tasks place, Tasks nudge, Update check, Tasks hide, Receipt place, Close place), **Close** (Close check, Close git, Close agent,
   Close PR check); a key the table adds later goes to **More**. `Close: <name> = <rule>` lines go in **Other overrides**. Each group's summary says

@@ -630,7 +630,7 @@ const askOf = (side: string, description: string): string => [side || '?', plain
 function spendBlock(ui: Ui, s: PaneSpawns, look: Look) {
   const { Box, Text } = ui
   const t = s.totals
-  const versus = t.base_usd > 0 ? `${fmtUsd(t.usd)} of ${fmtUsd(t.base_usd)}${t.base_label ? ` on ${t.base_label}` : ''}` : fmtUsd(t.usd)
+  const versus = (t.base_usd > 0 ? `${fmtUsd(t.usd)} of ${fmtUsd(t.base_usd)}${t.base_label ? ` on ${t.base_label}` : ''}` : fmtUsd(t.usd)) + (t.main ? ' · agents only' : '')
   const models = t.by_model.filter(m => m.spawns > 0)
   return (
     <Box flexDirection="column" rowGap={0}>
@@ -679,7 +679,9 @@ function spendBlock(ui: Ui, s: PaneSpawns, look: Look) {
           </Box>
         </Box>
       ))}
-      {t.tokens > 0 ? kv(ui, 'Tokens', fmtTokens(t.tokens)) : null}
+      {t.tokens > 0 ? kv(ui, mainLines(t) ? 'Agent tokens' : 'Tokens', fmtTokens(t.tokens)) : null}
+      {mainLines(t) ? kv(ui, 'Main session', mainLines(t)!.main) : null}
+      {mainLines(t) ? kv(ui, 'Session total', mainLines(t)!.total) : null}
       {t.open_fail > 0 ? kv(ui, 'Open FAIL', String(t.open_fail), 'error') : null}
     </Box>
   )
@@ -706,6 +708,18 @@ function spawnRowsOf(s: PaneSpawns, rows: PaneRow[], now: number) {
   return { days, alt }
 }
 
+// The main session's own spend and the session total (agents + main), or null on older hooks or with no main tokens.
+// A model with no known price keeps its tokens and makes the total a floor (`at least`), never a $0.
+export function mainLines(t: PaneTotals): { main: string; total: string } | null {
+  const m = t.main
+  if (!m) return null
+  const unknown = m.unpriced_tokens > 0
+  const main = `${fmtTokens(m.tokens)} tokens · ${fmtUsd(m.usd)}${unknown ? ` + ${fmtTokens(m.unpriced_tokens)} at an unknown price` : ''}`
+  const sum = t.session_usd ?? t.usd + m.usd
+  const total = `${unknown ? 'at least ' : ''}${fmtUsd(sum)} (agents ${fmtUsd(t.usd)} + main ${fmtUsd(m.usd)})`
+  return { main, total }
+}
+
 // The spend card's content and alt text, for the Spawns page and Home. Home's At a glance already holds the open FAIL.
 export function spendOf(t: PaneTotals, openFail: boolean) {
   const models = t.by_model.filter(m => m.spawns > 0)
@@ -714,9 +728,11 @@ export function spendOf(t: PaneTotals, openFail: boolean) {
   const pct = Math.abs(t.saved_pct)
   const saved = over ? `${pct}% over cost` : `${t.saved_pct}% saved`
   const on = t.base_label ? ` on ${t.base_label}` : ''
-  const versus = t.base_usd <= 0 ? fmtUsd(t.usd) : over ? `${fmtUsd(t.usd)} · ${fmtUsd(t.usd - t.base_usd)} more than ${fmtUsd(t.base_usd)}${on}` : `${fmtUsd(t.usd)} of ${fmtUsd(t.base_usd)}${on}`
+  const scope = t.main ? ' · agents only' : '' // the saving compares agents with the main model; the main session itself is never a saving
+  const versus = (t.base_usd <= 0 ? fmtUsd(t.usd) : over ? `${fmtUsd(t.usd)} · ${fmtUsd(t.usd - t.base_usd)} more than ${fmtUsd(t.base_usd)}${on}` : `${fmtUsd(t.usd)} of ${fmtUsd(t.base_usd)}${on}`) + scope
   const tone: Tone | null = over ? 'red' : null
-  const facts: Fact[] = [t.tokens > 0 ? { label: 'Tokens', value: fmtTokens(t.tokens) } : null, openFail && t.open_fail > 0 ? { label: 'Open FAIL', value: String(t.open_fail), tone: 'red' as Tone } : null].filter((x): x is Fact => x !== null)
+  const main = mainLines(t)
+  const facts: Fact[] = [t.tokens > 0 ? { label: main ? 'Agent tokens' : 'Tokens', value: fmtTokens(t.tokens) } : null, main ? { label: 'Main session', value: main.main } : null, main ? { label: 'Session total', value: main.total } : null, openFail && t.open_fail > 0 ? { label: 'Open FAIL', value: String(t.open_fail), tone: 'red' as Tone } : null].filter((x): x is Fact => x !== null)
   const alt = [
     saved,
     versus,

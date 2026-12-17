@@ -28,7 +28,7 @@ Two inputs pick the workflow: the **topic** gives the tier, the **intent** (what
 
 ## Fable workflow
 
-When the user asks to work with Fable, `- Fable workflow = suggest | on | off` (default suggest) picks the model of each step; the matrix is untouched and every agent keeps its cell's effort (topic, tier, matrix, modifiers). suggest: the hook asks once, in one AskUserQuestion box carrying `Abo Fles Fable workflow` (options `Fable workflow` / `Everything on Fable` / `Fable only where I asked`; Everything on Fable = any agent on Fable, no workflow); on: it runs with no question; off: Fable by request as before. It needs `Fable by request = on`: off, there is no offer and no workflow. It holds until the user's first message after a receipt, or until they say not to use Fable.
+When the user asks to work with Fable, `- Fable workflow = suggest | on | off` (default suggest) picks the model of each step; the matrix is untouched and every agent keeps its cell's effort (topic, tier, matrix, modifiers). suggest: the hook asks once, in one AskUserQuestion box carrying `Abo Fles Fable workflow` (options `Fable workflow` / `Everything on Fable` / `Fable only where I asked`; Everything on Fable = any agent on Fable, no workflow); on: it runs with no question; off: Fable by request as before. Naming it turns it on, no box: a message that asks for the Fable workflow by name (`use the Fable workflow`, «فيبل وركفلو») runs it with no question, also over an open offer or an earlier answer; a question or talk about it (`what is the Fable workflow`) does not. It needs `Fable by request = on`: off, there is no offer and no workflow. It holds until the user's first message after a receipt, or until they say not to use Fable.
 
 | Step | Model |
 |---|---|
@@ -51,7 +51,7 @@ When the user asks to work with Fable, `- Fable workflow = suggest | on | off` (
 | 📜 Compliance | `Compliance` | `abofles:abofles-compliance` | PII exposure, consent, retention, audit trail, legal and regulatory text | read-only |
 | 🧪 Tester | `Tester` | `abofles:abofles-tester` | runs the suite, adds the missing edge-case tests (zero, null, duplicate, concurrent, boundary) | read + edit tests only |
 | 🎯 QA | `QA` | `abofles:abofles-qa` | acceptance against the ticket, user flows end to end, regressions, error paths | read + run |
-| 🎨 UIUX | `UIUX` | `abofles:abofles-uiux` | accessibility, RTL, responsive layout, design tokens, copy; Better Design and UX Pilot connectors when connected | all tools (connectors) |
+| 🎨 UIUX | `UIUX` | `abofles:abofles-uiux` | accessibility, RTL, responsive layout, design tokens, copy; with Better Design and UX Pilot when connected (suggests them when not) | all tools (connectors) |
 | 🧹 Clean | `Clean` | `abofles:abofles-cleancoder` | naming, duplication, dead code, structure — no behaviour change | read-only |
 | 🗄️ DBA | `DBA` | `abofles:abofles-dba` | migration safety and reversibility, locks and long transactions, indexes and query plans, constraints, replicas and backups | read + run read-only SQL |
 | ⚙️ Ops | `Ops` | `abofles:abofles-ops` | pipeline and deploy safety, IaC plan and drift, rollback path, secrets exposure, server and network config, blast radius | read-only |

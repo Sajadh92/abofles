@@ -2,6 +2,16 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.19.0 · abofles-guide 0.21.0 — 2026-12-17
+
+- abofles: **the clear hint.** When a task closes with a big context (150K by default) and nothing open — no agents, no open check, no question waiting — Abo Fles offers `/clear` for an unrelated next task. You run it; Claude never does. The memo brings the work back after it. It shows as the last item in the pane's guide, or as one line in the chat without the pane. New overrides `Clear hint = pane | chat | off` (default `pane`) and `Clear hint at = 150` (K tokens). Use `/compact` instead to keep going on the same work.
+- abofles: **name the Fable workflow and it is on.** Write "Fable workflow" in your message (in English or Arabic) and the workflow turns on with no question. Asking about it ("what is the Fable workflow") changes nothing.
+- abofles: **no bundled connectors.** abofles no longer ships Atlassian, Context7, Better Design or UX Pilot, and its network list keeps only api.github.com. Agents use those connectors when you have them and write one line suggesting one when not (`connect Better Design for a stricter check`); a missing connector never fails or blocks an agent — the Scrum agent returns drafts from pasted ticket text instead. If you used Jira through abofles, connect Atlassian yourself (for example the engineering plugin's Atlassian) and sign in from /mcp.
+- abofles: **the bill counts the main session too.** At each Stop the hook reads the main session's own transcript on from where it stopped, each message once at its own model's price, and keeps the sum in the session state. `/abofles:bill` adds `Main session: 71.4M tokens · $27.68` and `Session total: $70.87 (agents $43.20 + main $27.68)`; `--history` ends its totals line with the main and the session total, and `--all` sums the sessions that recorded it (`N of M recorded`; the total then says `at least`). `/abofles:status` ends its headline with ` · main $27.68 · total $70.87`. A resumed session does not count the history it copies. A model with no known price keeps its tokens apart (`at an unknown price`, the total says `at least`). The saved % still compares the agents only.
+- abofles-guide: **`Clear hint` and `Clear hint at` in the pane's override editor**, in the Session group, with a help line each. The band and the pane opener show the clear hint as a dim line.
+- abofles-guide: **the spend card shows the main session.** Under the models it adds Main session (tokens and cost) and Session total (agents + main); the saving now says "agents only". A model with no known price keeps its tokens and makes the total "at least", never $0.
+- abofles, abofles-guide: **a billion tokens reads in B.** 1,596M now reads 1.60B in the pane, the receipt, the bill and the status line.
+
 ## abofles 2.18.0 · abofles-guide 0.20.0 — 2026-12-17
 
 - abofles: **your Fable request beats every block.** Name Fable in your own message and any agent may run on Fable — Read, Analyse, Plan, Work, Verify, the reviewers, Git, Scrum, Judge, Explain, Close, Approve — and sub sessions too, past the escalation limits. Only the background memo agent keeps its cell. `Fable by request = off` still turns it off.

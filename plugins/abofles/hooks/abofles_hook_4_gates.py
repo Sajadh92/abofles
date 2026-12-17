@@ -1877,6 +1877,30 @@ def fable_asked(text):
     return next((x for x in said if x is not None), None)
 
 
+FABLE_WF = r"(?:work[- ]?flow|[وفب]?(?:ال)?ورك ?فلو)"  # the workflow's name, singular: workflow, work flow, وركفلو, ورك فلو (attached و ف ب); "workflows" is a remark
+FABLE_WF_BEFORE = re.compile(r"(?:^| )" + FABLE_WF + r"$")  # right before the name («وركفلو فيبل», "workflow fable")
+FABLE_WF_AFTER = re.compile(r"^" + FABLE_WF + r"(?= |$)")  # right after it ("Fable workflow")
+FABLE_TALK = _set("what how explain about شنو شلون اشرح عن")  # a statement that asks about the workflow or talks about it turns nothing on
+FABLE_WF_OFF = _set("off disable مو")  # next to the name and the workflow word ("Fable workflow off", «مو ورك فلو فيبل»): it says no to the workflow itself
+FABLE_WF_NEAR = 3  # words on each side of the name a FABLE_WF_OFF word negates it from
+
+
+def fable_wf_named(text):
+    """Does the user's message name the Fable workflow itself ("use the Fable workflow", «فيبل وركفلو»): the last clear mention of Fable asks for
+    it (fable_said True; it reads a no before the name), the singular workflow word is right before or after it, its statement has no talk word
+    (what, how, about …) and no off / disable / مو within FABLE_WF_NEAR words of the name. "with no question box" is no no to the workflow.
+    Naming it turns the workflow on with no box (fwf_prompt_note)."""
+    named = ((s, i) for s in reversed(fable_words(text)) for i in range(len(s) - 1, -1, -1) if FABLE_RE.fullmatch(s[i]))
+    for _, (s, i) in zip(range(FABLE_MENTIONS), named):
+        said = fable_said(s, i)
+        if said is None:
+            continue
+        near = FABLE_WF_BEFORE.search(" ".join(s[max(0, i - 2):i])) or FABLE_WF_AFTER.search(" ".join(s[i + 1:i + 3]))
+        off = FABLE_WF_OFF & set(s[max(0, i - FABLE_WF_NEAR):i + 1 + FABLE_WF_NEAR])
+        return bool(said) and bool(near) and not FABLE_TALK & set(s) and not off
+    return False
+
+
 def fable_hear(st, text, ts):
     """A message the user typed at `ts`: the first one after a receipt (st fable_end) ends the Fable grant, one that names Fable gives it (again),
     one that says not to use it takes it back. Call under the state lock."""
@@ -1886,7 +1910,7 @@ def fable_hear(st, text, ts):
         st.pop("fable_wf", None)  # the Fable workflow ends with the request it was offered on
     asked = fable_asked(text)
     if asked:
-        st["fable_user"] = {"ts": ts}
+        st["fable_user"] = {"ts": ts, **({"wf": True} if fable_wf_named(text) else {})}  # wf: the user named the workflow (fwf_prompt_note turns it on)
     elif asked is False:
         st.pop("fable_user", None)
         st.pop("fable_wf", None)

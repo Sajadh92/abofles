@@ -1069,6 +1069,9 @@ def start(data):
             st["agents_at"] = st["started"]
             st.pop("agents_async", None)  # maybe another app than the one that set it: the first reply says it again
         st["direct_reads"] = 0
+        st.pop("clear_hint", None)  # the clear hint belongs to the context that just ended (or was cleared)
+        if src in ("startup", "clear", "compact"):
+            st.pop("clear_hinted", None)  # a new or smaller context: the next task end past `Clear hint at` may hint again
         if src in ("startup", "clear"):  # a compact or a resume continues the same task
             close_task(st, "session")  # also drops a receipt owed by the session that ended, and the asked boxes (asked / asked_full)
         else:
@@ -1076,6 +1079,8 @@ def start(data):
             if st.get("judge_ok", 0) > 0 and not unlock_live(st, ledger_rows(sid), time.time()):
                 st["judge_ok"] = 0
         remember_transcript(data, st)
+        if src == "resume" and not st.get("main_spend"):
+            st["main_spend"] = {"since": time.time()}  # main_spend_read: the history a resume copies into the new transcript is no spend of this session
         if src == "compact" and st.get("transcript_path"):
             st["ctx_precompact"] = context_tokens(st["transcript_path"], boundary=False)  # that usage measured the old context (see context_state)
         if data.get("cwd") and (not st.get("root") or src in ("startup", "clear")):

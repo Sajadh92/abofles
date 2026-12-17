@@ -21,6 +21,7 @@ import {
   openPane,
   paneIsPlaced,
   passedLine,
+  clearLine,
   plain,
   continueAfterCompact,
   noteCompact,
@@ -193,7 +194,8 @@ export const register: Register = on => {
         </Box>
       )
       const passed = g ? passedLine(g) : undefined // a passed context mark: the pane that says it is not up
-      return passed ? <Box flexDirection="column">{row}<Text dimColor>{passed}</Text></Box> : row
+      const clear = g ? clearLine(g) : undefined // the clear hint: likewise
+      return passed || clear ? <Box flexDirection="column">{row}{passed ? <Text dimColor>{passed}</Text> : null}{clear ? <Text dimColor>{clear}</Text> : null}</Box> : row
     }
     // The guide lives in the pane: the band stays empty while the pane is up, else one row that opens it.
     if (p !== null && p.places.guide === 'pane') return placed ? next(e) : openerRow(g)
@@ -212,6 +214,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         {v.done ? null : <Text>{g.line.replace(/`/g, '')}</Text>}
+        {clearLine(g) ? <Text dimColor>{clearLine(g)}</Text> : null}
         {v.meter ? <Text dimColor>{v.meter}</Text> : null}
         {guideButtons($, ui, g, v, paneButton)}
       </Box>

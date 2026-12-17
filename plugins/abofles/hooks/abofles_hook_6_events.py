@@ -990,6 +990,7 @@ def prompt(data):
         if not notification:
             st["last_prompt_ts"] = time.time()  # the session the user types in: scripts pick it among several of one project
             loop_reset(st)  # the user spoke: every loop count starts over
+            st.pop("clear_hint", None)  # the user went on in this context: the clear hint is spent
             if st.get("close_on_prompt"):
                 close_task(st, "prompt")  # no receipt was wanted: the task ended with the last answer
             try:
@@ -1057,6 +1058,8 @@ FWF_OFFER_NOTE = (f"abofles: the user asked for Fable. Before the next agent, as
                   f"`{FWF_LABELS[1]}`, `{FWF_LABELS[2]}`. The question gate lets it through with no Judge; the hook records the answer. Then go on with the task.")
 FWF_ON_NOTE = (f"abofles: Fable workflow on for this task (`Fable workflow = on`): {FWF_ROLES}; every agent keeps its cell's effort, only the model changes. "
                "The last check before the receipt is the Approve agent: abofles:abofles-approver, header `abofles: <Topic> / Approve · T<n>`.")
+FWF_NAMED_NOTE = (f"abofles: the user named the Fable workflow: on for this task, ask no box. {FWF_ROLES}; every agent keeps its cell's effort, only the model changes. "
+                  "The last check before the receipt is the Approve agent: abofles:abofles-approver, header `abofles: <Topic> / Approve · T<n>`.")
 
 
 def fwf_prompt_note(cwd, st, data=None, first=False):
@@ -1064,16 +1067,23 @@ def fwf_prompt_note(cwd, st, data=None, first=False):
     than the last receipt) — given by this prompt, or typed while the last turn ran (fable_sync): `Fable workflow = suggest` -> the offer (st fable_wf
     "offered"); on -> the workflow is on (no question); off, `Fable by request = off`, or a request already offered or answered -> None. A request of
     the session's first prompt (`first`) waits while the session's role is unknown (a sub session's brief is the parent's text); a later prompt resolves
-    it (fable_live) and offers. Call under the state lock."""
+    it (fable_live) and offers. A request that named the workflow itself (fable_user `wf`, fable_hear) turns it on with no box, also over an open offer or
+    an earlier answer (FWF_NAMED_NOTE). Call under the state lock."""
     g = st.get("fable_user")
-    if not isinstance(g, dict) or st.get("fable_wf") or (g.get("ts") or 0) <= (st.get("fable_end") or 0):
+    if not isinstance(g, dict) or (g.get("ts") or 0) <= (st.get("fable_end") or 0):
         return None
     mode = select_override(cwd, "Fable workflow")
     if mode == "off" or not hint_on(cwd, "Fable by request"):  # the owner's switch off: no offer, no workflow
+        g.pop("wf", None)
         return None
     if g.get("first"):
         if first or data is None or not fable_live(data, st):  # not the first prompt: ask the app's record now; a sub session's drops the request
             return None
+    if g.pop("wf", None) and (st.get("fable_wf") or {}).get("state") != "on":
+        st["fable_wf"] = {"state": "on", "ts": int(time.time())}
+        return FWF_NAMED_NOTE
+    if st.get("fable_wf"):
+        return None
     st["fable_wf"] = {"state": "offered" if mode == "suggest" else "on", "ts": int(time.time())}
     return FWF_OFFER_NOTE if mode == "suggest" else FWF_ON_NOTE
 
@@ -1412,7 +1422,8 @@ def receipt(data):
     once so the 5-line receipt gets printed (`stop_hook_active` means we already did); (2) the context watch —
     a passed mark refuses the stop once so the warning is the last thing the user sees in the turn. Each mark
     warns once, so the second stop always goes through. (3) the close check: a reply that calls the session ready to archive with no fresh ✅ verdict
-    is refused once (close_stop); `Close check = auto` stores this Stop's inventory."""
+    is refused once (close_stop); `Close check = auto` stores this Stop's inventory. (4) the clear hint (clear_hint_stop): a Stop that closed a task
+    (here, or by `memo.py receipt` in this turn) and said nothing else may name /clear — a systemMessage or the guide's last item."""
     if in_subagent(data):
         return
     sid = data.get("session_id", "")
@@ -1428,6 +1439,8 @@ def receipt(data):
     own = has_receipt(text)
     foreign = not own and looks_like_receipt(text)  # the model's own header: it closes the task like the computed one, the journal gets the computed header
     rc = parse_receipt(text) if own or foreign else None
+    saved0 = st0.get("receipt_saved") or {}
+    closed_early = bool(saved0.get("closed")) and (saved0.get("ts") or 0) >= (st0.get("turn_ts") or 0) - 5  # `memo.py receipt` closed the task this turn
     close_new, ready = close_stop(data, sid)  # git calls (2 s caps) before the state lock
     with state_lock(sid):
         st = load_state(sid)
@@ -1450,6 +1463,9 @@ def receipt(data):
                 text, own, foreign = mt, True, False
                 rc = parse_receipt(mt)
         refresh_main_model(data, st)
+        ms = main_spend_read(st, data.get("transcript_path") or st.get("transcript_path"))  # the main session's own spend, read on from the last Stop
+        if ms:
+            st["main_spend"] = ms  # before refresh_guide below: the pane's totals carry it
         root = project_root(data, st)
         close_stale_pending(st, sid, root)
         reprice_closed(st, sid)  # a row priced at its SubagentStop before its last message was written: priced again now
@@ -1527,6 +1543,7 @@ def receipt(data):
         cw = context_watch(data, st)
         if cw:
             reasons.append(cw)
+        mark_moved = st.get("context_warned_at", 0) != mark0
         if st.get("receipt_owed") or spent or st.get("context_warned_at", 0) != mark0:
             refresh_guide(root, st, sid)  # the "receipt owed" item was just raised, the spent unlock's "ask" item must go, or a context mark was passed (the pane's Context line)
         save_state(sid, st)
@@ -1538,10 +1555,123 @@ def receipt(data):
             refresh_guide(root, st, sid)
             save_state(sid, st)
     resume_seen_store(root, sid)  # after this Stop's own memo writes: the session's own receipt is no news to it
+    line = clear_hint_stop(data, sid, root, closing or closed_early, not reasons and not cw and not mark_moved, "" if stale else raw)
     if reasons:
         if len(reasons) == 1 and not cw:
             reasons[0] += " Nothing after it."
         print(json.dumps({"decision": "block", "reason": "\n\n".join(reasons)}))
+    elif line:
+        print(json.dumps({"systemMessage": line}))  # shown to the user under the reply; Claude gets nothing, the turn ends as it would
+
+
+CLEAR_LINE = "Abo Fles: task closed, context {n}K. Next task unrelated? Start clean:\n/clear\n{back}"  # the command alone on its line (an RTL chat keeps it whole)
+CLEAR_STEP = 50  # K tokens the context must grow past the last hint before a later task end hints again
+
+
+def clear_line(root, tokens):
+    """The chat's clear hint for a context of `tokens`: with `Resume = off` the memo comes back only by /abofles:resume, so the line says that."""
+    return CLEAR_LINE.format(n=int(tokens) // 1000, back="/abofles:resume brings it back." if resume_off(root) else "The memo brings this work back.")
+
+
+def clear_safe(root, st, sid, data, text):
+    """True when nothing of this session's work is open, so /clear loses nothing the memo does not bring back: no task, receipt or journal write
+    pending; no agent, hand-back, background Bash or sub session running; no task list, judged question, unlock or question to the user open
+    (`text` = the turn's reply); no FAIL or ATTENTION of the session without a later PASS; no guide item but an offer; no owner decision of this
+    session and no Left in its Now. Another session's or project's items never count. Any failure is False."""
+    try:
+        if st.get("spawns_since_receipt") or st.get("receipt_owed") or st.get("close_on_prompt") or receipt_held(st) or st.get("journal_retry"):
+            return False
+        since = st.get("first_started") or st.get("started") or 0
+        if background_running(sid) or handback_due(st, sid) or pending_count(sid) or main_background_open(data, dict(st, task_started=since)):
+            return False  # the closed task's start is gone: background Bash is looked for over the whole session (LOST_MIN at most)
+        subs = open_sub_sessions(sid, st)
+        if (subs and subs[0]) or st.get("plan_open"):
+            return False
+        if st.get("judge_ok", 0) > 0 or gate_remaining(st) or st.get("explain_md"):
+            return False
+        if ends_with_question(text) or (st.get("turn_ts") and st.get("turn_ask") == st["turn_ts"]):
+            return False
+        rows = ledger_rows(sid)
+        for i, r in enumerate(rows):
+            if r.get("resolved") or (r.get("ts") or 0) < since or not (r.get("verdict") == "FAIL" or r.get("attention")):
+                continue
+            if not any(x.get("verdict") == "PASS" and x.get("topic") == r.get("topic") for x in rows[i + 1:]):
+                return False
+        for g in guide_entries(root, st, sid, ctx_state=(None, None), rows=rows):
+            gid = g.get("id") or ""
+            if g.get("p") in ("✅", "🟢", "🧹") or gid.startswith(("dec:", "ctx")):
+                continue  # an offer, the context itself (what /clear answers), and owner decisions: this session's own are read below
+            return False
+        me = sid8(sid)
+        if any(need_open(l) and need_tag_of(l)[0] in (me, None) for l in memo_read(root)["Needs you"].splitlines()):
+            return False  # this session's own items and the project's untagged ones; another session's (its s: tag) never block
+        return not now_left(sess_read(root, sid)["Now"])
+    except Exception:
+        return False
+
+
+def clear_now_fresh(root, sid):
+    """True when this session's Now is not older than its last receipt in the Journal — written from that receipt first when it is, by the same
+    memo operation PreCompact runs (_op_precompact: a /clear runs no PreCompact). `Memo on compact = off` writes no Now: an older one stays, False.
+    False too when the write fails or anything goes wrong: /clear would lose what the Now lacks."""
+    try:
+        s = sess_read(root, sid)
+        lr = last_receipt(s["Journal"])
+        if not lr:
+            return True
+        we, _ = now_written(s["Now"])
+        rt = stamp_epoch(lr[0])
+        if we is not None and (rt is None or rt <= we):
+            return True
+        return memo_on_compact(root) == "auto" and bool(memo_apply(root, "precompact", sid))
+    except Exception:
+        return False
+
+
+def clear_hint_stop(data, sid, root, closed, quiet, text):
+    """The clear hint of a main-session Stop: every Stop drops the last one (st clear_hint); a Stop that `closed` a task, said nothing else (`quiet`)
+    and finds the context at `Clear hint at` or past it and CLEAR_STEP K past the last hint (st clear_hinted; a context smaller than that re-arms it)
+    sets it again when clear_safe holds (read first: no Now is written for a hint that does not follow) and the Now is as new as the closing receipt
+    (clear_now_fresh, outside the state lock: it takes the memo lock; a failed write sets no hint). The state is saved only when the hint or clear_hinted changed. Returns the line for the chat (`Clear hint = chat`), else None."""
+    try:
+        with state_lock(sid):
+            st = load_state(sid)
+            if "started" not in st:
+                return None
+            had = st.pop("clear_hint", None)
+            hinted0 = hinted = st.get("clear_hinted") or 0
+            tokens = None
+            where = clear_hint_place(root) if closed and quiet else "off"
+            if where != "off" and not is_sub_session(st, sid) and not isinstance(st.get("sub_route"), dict):
+                tokens = context_tokens(data.get("transcript_path") or st.get("transcript_path") or "")
+                if tokens is not None and hinted and tokens < hinted * 1000:
+                    st.pop("clear_hinted", None)  # a compact made it smaller: the hint is armed again
+                    hinted = 0
+                if tokens is not None and (tokens < clear_hint_at(root) * 1000 or (hinted and tokens < (hinted + CLEAR_STEP) * 1000)):
+                    tokens = None
+            if had or hinted != hinted0:
+                if had:
+                    refresh_guide(root, st, sid)
+                save_state(sid, st)
+        if tokens is None:
+            return None
+        with state_lock(sid):  # read only: nothing is saved here
+            st = load_state(sid)
+            if "started" not in st or not clear_safe(root, st, sid, data, text):
+                return None  # no hint follows: the Now is not touched
+        if not clear_now_fresh(root, sid):
+            return None
+        with state_lock(sid):
+            st = load_state(sid)
+            if "started" not in st or not clear_safe(root, st, sid, data, text) or now_left(sess_read(root, sid)["Now"]):
+                return None  # something opened since the first check, or the Now just written has work left
+            st["clear_hint"] = {"tokens": tokens, "ts": int(time.time())}
+            st["clear_hinted"] = tokens // 1000
+            refresh_guide(root, st, sid)
+            save_state(sid, st)
+            return clear_line(root, tokens) if where == "chat" else None
+    except Exception:
+        return None
 
 
 def close_row(row, text, st, sid, cwd, how="", note=""):

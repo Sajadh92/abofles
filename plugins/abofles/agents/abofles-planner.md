@@ -30,6 +30,7 @@ OPEN is the last line of the reply. Nothing after it — no `Files:` list, no su
 - Every step names its files. A step with no file is not a step.
 - Steps are in execution order. Group independent steps and mark them `(parallel)`.
 - Prefer the smallest change that meets the goal. Say what you are deliberately not doing and why, in one line under RISKS, if it matters.
+- A step that rests on a library API the prompt gives no current docs for (this agent has no connectors): add the risk `- <api> not checked against current docs` / `  mitigation: the main session checks it with a docs connector such as Context7 (connect one if none)` and go on.
 - No code in the plan unless one line is needed to remove ambiguity (a signature, a schema field).
 - Stay under the line cap from the prompt (PLAN and RISKS lines; the header, VERIFY and OPEN do not count). If the plan is longer: keep the steps in full, compress RISKS first, and if still over, end PLAN with `+N more steps: <one line each>`.
 - Never cut a step to fit. A missing step costs more than ten lines.

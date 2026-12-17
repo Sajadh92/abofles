@@ -345,6 +345,76 @@ for a in (["--part"], ["--part", "notes"], ["--from", "3"], ["--part", "items", 
     r = lst(*a)
     check(f"E18: list {' '.join(a)}: usage + exit 2, no traceback", r.returncode == 2 and "usage" in r.stdout and "Traceback" not in r.stderr)
 
+# MS. the main session's own spend: bill.py and status.py add it beside the agents (read from the state's transcript, never written back); the saving stays the agents'
+def ms_line(mid, **u):
+    usage = {"input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0, **u}
+    return json.dumps({"type": "assistant", "message": {"id": mid, "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "x"}], "usage": usage}}) + "\n"
+
+
+MTR = Path(TMP, "main.jsonl")
+MTR.write_text(ms_line("m1", output_tokens=1000) + ms_line("m2", input_tokens=1_000_000))  # $0.02 + $4.00 at Opus 5.5
+mnow = int(time.time())
+for sid_ in ("b8main", "b8mainna", "b8mainsess"):
+    Path(TMP, "st", f"{sid_}.json").write_text(json.dumps({"root": str(PROJ), "cwd": str(PROJ), "started": mnow - 600, "transcript_path": str(MTR)}))
+AGENT_ROW = {"ts": mnow - 100, "agent_id": "w1mainaa", "side": "W", "model": "opus", "effort": "medium", "status": "done", "confidence": "high", "topic": "Pay",
+             "tokens": 1000, "usd": 0.5, "base_usd": 0.6, "base_model": "opus"}
+ledger("b8main", [AGENT_ROW])
+ledger("b8mainsess", [{"ts": mnow - 100, "agent_id": "s1mainaa", "side": "Session", "model": "opus", "status": "done"}])
+b = run("bill.py", "--session", "b8main")
+check("MS bill: a Main session line and a Session total line after the agents' real spend; the agents' saving unchanged",
+      b.returncode == 0 and "Main session: 1.0M tokens · $4.02" in b.stdout and "Session total: $4.52 (agents $0.50 + main $4.02)" in b.stdout
+      and "saved $0.10 (17%)" in line_with(b.stdout, "Same tokens on") and b.stdout.index("Same tokens on") < b.stdout.index("Main session:")
+      and "main_spend" not in json.loads(Path(TMP, "st", "b8main.json").read_text()))
+b = run("bill.py", "--session", "b8main", "--history")
+check("MS bill --history: the totals line ends with the main and the session total", b.returncode == 0 and line_with(b.stdout, "Total:").rstrip().endswith(" · main $4.02 · session total $4.52"))
+b = run("bill.py", "--session", "b8mainna")
+b2 = run("bill.py", "--session", "b8mainsess")
+check("MS bill: no ledger, and no agents (a sub session only): the Main session line still prints",
+      "no ledger for this session yet" in b.stdout and "Main session: 1.0M tokens · $4.02" in b.stdout
+      and "no agents in this session yet" in b2.stdout and "Main session: 1.0M tokens · $4.02" in b2.stdout)
+s = run("status.py", "--session", "b8main")
+check("MS status: the headline appends the main and the total", s.returncode == 0 and s.stdout.splitlines()[0].endswith(" · main $4.02 · total $4.52")
+      and "saved $0.10 (17%)" in s.stdout.splitlines()[0])
+b, s = run("bill.py", "--session", "b8bill"), run("status.py", "--session", "b8bill")
+check("MS old state (no transcript, no main_spend): bill and status print as before",
+      b.returncode == 0 and "Main session" not in b.stdout and "Session total" not in b.stdout and " · main " not in s.stdout.splitlines()[0])
+LED2 = Path(TMP, "led_all")
+LED2.mkdir()
+for sid_, ms_ in (("b8allA", {"tokens": 1000, "usd": 1.0, "unpriced_tokens": 0}), ("b8allB", {"tokens": 2000, "usd": 2.0, "unpriced_tokens": 0}), ("b8allC", None)):
+    (LED2 / f"{sid_}.jsonl").write_text(json.dumps(dict(AGENT_ROW, agent_id=f"w{sid_}")) + "\n")
+    Path(TMP, "st", f"{sid_}.json").write_text(json.dumps({"root": str(PROJ), "cwd": str(PROJ), "started": mnow - 600, **({"main_spend": ms_} if ms_ else {})}))
+b = subprocess.run([sys.executable, "-X", "utf8", str(HERE / "bill.py"), "--all"], cwd=str(PROJ), capture_output=True, text=True, env=dict(ENV, ABOFLES_LEDGER_DIR=str(LED2)))
+check("MS bill --all: the stored main spend of each ledger's session summed, N of M recorded; the session total says `at least` while some are missing",
+      b.returncode == 0 and "Main sessions (2 of 3 recorded): 3K tokens · $3.00" in b.stdout
+      and "Session total: at least $4.50 (agents $1.50 + main $3.00 · 2 of 3 main sessions recorded)" in b.stdout)
+b = subprocess.run([sys.executable, "-X", "utf8", str(HERE / "bill.py"), "--all", "--history"], cwd=str(PROJ), capture_output=True, text=True, env=dict(ENV, ABOFLES_LEDGER_DIR=str(LED2)))
+check("MS bill --all --history: the totals line's session total says `at least` and names N of M",
+      b.returncode == 0 and line_with(b.stdout, "Total:").rstrip().endswith(" · main $3.00 · session total at least $4.50 (2 of 3 main sessions recorded)"))
+
+# CH13. the clear hint after a recorded receipt: `memo.py receipt` closes the task, the same turn's Stop hints (no pane: a systemMessage), status.py prints the line
+CP = Path(TMP, "clearproj")
+CP.mkdir()
+CSID = "c1300000-0000-4000-8000-000000000000"
+CTR = Path(TMP, "clear.jsonl")
+CTR.write_text(json.dumps({"type": "assistant", "message": {"id": "m1", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "Recorded."}],
+                                                            "usage": {"input_tokens": 210_000, "output_tokens": 1}}}) + "\n")
+cnow = int(time.time())
+Path(TMP, "st", f"{CSID}.json").write_text(json.dumps({"root": str(CP), "cwd": str(CP), "started": cnow - 600, "first_started": cnow - 600, "agents_at": cnow, "task_started": cnow - 300,
+                                                       "turn_ts": cnow - 60, "spawns_since_receipt": 1, "last_prompt_ts": cnow - 60, "session_role": "main", "sub_route": None,
+                                                       "gate": "auto", "transcript_path": str(CTR)}))
+ledger(CSID, [{"ts": cnow - 200, "agent_id": "w13aaaaa", "side": "Work", "topic": "Unit Test", "tier": 2, "model": "opus", "effort": "medium", "status": "done", "confidence": "high"}])
+r = run("memo.py", "receipt", "--session", CSID, stdin="🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.5\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests\n", cwd=CP)
+closed13 = r.returncode == 0 and not H.load_state(CSID).get("spawns_since_receipt") and (H.load_state(CSID).get("receipt_saved") or {}).get("closed") is True
+r = subprocess.run([sys.executable, str(HOOKS / "abofles_hook.py"), "receipt"], input=json.dumps({"session_id": CSID, "cwd": str(CP), "transcript_path": str(CTR), "last_assistant_message": "Recorded."}),
+                   capture_output=True, text=True, env=ENV)
+out13 = json.loads(r.stdout) if r.stdout.strip() else {}
+check("CH13: memo.py receipt closes the task; the same turn's Stop prints the clear hint (systemMessage, /clear alone on its line, no decision)",
+      closed13 and r.returncode == 0 and "\n/clear\n" in out13.get("systemMessage", "") and "context 210K" in out13.get("systemMessage", "") and "decision" not in out13
+      and (H.load_state(CSID).get("clear_hint") or {}).get("tokens") == 210_000)
+r = run("status.py", "--session", CSID, cwd=CP)
+check("CH13: status.py prints the clear line under the Context line", r.returncode == 0 and "Context:" in r.stdout and "Next task unrelated? Start clean:\n/clear\n" in r.stdout
+      and r.stdout.index("Context:") < r.stdout.index("/clear"))
+
 shutil.rmtree(TMP, ignore_errors=True)
 if FAILS:
     print(f"{len(FAILS)} FAILED")

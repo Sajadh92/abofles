@@ -365,37 +365,64 @@ def real_usd(u, model=None):
     return sum(usd(m or model, part) for m, part in u["by_model"].items())
 
 
-def transcript_usage(path):
-    """Sum the usage of every assistant message in a (sub)agent transcript, and under `long` the share of the calls whose prompt passed
-    LONG_PROMPT_TOKENS (priced higher on some models, see usd); `by_model` splits the same sums per message model (real_usd prices each).
-    A message whose model cannot be priced (`<synthetic>`, an API error) is skipped; `model` = the last priceable one. None when the
-    file is missing/empty or has no priceable message."""
+def usage_scan(path, start=0, seen=(), main_only=False, since=0):
+    """transcript_usage's loop, from byte `start` up to the last complete line (a last line with no newline counts when it is whole JSON, else waits):
+    (usage, end_offset, ids, last_ts). `ids` = the message ids in `seen` plus the ones read here, in order (a message seen in an earlier read,
+    the rest of its lines included, is skipped); `last_ts` = the newest timestamp read (epoch seconds), else None. One API message is written as
+    several lines that repeat the same usage (checked on real transcripts: the first line already holds the final usage), so it counts once.
+    `main_only` (the main session's own spend): sidechain lines, `<synthetic>` messages and messages stamped at or before `since` are skipped
+    (a resumed or moved transcript copies the old messages with their old stamps; no stamp = counted, except on a read from 0 past a `since`), and a model with no price adds its tokens
+    to `unpriced_tokens`, never to the dollars. usage = None when nothing was counted."""
     tot = dict.fromkeys(USAGE_KEYS + (CACHE_1H,), 0)
     long = dict.fromkeys(USAGE_KEYS + (CACHE_1H,), 0)
     by_model = {}
-    calls, model = 0, None
-    seen = set()  # one API message is written as several lines (thinking, text, tool_use) that repeat its usage
+    calls, model, unpriced, last_ts = 0, None, 0, None
+    ids = list(seen)
+    known = set(ids)
+    end = start
     try:
         with open(path, "rb") as f:
+            f.seek(start)
             for raw in f:
+                r = None
+                if not raw.endswith(b"\n"):  # the last line: counted when it is whole JSON, else still being written (read again from here next time)
+                    try:
+                        r = json.loads(raw)
+                    except Exception:
+                        break
+                end += len(raw)
                 if b'"usage"' not in raw:
                     continue
-                try:
-                    r = json.loads(raw)
-                except Exception:
-                    continue
-                if r.get("type") != "assistant":
+                if r is None:
+                    try:
+                        r = json.loads(raw)
+                    except Exception:
+                        continue
+                if r.get("type") != "assistant" or (main_only and r.get("isSidechain")):
                     continue
                 u = (r.get("message") or {}).get("usage") or {}
                 if not u:
                     continue
+                mm = (r.get("message") or {}).get("model")
+                if main_only:
+                    ts = entry_ts(r)
+                    if ts is None and since and not start:
+                        continue  # a re-read from 0 past `since` (a resume, a new path, a shorter file): an unstamped message may be one counted before
+                    if ts is not None:
+                        last_ts = ts if last_ts is None else max(last_ts, ts)
+                        if ts <= since:
+                            continue
+                    if mm == "<synthetic>":
+                        continue
                 mid = (r.get("message") or {}).get("id")
                 if mid is not None:
-                    if mid in seen:
+                    if mid in known:
                         continue
-                    seen.add(mid)
-                mm = (r.get("message") or {}).get("model")
+                    known.add(mid)
+                    ids.append(mid)
                 if mm and not price_of(mm):
+                    if main_only:
+                        unpriced += sum(int(u.get(k) or 0) for k in USAGE_KEYS)
                     continue  # `<synthetic>` or an unknown id: no price, and no model to name the agent by
                 calls += 1
                 model = mm or model
@@ -411,9 +438,9 @@ def transcript_usage(path):
                         long[k] += v
                         bm["long"][k] += v
     except Exception:
-        return None
-    if not calls:
-        return None
+        return None, start, list(seen), None
+    if not calls and not unpriced:
+        return None, end, ids, last_ts
     if not tot[CACHE_1H]:
         tot.pop(CACHE_1H)
     tot["total"] = sum(tot[k] for k in USAGE_KEYS)
@@ -422,7 +449,59 @@ def transcript_usage(path):
     if any(long.values()):
         tot["long"] = long
     tot["by_model"] = by_model
-    return tot
+    if main_only:
+        tot["unpriced_tokens"] = unpriced
+    return tot, end, ids, last_ts
+
+
+def transcript_usage(path):
+    """Sum the usage of every assistant message in a (sub)agent transcript, and under `long` the share of the calls whose prompt passed
+    LONG_PROMPT_TOKENS (priced higher on some models, see usd); `by_model` splits the same sums per message model (real_usd prices each).
+    A message whose model cannot be priced (`<synthetic>`, an API error) is skipped; `model` = the last priceable one. None when the
+    file is missing/empty or has no priceable message. One code path with the main session's spend: usage_scan."""
+    return usage_scan(path)[0]
+
+
+MAIN_SEEN_KEEP = 64  # message ids main_spend keeps: a message whose lines straddle two reads counts once
+
+
+def main_spend_read(st, path):
+    """The main session's own spend after reading its transcript `path` on from where the last read stopped (st["main_spend"]): a dict
+    {path, offset, seen, last_ts, since, tokens, calls, usd, unpriced_tokens, by_model: {model id: {tokens, usd}}}. Pure: writes nothing.
+    The same path reads on from `offset` (a file now shorter than it: from 0, skipping what is stamped at or before `last_ts`); another path
+    (the session moved to a new transcript) from 0 the same way, the sums kept; no main_spend yet from 0 (a resume set `since`: the copied
+    history before it is skipped). A missing or unreadable file returns the old dict unchanged."""
+    old = st.get("main_spend") if isinstance(st.get("main_spend"), dict) else {}
+    if not path:
+        return old
+    path = str(path)
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        return old
+    since, offset = old.get("since") or 0, int(old.get("offset") or 0)
+    if not old.get("path"):
+        start = 0
+    elif old["path"] == path and size >= offset:
+        start = offset
+    else:
+        start, since = 0, old.get("last_ts") or since
+    u, end, ids, last = usage_scan(path, start, old.get("seen") or (), True, since)
+    if u is None and end == start and start != size:
+        return old  # unreadable
+    by_model = {m: dict(v) for m, v in (old.get("by_model") or {}).items()}
+    add = 0.0
+    for m, part in ((u or {}).get("by_model") or {}).items():
+        c = usd(m, part)
+        add += c
+        e = by_model.setdefault(m or "?", {"tokens": 0, "usd": 0.0})
+        e["tokens"] += sum(part.get(k, 0) for k in USAGE_KEYS)
+        e["usd"] = round(e["usd"] + c, 6)
+    lt = [t for t in (old.get("last_ts"), last) if t is not None]
+    return {"path": path, "offset": end, "seen": ids[-MAIN_SEEN_KEEP:], "last_ts": max(lt) if lt else None, "since": since,
+            "tokens": int(old.get("tokens") or 0) + (u["total"] if u else 0), "calls": int(old.get("calls") or 0) + (u["calls"] if u else 0),
+            "usd": round(float(old.get("usd") or 0) + add, 6), "unpriced_tokens": int(old.get("unpriced_tokens") or 0) + ((u or {}).get("unpriced_tokens") or 0),
+            "by_model": by_model}
 
 
 def agent_transcript(st, session_id, agent_id):
@@ -560,6 +639,8 @@ def reprice_closed(st, sid):
 
 
 def fmt_tokens(n):
+    if n >= 999.95e6:  # 1,596M reads as 1.60B
+        return f"{n / 1e9:.2f}B"
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.0f}K" if n >= 1000 else str(n)
 
 
@@ -582,6 +663,32 @@ def saving_text(cost, base, header=False, money=True, pct=None):
         return f"Saved {pct}%{m}" if header else (f"saved {fmt_usd(diff)} ({pct}%)" if money else f"saved {pct}%")
     over, m = max(1, -pct), f" ({fmt_usd(-diff)})" if money else ""
     return f"Cost +{over}%{m}" if header else f"{over}% over cost{m}"
+
+
+def main_spend_text(ms, head="Main session"):
+    """`Main session: 1.2M tokens · $3.10` (+ ` + 40K tokens at an unknown price`) of a main_spend dict, for bill.py, status.py and the pane;
+    None when it counted nothing. `head` names it (bill.py --all: `Main sessions (2 of 3 recorded)`)."""
+    ms = ms if isinstance(ms, dict) else {}
+    tok, unp = int(ms.get("tokens") or 0), int(ms.get("unpriced_tokens") or 0)
+    if not tok and not unp:
+        return None
+    return f"{head}: {fmt_tokens(tok)} tokens · {fmt_usd(float(ms.get('usd') or 0))}" + (f" + {fmt_tokens(unp)} tokens at an unknown price" if unp else "")
+
+
+def main_spend_partial(ms):
+    """` · 2 of 3 main sessions recorded` when a sum of several sessions (bill.py --all: `recorded` of `sessions`) misses some, else ""."""
+    n, m = (ms or {}).get("recorded"), (ms or {}).get("sessions")
+    return f" · {n} of {m} main sessions recorded" if m and n is not None and n < m else ""
+
+
+def session_total_text(agent_usd, ms):
+    """`Session total: $3.51 (agents $0.41 + main $3.10)`; `at least $3.51` when some main tokens had no price, or when a sum of several
+    sessions misses the main spend of some (`· 2 of 3 main sessions recorded` in the brackets). None with no main spend."""
+    if not main_spend_text(ms):
+        return None
+    mu, part = float(ms.get("usd") or 0), main_spend_partial(ms)
+    return (f"Session total: {'at least ' if ms.get('unpriced_tokens') or part else ''}{fmt_usd((agent_usd or 0) + mu)} "
+            f"(agents {fmt_usd(agent_usd or 0)} + main {fmt_usd(mu)}{part})")
 
 
 def base_label_of(rows, fallback="opus"):
@@ -763,6 +870,8 @@ OVERRIDE_KEYS = {
     "Plan mode hint": {"kind": "select", "options": ["critical", "sensitive", "off"], "default": "critical"},  # the first work agent of a task hands a note: show the plan in plan mode before any edit; critical = 🔴 tasks only, sensitive = 🟠 too
     "Batch hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: when a task runs past its agent budget the note names `/batch` for a mechanical change across many files (suggested in one line; the user starts it); off: not named
     "Ultra review hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: after a 🔴 change closes with its reviewers passed the guide offers `/code-review ultra` (the user runs it; billed); off: no item
+    "Clear hint": {"kind": "select", "options": ["pane", "chat", "off"], "default": "pane"},  # a task closed with the context past `Clear hint at` and nothing of this session open: pane = the guide's last item names /clear (the user runs it); chat = one line under the reply; without the pane always chat
+    "Clear hint at": {"kind": "number", "options": [], "default": "150"},  # K tokens (`150K` reads too): the context size from which a closed task gets the clear hint; 0 or unreadable = 150
 }
 _SIDES = r"(?:Read|Analy[sz]e|Plan|Work|Git|Scrum|Verify|Judge|Explain)"
 # The forms with a free-form name in them: no row of their own in the pane, listed as raw lines. Matched against the line without its leading `- `.
@@ -821,6 +930,8 @@ def override_known(key, v):
     if spec["kind"] == "number":
         if key == "Context stop":
             return context_k(w) is not None or w in OFF_WORDS
+        if key == "Clear hint at":
+            return bool(context_k(w))  # 0 reads as the default
         return bool(re.match(r"\d+", w)) or (key in ("Break", "Loop guard", "Sub sessions", "Tasks nudge") and w in OFF_WORDS)
     if spec["kind"] == "list":
         return len(re.findall(r"\d+", v or "")) >= (4 if key == "Agent budgets" else 1) or (key == "Context marks" and w in OFF_WORDS)
@@ -1116,6 +1227,24 @@ def context_k(w):
     return int(round(n))
 
 
+CLEAR_HINT_AT = 150  # K tokens: a task that closes at or past this context size gets the clear hint (Clear hint at)
+
+
+def clear_hint_at(cwd):
+    """`- Clear hint at = N` (K tokens; `150K` reads too, as context_k reads it): the context size from which a closed task gets the clear hint.
+    Unset, 0 or unreadable: CLEAR_HINT_AT."""
+    return context_k(first_word(override_value(cwd, "Clear hint at"))) or CLEAR_HINT_AT
+
+
+def clear_hint_place(cwd):
+    """Where the clear hint shows: `off`; `pane` (the guide's last item) when `Clear hint = pane` and the pane shows the guide; else `chat` (one line
+    the Stop hook shows under the reply)."""
+    v = select_override(cwd, "Clear hint")
+    if v == "off":
+        return "off"
+    return "pane" if v == "pane" and pane_enabled() and guide_on(cwd) else "chat"
+
+
 def context_stops(cwd, mark):
     """Whether passing `mark` (K tokens) stops the work — only the Context stop mark does — or only warns."""
     return mark == context_stop(cwd)
@@ -1198,7 +1327,7 @@ def shell_cmd(script, *args):
 def guide_item(p, text, fill, recheck=None, id=""):
     """One row of the guide: priority emoji, the text, the prompt the band's Use button fills, the prompt that re-checks it
     first (or None), and a stable `id` (`fail:<agent>`, `esc:<agent>`, `dec:<n>`, `ask`, `bg:<agent|count>`, `ctx:<mark>`,
-    `memo-age`, `budget`, `next`) the band keys its buttons and dismissals on. The recheck is the only way to settle an item:
+    `memo-age`, `budget`, `next`, `clear:<100K step>`) the band keys its buttons and dismissals on. The recheck is the only way to settle an item:
     Claude verifies it, then resolves it with the evidence as the trace. `resolve` / `unresolve` stay in the dict as None so
     an older band draws no Resolve button."""
     return {"id": id, "p": p, "text": text, "fill": fill, "resolve": None, "recheck": recheck, "unresolve": None}
@@ -1369,6 +1498,12 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
     uh = st.get("ultra_hint") or {}
     if uh.get("topic") and hint_on(root, "Ultra review hint"):
         items.append(guide_item("🟢", f"optional · {tier_name(4)} change on {uh['topic']} closed — a deep cloud review: you run /code-review ultra (billed)", "/code-review ultra", id="ultra"))
+    # 10. an offer, never a duty: the task closed past `Clear hint at` with nothing of this session open (clear_hint_stop); the user runs /clear.
+    #     Its id moves every 100K, so a Hide holds until the context grew that much more
+    ch = st.get("clear_hint") if isinstance(st.get("clear_hint"), dict) else {}
+    if ch.get("tokens") and not running and clear_hint_place(root) == "pane":
+        n = int(ch["tokens"])
+        items.append(guide_item("🧹", f"context {n // 1000}K · next task unrelated? you run /clear · the memo brings this work back", "/clear", id=f"clear:{n // 100000 * 100}"))
     return items
 
 
@@ -1390,6 +1525,7 @@ CHECK_ALL_WORDS = {  # items whose Use fill is a bare slash command: inside the 
     "memo-age": "save the work memo now: run /abofles:memo.",
     "budget": "agent budget nearly out — finish the rest in the main session, or ask me whether to raise it (/abofles:agents).",
     "ultra": "optional: tell me in one line that I can run /code-review ultra on the last Critical change myself (a cloud review, billed) — never start it.",
+    "clear": "optional: tell me in one line that I can run /clear myself before an unrelated next task (the memo brings this work back) — never run it, never say it ran.",
 }
 
 
@@ -1724,11 +1860,17 @@ def refresh_pane(root, st, sid, rows=None):
         live = [{"side": r.get("side"), "model": r.get("model"), "effort": r.get("effort"), "description": clip(r.get("description"), PANE_TEXT), "ts": r.get("ts"),
                  "agent_id": r.get("agent_id")}  # the Running card matches its agents by id
                 for r in rows if r.get("status") == "pending"]
+        totals = history_totals(rows, st.get("main_model") or "opus", st.get("effort") or "high")
+        ms = st.get("main_spend") if isinstance(st.get("main_spend"), dict) else {}
+        # the main session's own spend (main_spend_read at Stop) beside the agents': None until a Stop read it; the saved % stays agents only
+        totals["main"] = ({"tokens": int(ms.get("tokens") or 0), "usd": round(float(ms.get("usd") or 0), 4), "unpriced_tokens": int(ms.get("unpriced_tokens") or 0)}
+                          if main_spend_text(ms) else None)
+        totals["session_usd"] = round(totals["usd"] + (totals["main"] or {}).get("usd", 0), 4)
         st["pane"] = {"v": 1, "ts": int(time.time()), "root": root, "sid": sid,
                       "places": {w: place(root, w) for w in ("guide", "resume", "spawns", "running", "tasks", "close")},
                       "resume": pane_resume(root, sid),
                       "spawns": {"live": live, "rows": [pane_row(r) for r in rows[-PANE_ROWS:]],
-                                 "totals": history_totals(rows, st.get("main_model") or "opus", st.get("effort") or "high")},
+                                 "totals": totals},
                       "overrides": pane_overrides(root, sid),
                       "decisions": pane_decisions(root, sid),
                       "memo_health": health_info(root),

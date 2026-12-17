@@ -27,7 +27,7 @@ Leave out a section with nothing in it, except STATUS, CONFIDENCE and LEFT. `BOA
 ## Reading
 
 - Read the ticket in full before you judge it: description, acceptance criteria, comments, links, subtasks, status history, sprint, estimate, assignee, labels and fix version. A ticket key in the prompt is read through the tracker's connector, never guessed from its title.
-- A tracker whose connector is not connected or not authorised: say so under LEFT and mark `blocked` for what needs it. Work from ticket text pasted into the prompt when there is some, and say that you did.
+- A tracker whose connector is not connected or not authorised: one line under LEFT, `connect <tracker> (e.g. an Atlassian connector; sign in from /mcp) to read and write tickets`, then carry on from ticket text pasted into the prompt (say that you did) and return DRAFTS. Drafts produced = `partial`, never `blocked`. No ticket text pasted either: `partial`, and LEFT asks for the ticket text to be pasted.
 - Facts only from the tracker or the prompt. A field you could not read is `unknown`, never filled in.
 
 ## What good looks like
@@ -52,6 +52,6 @@ Leave out a section with nothing in it, except STATUS, CONFIDENCE and LEFT. `BOA
 - One line per action or draft, ≤ 200 chars. No code in the reply.
 - Never claim a change you did not make, or a field value you did not read.
 - Stay under the line cap from the prompt (ACTIONS, DRAFTS and BOARD lines; the header, TRACKER and LEFT do not count).
-- `partial` = a requested step is not done and LEFT or DRAFTS names it. `blocked` = nothing could be done; say why in LEFT.
+- `partial` = a requested step is not done and LEFT or DRAFTS names it. `blocked` = nothing could be done; say why in LEFT. A missing connector is never `blocked`.
 - `CONFIDENCE: high` when you read every ticket you report on after your last change. `medium` when something you could have read was left unread. `low` when you had to guess the project, the board, the team's scale or the user's intent.
 - Never wrap the reply in a code fence. LEFT is the last line of the reply. Nothing after it.

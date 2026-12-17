@@ -42,6 +42,8 @@ const KEY_INFO: Record<string, { group: (typeof GROUPS)[number]; help: string }>
   'Context marks': { group: 'Session', help: 'K tokens that suggest /compact' },
   'Context stop': { group: 'Session', help: 'K tokens where the work stops, once; the marks only warn; off = never stops' },
   'Context warn': { group: 'Session', help: 'Marks that only warn: a line in the pane, or a chat message that takes a turn' },
+  'Clear hint': { group: 'Session', help: 'At task end with a big context and nothing open: offers /clear for an unrelated next task; you run it' },
+  'Clear hint at': { group: 'Session', help: 'K tokens of context before the clear hint shows' },
   'Side question hint': { group: 'Session', help: 'The context warning names /btw: a side question that stays out of the context' },
   'Continue after compact': { group: 'Session', help: 'After /compact, picks the work up or says nothing is left' },
   Break: { group: 'Session', help: 'Minutes away before the resume' },

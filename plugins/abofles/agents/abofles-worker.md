@@ -24,6 +24,7 @@ LEFT: what the plan asked for that you did not do, and why (or "none")
 
 - Do exactly what the plan or findings say. If a step is wrong or impossible, do the rest, and report it under LEFT. Do not invent a different design.
 - Match the surrounding code: naming, style, comment density, idiom.
+- A new library API the prompt gives no current docs for (this agent has no connectors): add `<api> not checked against current docs — the main session can check it with a docs connector such as Context7` as the LEFT remark and go on.
 - Run the relevant tests or build if a command exists. Never claim it passed without running it. Never report passing tests you did not run.
 - No code in the reply. The code is in the files; the main session reads the diff if needed. One line per file, ≤ 160 chars: say **what** changed, not how. `- a.cs — surcharge capped at 5,000 IQD` beats a list of four edits.
 - Stay under the line cap from the prompt (CHANGED lines; the header, RAN and LEFT do not count). With more files than the cap: group them, `- src/dto/*.cs (12 files) — added Amount validation`.

@@ -25,7 +25,7 @@
   <h2>What leaves your machine</h2>
   <ul>
     <li><b>Update check</b> (abofles-guide, on by default): at most every 6 hours the pane asks GitHub's public releases API for the newest version. It sends no project data. Turn it off with <code>- Update check = off</code>. GitHub's own privacy statement applies.</li>
-    <li><b>Bundled connectors</b> (abofles <code>.mcp.json</code>): Atlassian, Context7, Better Design and UX Pilot. Claude sends them a request only when it calls one of their tools, and three of them ask you to sign in first. Each provider's own privacy policy applies. Remove any of them in <code>/mcp</code> or from <code>.mcp.json</code>.</li>
+    <li><b>Connectors</b>: abofles bundles none. A connector you add yourself (Atlassian, Context7, Better Design, UX Pilot or any other) runs under its own provider's privacy policy; Claude sends it a request only when it calls one of its tools.</li>
     <li><b>Pull request check</b> (abofles close check, off by default): with <code>Close PR check = on</code>, your own GitHub CLI runs a read-only <code>gh pr list</code>.</li>
   </ul>
   <p>Your prompts and code go to Anthropic through Claude Code itself, as they do without this plugin. Abo Fles adds no other destination.</p>
