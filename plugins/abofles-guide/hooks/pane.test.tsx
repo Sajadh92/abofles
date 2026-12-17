@@ -3112,17 +3112,18 @@ test('the spend card with the main session: Agent tokens, Main session and Sessi
   const t = { spawns: 3, tokens: 2_000_000, usd: 0.41, base_usd: 0.8, saved_pct: 49, open_fail: 0, base_label: 'Opus 5.5', by_model: [], sessions: 0, main: { tokens: 1_200_000, usd: 3.1, unpriced_tokens: 0 }, session_usd: 3.51 }
   const s = spendOf(t, false)
   expect(s.versus.endsWith(' · agents only')).toBe(true)
-  expect(s.facts.map(f => f.label)).toEqual(['Agent tokens', 'Main session', 'Session total'])
-  expect(s.facts[1]!.value).toBe('1.2M tokens · $3.10')
-  expect(s.facts[2]!.value).toBe('$3.51 (agents $0.41 + main $3.10)')
+  expect(s.facts.map(f => f.label)).toEqual(['Agents', 'Main session', 'Session total'])
+  expect(s.facts[0]!.value).toBe('2.0M T · $0.41')
+  expect(s.facts[1]!.value).toBe('1.2M T · $3.10')
+  expect(s.facts[2]!.value).toBe('3.2M T · $3.51')
   expect(s.alt.join(' ')).toContain('Session total')
 })
 
 test('the spend card: an unknown price keeps the tokens and makes the total a floor, never $0; older payloads look as before', () => {
   const base = { spawns: 1, tokens: 1000, usd: 0.1, base_usd: 0.2, saved_pct: 50, open_fail: 0, base_label: '', by_model: [], sessions: 0 }
   const s = spendOf({ ...base, main: { tokens: 50_000, usd: 0, unpriced_tokens: 40_000 } }, false)
-  expect(s.facts[1]!.value).toBe('50K tokens · $0.00 + 40K at an unknown price')
-  expect(s.facts[2]!.value.startsWith('at least ')).toBe(true)
+  expect(s.facts[1]!.value).toBe('90K T · ≥ $0.00')
+  expect(s.facts[2]!.value).toContain('≥ ')
   const old = spendOf(base, false)
   expect(old.facts.map(f => f.label)).toEqual(['Tokens'])
   expect(old.versus.includes('agents only')).toBe(false)

@@ -679,7 +679,7 @@ function spendBlock(ui: Ui, s: PaneSpawns, look: Look) {
           </Box>
         </Box>
       ))}
-      {t.tokens > 0 ? kv(ui, mainLines(t) ? 'Agent tokens' : 'Tokens', fmtTokens(t.tokens)) : null}
+      {mainLines(t) ? kv(ui, 'Agents', mainLines(t)!.agents) : t.tokens > 0 ? kv(ui, 'Tokens', fmtTokens(t.tokens)) : null}
       {mainLines(t) ? kv(ui, 'Main session', mainLines(t)!.main) : null}
       {mainLines(t) ? kv(ui, 'Session total', mainLines(t)!.total) : null}
       {t.open_fail > 0 ? kv(ui, 'Open FAIL', String(t.open_fail), 'error') : null}
@@ -710,14 +710,14 @@ function spawnRowsOf(s: PaneSpawns, rows: PaneRow[], now: number) {
 
 // The main session's own spend and the session total (agents + main), or null on older hooks or with no main tokens.
 // A model with no known price keeps its tokens and makes the total a floor (`at least`), never a $0.
-export function mainLines(t: PaneTotals): { main: string; total: string } | null {
+export function mainLines(t: PaneTotals): { agents: string; main: string; total: string } | null {
   const m = t.main
   if (!m) return null
+  // short on purpose: a number and an amount per line (T = tokens), so each fits the narrowest pane
   const unknown = m.unpriced_tokens > 0
-  const main = `${fmtTokens(m.tokens)} tokens · ${fmtUsd(m.usd)}${unknown ? ` + ${fmtTokens(m.unpriced_tokens)} at an unknown price` : ''}`
+  const main = `${fmtTokens(m.tokens + m.unpriced_tokens)} T · ${unknown ? '≥ ' : ''}${fmtUsd(m.usd)}`
   const sum = t.session_usd ?? t.usd + m.usd
-  const total = `${unknown ? 'at least ' : ''}${fmtUsd(sum)} (agents ${fmtUsd(t.usd)} + main ${fmtUsd(m.usd)})`
-  return { main, total }
+  return { agents: `${fmtTokens(t.tokens)} T · ${fmtUsd(t.usd)}`, main, total: `${fmtTokens(t.tokens + m.tokens + m.unpriced_tokens)} T · ${unknown ? '≥ ' : ''}${fmtUsd(sum)}` }
 }
 
 // The spend card's content and alt text, for the Spawns page and Home. Home's At a glance already holds the open FAIL.
@@ -732,7 +732,7 @@ export function spendOf(t: PaneTotals, openFail: boolean) {
   const versus = (t.base_usd <= 0 ? fmtUsd(t.usd) : over ? `${fmtUsd(t.usd)} · ${fmtUsd(t.usd - t.base_usd)} more than ${fmtUsd(t.base_usd)}${on}` : `${fmtUsd(t.usd)} of ${fmtUsd(t.base_usd)}${on}`) + scope
   const tone: Tone | null = over ? 'red' : null
   const main = mainLines(t)
-  const facts: Fact[] = [t.tokens > 0 ? { label: main ? 'Agent tokens' : 'Tokens', value: fmtTokens(t.tokens) } : null, main ? { label: 'Main session', value: main.main } : null, main ? { label: 'Session total', value: main.total } : null, openFail && t.open_fail > 0 ? { label: 'Open FAIL', value: String(t.open_fail), tone: 'red' as Tone } : null].filter((x): x is Fact => x !== null)
+  const facts: Fact[] = [main ? { label: 'Agents', value: main.agents } : t.tokens > 0 ? { label: 'Tokens', value: fmtTokens(t.tokens) } : null, main ? { label: 'Main session', value: main.main } : null, main ? { label: 'Session total', value: main.total } : null, openFail && t.open_fail > 0 ? { label: 'Open FAIL', value: String(t.open_fail), tone: 'red' as Tone } : null].filter((x): x is Fact => x !== null)
   const alt = [
     saved,
     versus,

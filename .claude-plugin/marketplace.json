@@ -16,7 +16,7 @@
       "name": "abofles-guide",
       "source": "./plugins/abofles-guide",
       "description": "Abo Fles pane and guide: Running, Guide, Resume, Decisions, Agents and an Overrides editor on the right, and the 🧭 next line above the prompt box. Companion of abofles.",
-      "version": "0.21.0"
+      "version": "0.21.1"
     }
   ]
 }

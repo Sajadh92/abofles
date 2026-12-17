@@ -577,8 +577,9 @@ const SPEND_TABLE = 324
 export function spendCard(s: SpendIn, paneW: number, head: Block | null = null): Block {
   const room = textRoom(paneW)
   const wide = room >= SPEND_TABLE
-  // the saving as the headline, what it compares under it: the full line at any width
-  const top = stack([{ html: `<div class="big${s.tone ? ` ink t-${s.tone}` : ''}">${esc(s.saved)}</div>`, h: 20 }, { html: `<div class="mt"><span class="q num">${esc(s.versus)}</span></div>`, h: CAP }], 2)
+  // the saving as the headline, what it compares under it: the full line at any width, on two lines when the pane is narrow
+  const vn = Math.min(2, estLines(s.versus, room, 12))
+  const top = stack([{ html: `<div class="big${s.tone ? ` ink t-${s.tone}` : ''}">${esc(s.saved)}</div>`, h: 20 }, { html: `<div class="mt2" style="-webkit-line-clamp:${vn};height:${vn * CAP}px;font-variant-numeric:tabular-nums"><span class="q">${esc(s.versus)}</span></div>`, h: vn * CAP }], 2)
   const bar: Block | null =
     s.models.length === 0
       ? null
@@ -591,10 +592,20 @@ export function spendCard(s: SpendIn, paneW: number, head: Block | null = null):
     const name = `<span class="sw t-${m.tone}"></span><span class="grow one">${esc(m.label)}</span>`
     if (wide) return { html: `<div class="row">${name}<span class="c0 dim num">${esc(m.tokens || '—')}</span><span class="c1 dim num">${m.spawns}</span><span class="c2 dim num">${esc(m.usd)}</span><span class="c3 num">${m.pct}%</span></div>`, h: LINE }
     const words = [m.tokens ? `${m.tokens} tokens` : '', `${m.spawns} agent${m.spawns === 1 ? '' : 's'}`, m.usd].filter(Boolean).join(' · ')
-    const n = Math.min(2, estLines(words, room - 16, 12))
+    const n = Math.min(2, estLines(words, room - 20, 12)) // the swatch's indent and the line's padding: room to spare, never a cut
     return stack([{ html: `<div class="row">${name}<span class="c3 num">${m.pct}%</span></div>`, h: LINE }, { html: `<div class="mt2 pad" style="-webkit-line-clamp:${n};height:${n * CAP}px"><span class="q">${esc(words)}</span></div>`, h: n * CAP }], 2)
   })
-  return cardOf([stack([head, top, bar, titles, ...rows], GAP), s.facts.length > 0 ? facts(s.facts) : null])
+  return cardOf([stack([head, top, bar, titles, ...rows], GAP), s.facts.length > 0 ? spendFacts(s.facts, room) : null])
+}
+
+// The spend card's facts: label and value on one line when both fit, else the value on its own line under the label,
+// so no number is ever cut in a narrow pane.
+function spendFacts(list: Fact[], room: number): Block {
+  const parts = list.map((f): Block => {
+    if (estLines(`${f.label} ${f.value}`, room - 28, 14) <= 1) return facts([f])
+    return stack([{ html: `<div class="fact"><span class="k">${esc(f.label)}</span></div>`, h: LINE }, { html: `<div class="fact" style="justify-content:flex-end"><span class="v" dir="auto">${esc(f.value)}</span></div>`, h: LINE }], 0)
+  })
+  return stack(parts, GAP)
 }
 
 // The history rows, each day's first under its muted caption.

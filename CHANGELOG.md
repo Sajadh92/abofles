@@ -2,6 +2,10 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles-guide 0.21.1 — 2026-12-17
+
+- abofles-guide: **the spend card fits every pane width.** The three lines under the models — Agents, Main session and Session total — now show only a count and an amount (`1.2M T · $3.10`, T = tokens). Nothing is cut at the narrowest pane: a line too long for its row puts the value on its own line, the "vs" line wraps to two lines, and the model rows leave room for their numbers.
+
 ## abofles 2.19.0 · abofles-guide 0.21.0 — 2026-12-17
 
 - abofles: **the clear hint.** When a task closes with a big context (150K by default) and nothing open — no agents, no open check, no question waiting — Abo Fles offers `/clear` for an unrelated next task. You run it; Claude never does. The memo brings the work back after it. It shows as the last item in the pane's guide, or as one line in the chat without the pane. New overrides `Clear hint = pane | chat | off` (default `pane`) and `Clear hint at = 150` (K tokens). Use `/compact` instead to keep going on the same work.
