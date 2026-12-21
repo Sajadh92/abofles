@@ -699,7 +699,9 @@ function cleanResume(raw: unknown): PaneResume | null {
     : []
   const othersItems = Array.isArray(raw.others_items) ? raw.others_items.filter(isObj).filter(n => isStr(n.text)).map(n => ({ n: numOrNull(n.n), text: n.text as string })).slice(0, OTHERS_MAX) : []
   const needsFill = isStr(raw.needs_fill) && raw.needs_fill.trim() ? raw.needs_fill : null
-  return { head: strOr(raw.head, ''), now: strsOf(raw.now), left: strsOf(raw.left), next: strsOf(raw.next), needs, needs_open: isNum(raw.needs_open) ? raw.needs_open : needs.length, needs_fill: needsFill, others: cleanOthers(raw.others), others_items: othersItems, last: strsOf(raw.last) }
+  // a Left line the Now already shows as its Next or as the task list's step in work is shown once (abofles sends it so; an older payload did not)
+  const shown = new Set([...strsOf(raw.next), ...strsOf(raw.now).map(t => /^step \d+ of \d+ — (.+)$/.exec(t)?.[1]?.trim() ?? '').filter(Boolean)])
+  return { head: strOr(raw.head, ''), now: strsOf(raw.now), left: strsOf(raw.left).filter(t => !shown.has(t)), next: strsOf(raw.next), needs, needs_open: isNum(raw.needs_open) ? raw.needs_open : needs.length, needs_fill: needsFill, others: cleanOthers(raw.others), others_items: othersItems, last: strsOf(raw.last) }
 }
 
 // One decision (the owner's or the Judge's): the time, the question and the answer are text; a malformed entry is dropped.
@@ -1110,7 +1112,8 @@ export function needsMemo(ctx: Guide['ctx']): boolean {
 // A warn-only context mark was passed (`Context warn = pane`): the warning the chat no longer gives. Gone once the size is under the mark again.
 export const passedLine = (g: Guide): string | undefined => (g.ctx?.warned != null && g.ctx.tokens >= g.ctx.warned * 1000 ? `Passed ${g.ctx.warned}K: run /compact when the task ends.` : undefined)
 
-// The clear hint (`Clear hint = pane`): a task closed with a big context and nothing open; the person may run /clear for an unrelated next task.
+// The clear hint (`Clear hint = pane`): a task closed with a big context and nothing running or unsettled (its text counts the open items the memo saves);
+// the person may run /clear for an unrelated next task.
 export const clearLine = (g: Guide): string | undefined => (Array.isArray(g.items) ? g.items.find(i => typeof i.id === 'string' && i.id.startsWith('clear:'))?.text : undefined)
 
 // The dim second line: `ctx 412K / 500K · task 3 spawns · $0.41 · budget 2 left · suggest Opus 5.5 · Medium`.

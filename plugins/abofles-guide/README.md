@@ -2,7 +2,7 @@
 
 A band above the prompt box with the Abo Fles **🧭 next** line: what to do now, by priority, computed by the
 `abofles` plugin's hooks after every agent, receipt and prompt (open FAIL / ATTENTION · judged question unasked ·
-owner decisions open · partial/low reply not escalated · background agents running · context or memo hygiene ·
+owner decisions and open items · partial/low reply not escalated · old saved items to re-check · background agents running · context or memo hygiene ·
 agent budget nearly out · the memo's Next). The same line is in every receipt (`- \`next\` → 🧭 …`) and resume block.
 
 It draws a band with buttons and the pane below. It never starts agents or blocks, and it never settles an item on your word: it
@@ -92,7 +92,7 @@ first rows and `Show all N` (`Show fewer` to fold it back).
   meter (amber once the memo is due), This task, Agent budget, the main model in use with what to switch to under it. Under the card the buttons: one primary
   (`Check all (N)` when two or more items are open, else `Use`; `Compact` when nothing else is open), the rest secondary
   (`Re-check`, `Copy`, `Full details`, `Show all`); `Undo` after Claude's resolve. A fill hides the card until the list changes,
-  with `Show` to bring it back. Nothing open: "Next from the memo" and what the memo left.
+  with `Show` to bring it back. Nothing open: what comes next and where it is from — "In work" (the open task list's step), "Next from the memo", or "Left from the memo" when the memo has no Next.
 - **Resume**: Now and Next, Needs you (a bullet per item, the open count in amber, the first three, then `Show all`), Left, with `Full details` on the
   last card's button row; Last receipts: on the desktop a card each (the time and cost, what was done, the agents and the saving,
   then the check / open / next rows) with its own `Full details`; on the terminal one row each with a grey caret that opens its
@@ -140,7 +140,7 @@ draft is kept). It edits the simple keys of the `## abofles overrides` block (th
 - Each setting has its own target, so a project value and an all-projects value can sit side by side. The project file wins
   over the user file when both set a key.
 - The keys in folding groups: **Session** (Main session, Sub session, Session cap, Context marks, Context stop, Context warn, Break, Resume context, Pace, Continue after compact, Side question hint, Clear hint, Clear hint at), **Agents** (Agents,
-  Matrix, Fable by request, Fable workflow, Parallel, Sub sessions, Session routing, Budget raise, Loop guard, Git guard, Poll guard, Prompt checkup, Agent budgets, Questions, Review gate, Review memory, Rewind hint, Plan mode hint, Batch hint, Ultra review hint), **Memo** (Judge notes, Memo agent, Memo agent every, Memo on compact, Archive items, Archive sessions, Other items, Memo repair), **Output** (Receipt, Guide, Resume, Language), **Where it shows**
+  Matrix, Fable by request, Fable workflow, Parallel, Sub sessions, Session routing, Budget raise, Loop guard, Git guard, Poll guard, Prompt checkup, Agent budgets, Questions, Review gate, Review memory, Rewind hint, Plan mode hint, Batch hint, Ultra review hint), **Memo** (Judge notes, Memo agent, Memo agent every, Memo on compact, Archive items, Recheck after, Archive sessions, Other items, Memo repair), **Output** (Receipt, Guide, Resume, Language), **Where it shows**
   (Guide place, Resume place, Agents place, Running place, Tasks place, Tasks nudge, Update check, Tasks hide, Receipt place, Close place), **Close** (Close check, Close git, Close agent,
   Close PR check); a key the table adds later goes to **More**. `Close: <name> = <rule>` lines go in **Other overrides**. Each group's summary says
   `default`, how many keys a file sets, or how many are edited.

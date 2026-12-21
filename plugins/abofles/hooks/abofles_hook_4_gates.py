@@ -1644,6 +1644,7 @@ def pre(data):
         if mid:
             gap = review_gap(cwd, st, sid, mid_text)  # the gate cannot refuse here (this spawn already starts the next task): it warns in the guide
             close_task(st, "receipt")
+            receipt_seen(st, mid)
             if gap and gap["missing"] and gap["mode"] != "off":
                 st["review_missing"] = {"names": gap["missing"], "tier": gap["tier"], "topic": gap["topics"][0], "ts": int(time.time())}
         if not is_memo:

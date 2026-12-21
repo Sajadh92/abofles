@@ -1030,6 +1030,7 @@ def prompt(data):
                 st["resume_hash"] = resume_key(block)
                 st["resume_seen"] = seen
                 rn = f"{PANE_CONTEXT_NOTE}\n\n{block}" if place(cwd, "resume") == "pane" else resume_note(block, f"the user was away {span(away)}")  # place = pane: the pane shows it, Claude gets it as context and prints nothing (as at start)
+        sn = None if notification else st.pop("settle_note", None)  # the last receipt was printed in the chat: what it left saved (settle_note)
         gn = st.pop("gate_note", None)  # a background Judge/Explainer reply that unlocked nothing (see close_row)
         gn = f"abofles: {gn}" if gn else None
         ended = handback_ids(ptxt) if handback else []  # the hand-back names its agent: done, even while its SubagentStop has not closed the row yet
@@ -1047,7 +1048,7 @@ def prompt(data):
             if not open_q and not st.get("receipt_owed") and memo_offer_claim(cwd):  # nor a Stop-hook demand; the claim records the offer first:
                 mn = memo_agent_note(cwd, sid)  # ignored or not, the line is printed once per window per project, however many sessions prompt at once
         save_state(sid, st)
-    msg = "\n\n".join(m for m in (en, rn, inote, gn, bn, mn, pa, un, fn) if m)
+    msg = "\n\n".join(m for m in (en, rn, inote, gn, bn, mn, sn, pa, un, fn) if m)
     if msg:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": msg}}))
 
@@ -1280,10 +1281,22 @@ def unasked_text(md):
             + "Never \"reply in chat\" instead of the box.")
 
 
+def receipt_key(rc):
+    """What makes two receipts the same one: the sha1 (16 hex) of their done, check and open (the header's numbers and the guide line move; a missing `open` is a none)."""
+    words = ["" if k == "open" and re.match(r"none\b", rc.get(k) or "", re.I) and not none_rest(rc[k]) else " ".join((rc.get(k) or "").split()) for k in ("done", "check", "open")]
+    return hashlib.sha1("|".join(words).encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def receipt_seen(st, rc):
+    """Remember the receipt just taken for the Journal: its key (receipt_close journals it once) and when (a wrap_up after it knows the task is told)."""
+    if rc:
+        st["receipt_key"], st["receipt_ts"] = receipt_key(rc), time.time()
+
+
 def receipt_close(root, st, sid, text, rc, own, foreign, stop_active):
     """Close the task on a receipt — the Stop hook for a printed one, `memo.py receipt` for a recorded one (at once, so a second task in
     the same turn starts its own count). Returns (closed, rc to journal or None, the review gate's refusal or None). A task with no agents
-    is not closed; a 🔴 change missing a required reviewer is refused once (`stop_active`: already refused). Caller holds the state lock."""
+    is not closed, its receipt is journaled (once: receipt_key); a 🔴 change missing a required reviewer is refused once (`stop_active`: already refused). Caller holds the state lock."""
     closing = bool(st.get("spawns_since_receipt", 0) and (own or foreign))
     gap = review_gap(root, st, sid, text) if closing else None
     agap = approve_gap(root, st, sid, text) if closing else None  # the Fable workflow's Approve step
@@ -1296,8 +1309,13 @@ def receipt_close(root, st, sid, text, rc, own, foreign, stop_active):
                 st[name] = {"task": key, "topic": topic, "ts": int(time.time()), "spawns": st.get("spawns_since_receipt", 0)}  # gate_refused_open: no context watch or mid-turn receipt closes it before the reviewers
         why = [review_gate_text(gap, label(*verify_cell(gap["tier"]))) if block else None, approve_gate_text(root, agap) if agap else None]
         return False, None, "\n\n".join(w for w in why if w)  # the task stays open for the reviewers; the receipt after them is journaled
-    if not closing:
-        return False, None, None  # only a receipt that closes its task is journaled: one memo.py already recorded (and closed) is not again
+    if not closing:  # no agent ran: no task to close, no count to reset, but the work is done all the same: the Journal and the Now get it, once
+        if not rc or not (own or foreign) or receipt_key(rc) == st.get("receipt_key"):
+            return False, None, None  # the copy of one already journaled (memo.py recorded it, or it was printed earlier in the turn)
+        st.pop("ultra_hint", None)
+        receipt_seen(st, rc)
+        return False, rc, None
+    receipt_seen(st, rc)
     if foreign and rc:
         rc["header"] = re.sub(r"\*\*", "", receipt_header(st)[1:]).strip()  # before close_task resets the task's numbers
     close_task(st, "receipt")  # the receipt closes the task — even while a background agent of it is still running
@@ -1549,9 +1567,11 @@ def receipt(data):
         save_state(sid, st)
     journal_retry(sid)  # a receipt a busy memo refused earlier goes in first, in its order
     if rc:
-        journal_keep(root, sid, rc)
+        had = open_need_ids(root, sid)
+        jr = journal_keep(root, sid, rc)
         with state_lock(sid):  # the receipt's open items just reached Needs you: the guide (and the band) show them now
             st = load_state(sid)
+            st["settle_note"] = settle_note(root, st, sid, rc, had, jr.value if jr else None)  # a printed receipt has no command output to carry the note: the next prompt hands it over
             refresh_guide(root, st, sid)
             save_state(sid, st)
     resume_seen_store(root, sid)  # after this Stop's own memo writes: the session's own receipt is no news to it
@@ -1564,20 +1584,127 @@ def receipt(data):
         print(json.dumps({"systemMessage": line}))  # shown to the user under the reply; Claude gets nothing, the turn ends as it would
 
 
-CLEAR_LINE = "Abo Fles: task closed, context {n}K. Next task unrelated? Start clean:\n/clear\n{back}"  # the command alone on its line (an RTL chat keeps it whole)
+CLEAR_LINE = "Abo Fles: task closed, context {n}K. {saved}Next task unrelated? Start clean:\n/clear\n{back}"  # the command alone on its line (an RTL chat keeps it whole)
 CLEAR_STEP = 50  # K tokens the context must grow past the last hint before a later task end hints again
 
 
-def clear_line(root, tokens):
-    """The chat's clear hint for a context of `tokens`: with `Resume = off` the memo comes back only by /abofles:resume, so the line says that."""
-    return CLEAR_LINE.format(n=int(tokens) // 1000, back="/abofles:resume brings it back." if resume_off(root) else "The memo brings this work back.")
+def clear_line(root, tokens, saved=0):
+    """The chat's clear hint for a context of `tokens`, naming the `saved` open items the memo keeps (none named at 0): with `Resume = off` the memo
+    comes back only by /abofles:resume, so the line says that."""
+    s = saved_open_text(saved)
+    return CLEAR_LINE.format(n=int(tokens) // 1000, saved=s + ". " if s else "", back="/abofles:resume brings it back." if resume_off(root) else "The memo brings this work back.")
+
+
+def session_since(st):
+    """Where this session's own ledger rows start for what is still open: its first start (a compact or a resume moves `started`, never this), 0 when not known."""
+    return st.get("first_started") or 0
+
+
+def open_problem_rows(rows, since=0):
+    """The ledger rows since `since` with a FAIL no later PASS on its topic settled, or an ATTENTION (a PASS does not settle it), and not resolved by hand. The one rule of the guide, the
+    pane's Open FAIL, status.py, bill.py, the receipt's note and the clear hint."""
+    passed, out = set(), []
+    for r in reversed(rows):
+        if not r.get("resolved") and (r.get("ts") or 0) >= since and ((r.get("verdict") == "FAIL" and r.get("topic") not in passed) or r.get("attention")):  # a PASS settles a FAIL; an ATTENTION waits for its resolve
+            out.append(r)
+        if r.get("verdict") == "PASS":
+            passed.add(r.get("topic"))
+    return out[::-1]
+
+
+def row_ref(r):
+    """What `status.py --resolve` settles a ledger row by: its agent id, or `ts<its stamp>` for a row that has none."""
+    return r.get("agent_id") or f"ts{r.get('ts')}"
+
+
+def rerun_ok(rows, i):
+    """True when a later row of the same side and topic came back done and not low: the partial, blocked or low reply at `i` was escalated and is settled."""
+    r = rows[i]
+    return any(x.get("side") == r.get("side") and x.get("topic") == r.get("topic") and x.get("status") == "done" and x.get("confidence") != "low" for x in rows[i + 1:])
+
+
+def memo_mine(line, sid, root=None):
+    """True for an open Needs-you line of this session or with no session tag, or (with `root`) one whose session is gone for good (need_orphan).
+    A closed session's other items go to the guide's `Recheck after` item."""
+    return need_open(line) and (need_tag_of(line)[0] in (sid8(sid), None) or bool(root) and need_orphan(root, line))
+
+
+def saved_open_count(root, sid, st=None):
+    """How many open items the memo saves for this session: its Now's Left lines, the Next lines it owns and its own or untagged open Needs-you items; one in
+    two of them counts once (now_items: a line under Left and Next is one, as in settle_rows)."""
+    seen, steps = [], plan_strip(load_state(sid) if st is None else st)  # settle_rows' rule: a task-list step is the list's, never a saved item
+    sess = sess_read(root, sid)
+    proposed = next_proposals(load_state(sid) if st is None else st, sess["Now"], sess["Journal"])
+    for text in [" ".join([x] + c) for k, x, c in now_items(sess["Now"]) if x not in steps and (k == "Left" or x not in proposed)] + [need_text(l) for l in memo_read(root)["Needs you"].splitlines() if memo_mine(l, sid, root)]:  # a wrapped Left line is one item
+        if not any(item_same(text, x) for x in seen):
+            seen.append(text)
+    return len(seen)
+
+
+def open_need_ids(root, sid):
+    """The ids of this session's own and the untagged open Needs-you items."""
+    return {need_id(l) for l in memo_read(root)["Needs you"].splitlines() if memo_mine(l, sid, root)}
+
+
+SETTLE_EACH = 3  # older open items of each group the receipt's note lists; `memo.py saved` prints them all
+
+
+def settle_rows(root, st, sid, rc=None, had=None, cut=(), looks=()):
+    """What is saved and still open, as (group, text, left id or None) rows: the session's open FAIL / ATTENTION rows, the Left lines of its Now, its own and
+    the untagged Needs-you items, each with the command that settles it. After a receipt `rc`: without its own `open` items (they are fresh), and only the
+    Needs-you items that were open before it (`had` = their ids) or that hold an old Left line it moved there (`cut`, first in their group). Left lines the receipt's `done` seems to cover (`looks`)
+    come first in theirs, marked, each with its own left-done command: they stay until settled with evidence. The steps of a task list are the list's, never Left lines here."""
+    fresh = receipt_left(rc) + needs_items(rc.get("open"), receipt_items(rc, "open")) if rc else []
+    steps = plan_strip(st)
+    ev = ' --trace "<evidence>"'
+    out = []
+    for r in open_problem_rows(ledger_rows(sid), session_since(st)):
+        out.append(("fail", f"{'FAIL' if r.get('verdict') == 'FAIL' else 'ATTENTION'} · {r.get('topic') or r.get('side') or '?'} → `{shell_cmd('status.py', '--resolve', row_ref(r), '--session', sid)}{ev}`", None))
+    lefts, needs = [], []
+    sess = sess_read(root, sid)
+    proposed = next_proposals(st, sess["Now"], sess["Journal"])
+    for k, x, c in [(k, x, c) for k, x, c in now_items(sess["Now"]) if k == "Left" or x not in proposed]:  # a Next line the memo owns is open work too; a wrapped Left line is one row, under its head line's id
+        if x not in steps and not any(item_same(x, y) for y in fresh):
+            i = "#" + left_id(x, sid)
+            seem = x in looks
+            lefts.append((not seem, ("left", f"{k} {i} · {clip(' '.join([x] + c), 120)}" + (f" — looks done by this receipt → `{shell_cmd('memo.py', 'left-done', i)}{ev} --session {sid}`" if seem else ""), None if seem else i)))
+    for l in memo_read(root)["Needs you"].splitlines():
+        moved = any(item_same(need_text(l), y) for y in cut)
+        if memo_mine(l, sid, root) and (had is None or need_id(l) in had or moved) and not any(item_same(need_text(l), y) for y in fresh):
+            needs.append((not moved, ("need", f"Needs you · {clip(need_text(l), 120)} → `{shell_cmd('memo.py', 'resolve', '#' + need_id(l), '--session', sid)}{ev}`", None)))
+    return out + [r for _, r in sorted(lefts, key=lambda x: x[0])] + [r for _, r in sorted(needs, key=lambda x: x[0])]  # stable: this receipt's own first
+
+
+def settle_text(rows, head, sid, each=None):
+    """settle_rows as a numbered note under `head`: `each` of a group at most, then how many more and the command that lists them all; '' for no row."""
+    if not rows:
+        return ""
+    shown = [r for g in ("fail", "left", "need") for r in [x for x in rows if x[0] == g][:each]]
+    out = [head] + [f"{i}) {t}" for i, (_, t, _) in enumerate(shown, 1)]
+    if len(rows) > len(shown):
+        out.append(f"+{len(rows) - len(shown)} more: `{shell_cmd('memo.py', 'saved', '--session', sid)}` lists all")
+    left = [i for _, _, i in shown if i]
+    if left:
+        out.append(f"Left lines that are done: `{shell_cmd('memo.py', 'left-done')} \"{left[0] if len(left) == 1 else '<#id>[,<#id>]'}\" --trace \"<evidence>\" --session {sid}`")
+    if any(g == "need" for g, _, _ in shown):
+        out.append(f"A Needs-you item you checked that is still open: `{shell_cmd('memo.py', 'recheck')} \"<#id>\" --trace \"<what you checked>\" --session {sid}`")
+    return "\n".join(out)
+
+
+def settle_note(root, st, sid, rc, had, moved=None):
+    """The note after a receipt: what was saved before it and is still open (settle_rows, SETTLE_EACH of a group), and an open task list nobody ticked.
+    Claude judges each; nothing is settled here. `moved` = the receipt's {cut, looks} (receipt_now_write). '' when there is nothing."""
+    moved = moved if isinstance(moved, dict) else {}
+    note = settle_text(settle_rows(root, st, sid, rc, had, moved.get("cut") or (), moved.get("looks") or ()), "abofles: still saved from before this receipt. Settle only what is proven done, with the evidence; leave the rest:", sid, SETTLE_EACH)
+    n = sum(1 for x in (st.get("plan") or {}).get("items") or [] if isinstance(x, dict) and x.get("status") != "completed") if plan_live(st.get("plan")) else 0
+    return "\n".join(x for x in (note, f"abofles: the task list has {n} open step{'s' if n != 1 else ''}: tick {'them' if n != 1 else 'it'} or wrap it up." if n else "") if x)
 
 
 def clear_safe(root, st, sid, data, text):
-    """True when nothing of this session's work is open, so /clear loses nothing the memo does not bring back: no task, receipt or journal write
-    pending; no agent, hand-back, background Bash or sub session running; no task list, judged question, unlock or question to the user open
-    (`text` = the turn's reply); no FAIL or ATTENTION of the session without a later PASS; no guide item but an offer; no owner decision of this
-    session and no Left in its Now. Another session's or project's items never count. Any failure is False."""
+    """True when a /clear loses nothing the memo does not bring back: no task, receipt or journal write pending; no agent, hand-back, background
+    Bash or sub session running; no task list, judged question, unlock or question to the user open (`text` = the turn's reply); no FAIL or
+    ATTENTION of the session without a later PASS; no guide item but an offer or one that only restates what the memo saves. The Now's Left lines
+    and the Needs-you items are saved in the memo: they never block, the hint counts them (saved_open_count). Any failure is False."""
     try:
         if st.get("spawns_since_receipt") or st.get("receipt_owed") or st.get("close_on_prompt") or receipt_held(st) or st.get("journal_retry"):
             return False
@@ -1592,20 +1719,17 @@ def clear_safe(root, st, sid, data, text):
         if ends_with_question(text) or (st.get("turn_ts") and st.get("turn_ask") == st["turn_ts"]):
             return False
         rows = ledger_rows(sid)
-        for i, r in enumerate(rows):
-            if r.get("resolved") or (r.get("ts") or 0) < since or not (r.get("verdict") == "FAIL" or r.get("attention")):
-                continue
-            if not any(x.get("verdict") == "PASS" and x.get("topic") == r.get("topic") for x in rows[i + 1:]):
-                return False
+        if open_problem_rows(rows, session_since(st)):
+            return False
         for g in guide_entries(root, st, sid, ctx_state=(None, None), rows=rows):
             gid = g.get("id") or ""
-            if g.get("p") in ("✅", "🟢", "🧹") or gid.startswith(("dec:", "ctx")):
-                continue  # an offer, the context itself (what /clear answers), and owner decisions: this session's own are read below
+            if g.get("p") in ("✅", "🟢", "🧹") or gid.startswith(("dec:", "old:", "ctx")):
+                continue  # an offer, the context itself (what /clear answers), and the Needs-you items the memo saves
+            if gid == "close" and all(l.get("src") in ("left", "needs") for l in (st.get("close") or {}).get("lines") or []
+                                      if isinstance(l, dict) and l.get("state") in ("⛔", "⚠") and not l.get("waived")):
+                continue  # a stored close check whose open lines only repeat the memo's Left lines and Needs-you items
             return False
-        me = sid8(sid)
-        if any(need_open(l) and need_tag_of(l)[0] in (me, None) for l in memo_read(root)["Needs you"].splitlines()):
-            return False  # this session's own items and the project's untagged ones; another session's (its s: tag) never block
-        return not now_left(sess_read(root, sid)["Now"])
+        return True
     except Exception:
         return False
 
@@ -1623,7 +1747,12 @@ def clear_now_fresh(root, sid):
         rt = stamp_epoch(lr[0])
         if we is not None and (rt is None or rt <= we):
             return True
-        return memo_on_compact(root) == "auto" and bool(memo_apply(root, "precompact", sid))
+        if memo_on_compact(root) != "auto":
+            return False
+        r = memo_apply(root, "precompact", sid)
+        if r and isinstance(r.value, dict):
+            next_proposed(sid, r.value.get("next"))
+        return bool(r)
     except Exception:
         return False
 
@@ -1632,7 +1761,8 @@ def clear_hint_stop(data, sid, root, closed, quiet, text):
     """The clear hint of a main-session Stop: every Stop drops the last one (st clear_hint); a Stop that `closed` a task, said nothing else (`quiet`)
     and finds the context at `Clear hint at` or past it and CLEAR_STEP K past the last hint (st clear_hinted; a context smaller than that re-arms it)
     sets it again when clear_safe holds (read first: no Now is written for a hint that does not follow) and the Now is as new as the closing receipt
-    (clear_now_fresh, outside the state lock: it takes the memo lock; a failed write sets no hint). The state is saved only when the hint or clear_hinted changed. Returns the line for the chat (`Clear hint = chat`), else None."""
+    (clear_now_fresh, outside the state lock: it takes the memo lock; a failed write sets no hint). `open` in it is
+    saved_open_count, so the guide and status.py never read the memo for it. The state is saved only when the hint or clear_hinted changed. Returns the line for the chat (`Clear hint = chat`), else None."""
     try:
         with state_lock(sid):
             st = load_state(sid)
@@ -1663,13 +1793,14 @@ def clear_hint_stop(data, sid, root, closed, quiet, text):
             return None
         with state_lock(sid):
             st = load_state(sid)
-            if "started" not in st or not clear_safe(root, st, sid, data, text) or now_left(sess_read(root, sid)["Now"]):
-                return None  # something opened since the first check, or the Now just written has work left
-            st["clear_hint"] = {"tokens": tokens, "ts": int(time.time())}
+            if "started" not in st or not clear_safe(root, st, sid, data, text):
+                return None  # something opened since the first check
+            saved = saved_open_count(root, sid, st)
+            st["clear_hint"] = {"tokens": tokens, "ts": int(time.time()), "open": saved}
             st["clear_hinted"] = tokens // 1000
             refresh_guide(root, st, sid)
             save_state(sid, st)
-            return clear_line(root, tokens) if where == "chat" else None
+            return clear_line(root, tokens, saved) if where == "chat" else None
     except Exception:
         return None
 

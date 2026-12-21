@@ -199,15 +199,21 @@ function guideItem($: EngineInterface, ui: Ui, look: Look, folds: Folds, it: Gui
   ])
 }
 
-// Nothing open: "All clear", or "Next from the memo" and that text.
+// Nothing open, by the guide's own line: the open task list's step, the memo's Next, or its Left line when it has no Next; else all is clear.
+export function clearTitle(text: string): { title: string; text: string } {
+  const m = /\b(?:(next|left) from the memo|(in work)):\s*(.+)$/i.exec(text)
+  if (!m) return { title: 'All clear', text }
+  return { title: m[2] ? 'In work' : m[1]!.toLowerCase() === 'left' ? 'Left from the memo' : 'Next from the memo', text: m[3]! }
+}
+
+// Nothing open: "All clear", or where the next thing comes from and its text.
 function clearRows($: EngineInterface, ui: Ui, g: Guide, top: GuideItem | undefined, folds: Folds, look: Look): JSX.Element {
   const { Box } = ui
-  const text = plain(top?.text ?? g.line.replace(/^\s*🧭\s*/, ''))
-  const m = /memo:\s*(.+)$/i.exec(text)
+  const c = clearTitle(plain(top?.text ?? g.line.replace(/^\s*🧭\s*/, '')))
   return (
     <Box flexDirection="column">
-      {emptyLine(ui, look, m ? 'Next from the memo' : 'All clear', 'check', 'success')}
-      {longText($, ui, look, folds, `guide:clear:${top ? idOf(top) : 'line'}`, m ? m[1]! : text, { dim: !m, lines: 2 })}
+      {emptyLine(ui, look, c.title, 'check', 'success')}
+      {longText($, ui, look, folds, `guide:clear:${top ? idOf(top) : 'line'}`, c.text, { dim: c.title === 'All clear', lines: 2 })}
     </Box>
   )
 }
@@ -277,11 +283,7 @@ function guideHtml($: EngineInterface, ui: Ui, g: Guide, v: GuideView, folds: Fo
   const [top, ...rest] = clear ? [] : v.items
   const shown = isOpen(folds, 'more:guide', false) ? rest : rest.slice(0, 2)
   let note: { title: string; text: string } | null = null
-  if (clear) {
-    const text = plain(v.top?.text ?? g.line.replace(/^\s*🧭\s*/, ''))
-    const m = /memo:\s*(.+)$/i.exec(text)
-    note = { title: m ? 'Next from the memo' : 'All clear', text: m ? m[1]! : text }
-  }
+  if (clear) note = clearTitle(plain(v.top?.text ?? g.line.replace(/^\s*🧭\s*/, '')))
   const t = guideFacts(g, v)
   const { block, more } = guideBlock({ paneW: paneW(look), top: top ? cardItem(top) : null, rest: shown.map(cardItem), clear: note, facts: t.facts })
   const alt = [
@@ -1023,9 +1025,7 @@ async function closeDetail($: EngineInterface, p: Pane | null, look: Look, now: 
 
 // Nothing open: what the memo says next, or that all is clear.
 function clearNote(g: Guide | null, v: GuideView | null): { title: string; text: string } {
-  const text = g ? plain(v?.top?.text ?? g.line.replace(/^\s*🧭\s*/, '')) : 'Nothing from the guide yet'
-  const m = /memo:\s*(.+)$/i.exec(text)
-  return { title: m ? 'Next from the memo' : 'All clear', text: m ? m[1]! : text }
+  return g ? clearTitle(plain(v?.top?.text ?? g.line.replace(/^\s*🧭\s*/, ''))) : { title: 'All clear', text: 'Nothing from the guide yet' }
 }
 
 // The Home page of the desktop: the one thing to do next with its buttons, the numbers that matter from every section at a glance,
@@ -1066,7 +1066,10 @@ function homeHtml($: EngineInterface, ui: Ui, p: { resume: Pane['resume']; spawn
   // Now and Next are the memo's, as before; what the session knows live is added when the memo does not say it yet: the task list's step
   // in progress and the one after it, and how much runs in the background
   const memoNow = r?.now[0] ? plain(r.now[0]) : null
-  const memoNext = r?.next[0] ? plain(r.next[0]) : null
+  // what comes next, in the guide's own order: the task list's step, the memo's Next, its Left line when it has no Next
+  const none = (t: string | null | undefined) => !t || /^none\b/i.test(t)
+  const memoLeft = r?.left[0] && !none(r.left[0]) ? plain(r.left[0]) : null
+  const memoNext = r?.next[0] && !(none(r.next[0]) && memoLeft) ? plain(r.next[0]) : live ? null : memoLeft
   const says = (t: string | null, x: string | null) => !!t && !!x && t.includes(x)
   const nowT = [live && !says(memoNow, live.step) ? live.now : null, memoNow && !/^none\b/i.test(memoNow) ? memoNow : live ? null : memoNow, busy > 0 ? `${busy} ${busy === 1 ? 'agent or command' : 'agents and commands'} running` : null].filter(Boolean).join(' · ') || null
   const nextT = [live?.nextStep && !says(memoNext, live.nextStep) ? live.nextStep : null, memoNext && !(live && /^none\b/i.test(memoNext)) ? memoNext : null].filter(Boolean).join(' · ') || (live ? live.next : null)

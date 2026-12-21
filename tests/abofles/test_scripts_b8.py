@@ -414,6 +414,12 @@ check("CH13: memo.py receipt closes the task; the same turn's Stop prints the cl
 r = run("status.py", "--session", CSID, cwd=CP)
 check("CH13: status.py prints the clear line under the Context line", r.returncode == 0 and "Context:" in r.stdout and "Next task unrelated? Start clean:\n/clear\n" in r.stdout
       and r.stdout.index("Context:") < r.stdout.index("/clear"))
+for n13, want13 in ((2, "context 210K. 2 open items are saved in the memo. Next task"), (None, "context 210K. Next task")):  # None: a state from before the count
+    st13 = H.load_state(CSID)
+    st13["clear_hint"] = {"tokens": 210_000, **({"open": n13} if n13 is not None else {})}
+    H.save_state(CSID, st13)
+    r = run("status.py", "--session", CSID, cwd=CP)
+    check(f"CH22: status.py's clear line with {n13} saved items", r.returncode == 0 and want13 in r.stdout)
 
 shutil.rmtree(TMP, ignore_errors=True)
 if FAILS:

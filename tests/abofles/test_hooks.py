@@ -593,8 +593,8 @@ def memo_health_tests(check):
         check("compact: ... the index line of the session says the new task", "task: Capping the surcharge" in mainf(rc).read_text())
         hrun("postcompact", {"session_id": CA, "cwd": str(rc), "trigger": "manual", "compact_summary": "7. Pending Tasks:\n   - SECOND left\n8. Current Work:\n   SECOND task.\n"})
         cc = cf_(rc, CA).read_text()
-        check("compact: a second compact replaces the raw summary (one file, latest only) and the Now", "SECOND task." in cc and "half done" not in cc and cc.count("# Compact summary") == 1 and len(list(HM.COMPACT_DIR.glob(f"{CA[:8]}*"))) == 1
-              and "Task      SECOND task." in HM.sess_read(str(rc), CA)["Now"] and "Left      SECOND left" in HM.sess_read(str(rc), CA)["Now"] and "Add FE tests" not in HM.sess_read(str(rc), CA)["Now"])
+        check("compact: a second compact replaces the raw summary (one file, latest only) and the Now's Task; the earlier Left stays (now_guard)", "SECOND task." in cc and "half done" not in cc and cc.count("# Compact summary") == 1 and len(list(HM.COMPACT_DIR.glob(f"{CA[:8]}*"))) == 1
+              and "Task      SECOND task." in HM.sess_read(str(rc), CA)["Now"] and "Left      SECOND left" in HM.sess_read(str(rc), CA)["Now"] and "Add FE tests" in HM.sess_read(str(rc), CA)["Now"])
         before_s = sf_(rc, CA).read_bytes()
         hrun("postcompact", {"session_id": CA, "cwd": str(rc), "trigger": "auto", "compact_summary": "We talked about many things.\nNo numbered headings at all."})
         check("compact: a summary with no headings -> Now untouched (file bytes equal), raw summary saved", sf_(rc, CA).read_bytes() == before_s and "No numbered headings at all." in cf_(rc, CA).read_text())
@@ -643,7 +643,7 @@ def memo_health_tests(check):
               "settled point 000" not in ax and "settled point 000" in HM.memo_read(str(rx))["Decisions"] and "question 000?" in ax and "question 000?" not in HM.sess_read(str(rx), XA)["Decisions"]
               and "trace line 000" in ax and "trace line 000" not in HM.sess_read(str(rx), XA)["Journal"] and f"settled point {HM.DECISIONS_KEEP + 1:03d}" in HM.memo_read(str(rx))["Decisions"])
         q = HM.parse_compact_summary("7. Pending Tasks:\n   - None. Optionally, the user may check the pane live.\n   - Context is about 463K, so /compact is due soon.\n8. Current Work:\n   Moved the file.\n9. Optional Next Step:\n   - Start no new work.\n")
-        check("compact: parse — `None.` with more after it is nothing pending; a note on the context size or on starting no work is no work", q == {"task": "Moved the file.", "left": [], "next": "", "done": []})
+        check("compact: parse — `None.` with more after it is nothing pending; a note on the context size or on starting no work is no work", q == {"task": "Moved the file.", "left": [], "next": "", "done": [], "idle": True})
         q = HM.parse_compact_summary("7. Pending Tasks:\n   - None of the exports retry yet: add it\n")
         check("compact: parse — a real task that starts with `None of` stays", bool(q) and q["left"] == ["None of the exports retry yet: add it"])
         rcx = HM.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → " + "d " * 200 + "\n- `why` → " + "w " * 150 + "\n- `check` → " + "c " * 200 + "\n- `open` → none\n- `next` → " + "n " * 150)
@@ -1993,7 +1993,8 @@ def receipt_gate_context_tests(check):
               blocked(o1) and j1 == 0 and jtxt("j291a").count("done: journal-once-alpha") == 1)
         begin("j291b")
         stop("j291b", rcpt("journal-no-task-beta"))
-        check("journal once: a receipt with no open task (no agent) closes nothing and is not journaled", "journal-no-task-beta" not in jtxt("j291b"))
+        stop("j291b", rcpt("journal-no-task-beta"))
+        check("journal once: a receipt with no open task (no agent) is journaled too (A2), and its copy is not", jtxt("j291b").count("done: journal-no-task-beta") == 1)
         begin("j291c"); sp("j291c", "Work", "abofles:abofles-worker", topic="Unit Test", tier=" · T2")
         rc_c = rcpt("journal-recorded-gamma")
         mr = subprocess.run([sys.executable, str(HOOK.parent.parent / "scripts" / "memo.py"), "receipt", "--session", "j291c"], input=rc_c, capture_output=True, text=True,
@@ -2343,8 +2344,9 @@ def memo_fix_backlog_tests(check):
         rc_ = lambda op, done="wire the FE badge — done on the order page": HM.parse_receipt(f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → {done}\n- `check` → ok\n- `open` → {op}")
         old_ = "Written   2026-11-20 10:00\nTask      t\nLeft      wire the FE badge\nLeft      update the docs page"
         b1 = HM.receipt_now(str(P), old_, rc_("none"))
-        check("fix 15: open none keeps the old Left the done does not cover, drops the covered one, writes no Next and no 'ready'",
-              "Left      update the docs page" in b1 and "wire the FE badge" not in b1.split("Done")[1].split("\n", 1)[1] and "Next" not in b1 and "ready" not in b1)
+        lk1 = []; b1 = HM.receipt_now(str(P), old_, rc_("none"), looks=lk1)
+        check("fix 15: open none keeps every old Left (W1: the one the done seems to cover first, listed in `looks`), writes no Next and no 'ready'",
+              [l for l in b1.splitlines() if l.startswith("Left")] == ["Left      wire the FE badge", "Left      update the docs page"] and lk1 == ["wire the FE badge"] and "Next" not in b1 and "ready" not in b1)
         b2 = HM.receipt_now(str(P), "", rc_("none; owner decision: cap in IQD only?", done="x"))
         check("fix 15: `open → none; owner decision: X?` keeps X as a Left line, not 'ready'", "Left      owner decision: cap in IQD only?" in b2 and "ready" not in b2 and "Next" not in b2)
         b3 = HM.receipt_now(str(P), "", rc_("none", done="x"))
@@ -2827,15 +2829,21 @@ def verifier_lock_plan_tests(check):
         n6 = HM.receipt_now(tmp6, "Task      cap ticket\nLeft      BE docs page", rcp("finished the cap ticket", "wire the FE badge"))
         check("M6: a receipt that closes the old Task keeps the other old Left lines", "Left      wire the FE badge" in n6 and "Left      BE docs page" in n6)
         n6b = HM.receipt_now(tmp6, "Task      cap ticket\nLeft      BE docs page", rcp("finished the cap ticket and the BE docs page", "none"))
-        check("M6: ... they go only when open is an explicit none and done covers each", not [l for l in n6b.splitlines() if l.startswith("Left")])
+        check("M6: ... they stay also when open is none and done seems to cover each: nothing leaves by a guess (W1)", [l for l in n6b.splitlines() if l.startswith("Left")] == ["Left      BE docs page"])
         n7 = HM.receipt_now(tmp6, "Task      x\nLeft      cap", rcp("capped the surcharge", "none"))
         check("M7: covered() matches whole words: `cap` is not covered by `capped the surcharge`", "Left      cap" in n7)
         R10 = F.mkroot(); S10 = "leftcut1-aaaa"; F.mkstate(S10, R10)
         HM.memo_now(str(R10), "Task      x\n" + "".join(f"Left      old item {i}\n" for i in range(1, 8)), S10)
         HM.memo_journal(str(R10), S10, rcp("unrelated work", "none"))
         n10, nn10 = HM.sess_read(str(R10), S10)["Now"], HM.memo_read(str(R10))["Needs you"]
-        check("M10: Left lines past OLD_LEFT_KEEP leave Now into one open Needs-you item, none lost",
-              all(f"old item {i}" in n10 for i in range(1, 6)) and "old item 6" not in n10 and "left open, past the Now's Left lines: old item 6; old item 7" in nn10)
+        check("M10: Left lines past OLD_LEFT_KEEP leave Now into one open Needs-you item each, none lost, each with its own #id",
+              all(f"old item {i}" in n10 for i in range(1, 6)) and "old item 6" not in n10
+              and re.search(r"^1\. \[ \] \S+ \S+ · old item 6 #[0-9a-f]{4} \(s:leftcut1", nn10, re.M) and re.search(r"^2\. \[ \] \S+ \S+ · old item 7 #[0-9a-f]{4} \(s:leftcut1", nn10, re.M)
+              and len({HM.need_id(l) for l in nn10.splitlines()}) == 2)
+        HM.memo_now(str(R10), "Task      x\n" + "".join(f"Left      old item {i}\n" for i in range(1, 8)), S10); HM.memo_journal(str(R10), S10, rcp("unrelated work", "none"))
+        check("M10: ... the same lines again add no second item; a line keeps its whole text (the 1,200 cap, not 160)", HM.memo_read(str(R10))["Needs you"].count("old item") == 2)
+        HM.memo_now(str(R10), "Task      x\n" + "".join(f"Left      kept {i}\n" for i in range(1, 6)) + "Left      " + "word " * 45 + "END", S10); HM.memo_journal(str(R10), S10, rcp("unrelated work", "none"))
+        check("M10: ... a 230-character line is kept whole", "word END #" in HM.memo_read(str(R10))["Needs you"])
         # M8 / M20: archive with a real Task waits 2x and keeps it; archive-session needs a closed or idle session
         R8 = F.mkroot(); C8 = "caller88-aaaa"
         F.put_sess(R8, "taskyng8", now="Task      cap ticket", age=4); F.put_sess(R8, "taskold8", now="Task      cap ticket", age=7)
@@ -5611,9 +5619,679 @@ def fable_workflow_tests(check):
         F.close()
 
 
+def settle_tests(check):
+    """Settled items leave the memo and the guide: the receipt's note, `memo.py left-done`, `Recheck after`, and what the guide calls an item; 2.19.0 data as it is (ST1–ST17)."""
+    F = _MemoFixture("settle"); HM = F.HM
+    try:
+        HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
+        now = int(time.time()); day = 86400
+        stamp = lambda days: time.strftime("%m-%d %H:%M", time.localtime(time.time() - days * day))
+        n_ = [0]
+        def proj(*over, left=(), needs=(), rows=()):
+            n_[0] += 1
+            r = F.mkroot(["Memo agent = off", *over]); s = f"e{n_[0]:07d}-1111-2222-3333-444444444444"
+            F.mkstate(s, r, cwd=str(r), started=now - 900, first_started=now - 900, task_started=now - 600, turn_ts=now - 60, spawns_since_receipt=1, gate="auto", session_role="main", sub_route=None)
+            if left:
+                F.put_sess(r, s, now="Written   " + time.strftime("%Y-%m-%d %H:%M") + "\nTask      x\n" + "".join(f"Left      {x}\n" for x in left))
+            if needs:
+                F.put_main(r, needs=[x.replace("@me", s[:8]) for x in needs])
+            HM.ledger_path(s).write_text("".join(json.dumps(x) + "\n" for x in rows))
+            return r, s
+        RC = lambda open_="none", done="the cap is in": f"🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.5\n- `done` → {done}\n- `open` → {open_}\n- `next` → run the tests\n"
+        lefts = lambda r, s: HM.now_left(HM.sess_read(str(r), s)["Now"])
+        NOTE = "abofles: still saved from before this receipt. Settle only what is proven done, with the evidence; leave the rest:"
+
+        # ST1: the note: FAIL rows, old Left lines, old Needs-you items (own and untagged), each with its command; another session's and the fresh ones are not in it
+        r, s = proj(left=["BE docs page", "release 0.21.1"], rows=[{"ts": now - 300, "agent_id": "vf1aaaaa", "side": "Verify", "topic": "Pay", "verdict": "FAIL", "status": "done"}],
+                    needs=["1. [ ] " + stamp(1) + " · owner decision: old one? #00a1 (s:@me p:x)", "2. [ ] " + stamp(1) + " · hand written", "3. [ ] " + stamp(1) + " · theirs? #00b1 (s:d9999999 p:x)"])
+        o = F.cli(r, s, "receipt", stdin=RC("owner decision: brand new?"))
+        out = o.stdout
+        hid = HM.need_id("2. [ ] " + stamp(1) + " · hand written")
+        check("ST1: after a receipt the note lists what was saved before it, numbered: the open FAIL, the Left lines, the own and the untagged Needs-you items, each with its command",
+              o.returncode == 0 and "receipt recorded" in out and NOTE in out and "1) FAIL · Pay → `" in out and f"--resolve vf1aaaaa --session {s} --trace \"<evidence>\"`" in out
+              and f"2) Left #{HM.left_id('BE docs page', s)} · BE docs page" in out and "3) Left #" in out and "4) Needs you · owner decision: old one? → `" in out and "resolve '#00a1'" in out
+              and "5) Needs you · hand written → `" in out and f"resolve '#{hid}'" in out and "6)" not in out and "more" not in out.split(NOTE)[1]
+              and f"left-done \"<#id>[,<#id>]\" --trace \"<evidence>\" --session {s}`" in out)
+        check("ST1: ... never another session's item, nor the receipt's own `open`; nothing was settled by it", "theirs" not in out and "brand new" not in out.split(NOTE)[1]
+              and "BE docs page" in lefts(r, s) and "[x]" not in HM.memo_read(str(r))["Needs you"])
+        # ST2: no note when nothing older is saved; an item the receipt names again is fresh; a FAIL with a later PASS or resolved is settled
+        r2, s2 = proj(); o2 = F.cli(r2, s2, "receipt", stdin=RC("owner decision: brand new?"))
+        r2b, s2b = proj(left=["BE docs page"], needs=["1. [ ] " + stamp(1) + " · owner decision: again? #00a1 (s:@me p:x)"], rows=[
+            {"ts": now - 300, "agent_id": "v1", "topic": "Pay", "verdict": "FAIL", "status": "done"}, {"ts": now - 200, "agent_id": "v2", "topic": "Pay", "verdict": "PASS", "status": "done"},
+            {"ts": now - 100, "agent_id": "v3", "topic": "Cap", "attention": True, "status": "done", "resolved": True}])
+        o2b = F.cli(r2b, s2b, "receipt", stdin="🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.5\n- `done` → the cap is in\n- `open` →\n  - BE docs page\n  - owner decision: again?\n- `next` → go\n")
+        check("ST2: no note when nothing is saved from before the receipt, also when its `open` names the same items again or the FAIL was settled", o2.returncode == 0 and "still saved" not in o2.stdout and o2b.returncode == 0 and "receipt recorded" in o2b.stdout and "still saved" not in o2b.stdout)
+        # ST3: one Left line: the command is ready to run; the cap: 8 shown, the rest counted
+        r3, s3 = proj(left=["BE docs page"]); o3 = F.cli(r3, s3, "receipt", stdin=RC())
+        r3b, s3b = proj(needs=[f"{i}. [ ] {stamp(1)} · item {'abcdefghijk'[i]} stays #00{i:02x} (s:@me p:x)" for i in range(1, 11)]); o3b = F.cli(r3b, s3b, "receipt", stdin=RC())
+        saved3 = F.cli(r3b, s3b, "saved")
+        check("ST3: one Left line: its #id is in the command; ten items: 3 shown, then `+7 more` and the command that lists all (A15)", f"left-done \"#{HM.left_id('BE docs page', s3)}\" --trace" in o3.stdout and "\n3) " in o3b.stdout and "\n4) " not in o3b.stdout and "\n+7 more: `" in o3b.stdout and f"saved --session {s3b}`" in o3b.stdout and "left-done" not in o3b.stdout
+              and saved3.returncode == 0 and saved3.stdout.startswith("abofles: 10 open items are saved.") and "\n10) " in saved3.stdout and "more:" not in saved3.stdout)
+        # ST4: an open task list's own steps are no old Left lines
+        r4, s4 = proj(left=["step three of it"]); st4 = HM.load_state(s4); st4["plan"] = {"items": [{"content": "step one", "status": "completed"}, {"content": "step two", "status": "in_progress"}, {"content": "step four", "status": "pending"}, {"content": "step three of it", "status": "pending"}]}; HM.save_state(s4, st4)
+        check("ST4: the steps of a task list are not listed as old Left lines", "still saved" not in F.cli(r4, s4, "receipt", stdin=RC()).stdout)
+
+        # ST5: left-done drops what was settled: the line leaves the Now, the rest of it stays, the Journal and archive.md keep the trace, the pane follows
+        r5, s5 = proj(left=["BE docs page", "awaiting the release answer", "FE badge"]); F.cli(r5, s5, "receipt", stdin=RC())
+        a, b = (HM.left_id(x, s5) for x in ("BE docs page", "awaiting the release answer")); now0 = HM.sess_read(str(r5), s5)["Now"]
+        o5 = F.cli(r5, s5, "left-done", f"#{a},#{b}", "--trace", "released 0.21.1: tag on main")
+        sec5 = HM.sess_read(str(r5), s5); arch = HM.archive_path(str(r5)).read_text(); left_pane = ((HM.load_state(s5).get("pane") or {}).get("resume") or {}).get("left")
+        check("ST5: left-done drops the two lines, keeps the third and every other line of the Now",
+              o5.returncode == 0 and "done, left the Now: BE docs page" in o5.stdout and lefts(r5, s5) == ["FE badge"] and [l for l in now0.splitlines() if not l.startswith("Left")] == [l for l in sec5["Now"].splitlines() if not l.startswith("Left")])
+        check("ST5: ... the evidence is in the Journal as a hand trace (no receipt), the lines whole in archive.md, the pane's Left is fresh",
+              "left done by hand: BE docs page; awaiting the release answer · released 0.21.1: tag on main" in sec5["Journal"] and HM.last_receipt(sec5["Journal"])[1]["done"] == "the cap is in"
+              and "Left awaiting the release answer · done: released 0.21.1: tag on main" in arch and left_pane == ["FE badge"])
+        # ST6: refusals: nothing is written
+        snap = HM.session_memo_path(str(r5), s5).read_bytes(); c = HM.left_id("FE badge", s5)
+        bad = {k: F.cli(r5, s5, "left-done", *v).returncode for k, v in {"none": (), "no evidence": (f"#{c}",), "empty evidence": (f"#{c}", "--trace", "  "), "a number": ("1", "--trace", "x"), "gone": (f"#{a}", "--trace", "x"), "one of two unknown": (f"#{c},#0000", "--trace", "x")}.items()}
+        ghost = F.raw_cli(r5, "left-done", f"#{c}", "--trace", "x", "--session", "f0000000-1111-2222-3333-444444444444").returncode
+        check("ST6: left-done refuses no id, no evidence, a bare number (2), an id no line has any more, also beside a good one (1), a session with no state (4): nothing changes",
+              bad == {"none": 2, "no evidence": 2, "empty evidence": 2, "a number": 2, "gone": 1, "one of two unknown": 1} and ghost == 4 and HM.session_memo_path(str(r5), s5).read_bytes() == snap)
+        r6, s6 = proj(left=["one"]); sp = HM.session_memo_path(str(r6), s6); sp.write_text(sp.read_text().replace("Left      one", "Done      first\nLeft      one\n          two\nLeft      three"))
+        o6 = F.cli(r6, s6, "left-done", "#" + HM.left_id("one", s6), "--trace", "x")
+        check("ST6: a continuation line goes with the line it continues (V7); the next Left line and the Done stay", o6.returncode == 0 and lefts(r6, s6) == ["three"] and HM.now_fields(HM.sess_read(str(r6), s6)["Now"])["Done"] == ["first"])
+        real, HM.LOCK_WAIT = HM.LOCK_WAIT, 0.1
+        try:
+            import threading
+            go, end = threading.Event(), threading.Event()
+            def hold():
+                with HM.memo_lock(str(r6)):
+                    go.set(); end.wait(5)
+            th = threading.Thread(target=hold); th.start(); go.wait(5)
+            busy = HM.memo_apply(str(r6), "left_done", s6, refs=[HM.left_id("three", s6)], note="x"); end.set(); th.join()
+        finally:
+            HM.LOCK_WAIT = real
+        check("ST6: left-done takes the memo lock: busy is a refusal, the line stays", not busy and busy.code == "busy" and lefts(r6, s6) == ["three"])
+
+        # ST7: Recheck after: old items leave the decisions and get one 🟡 item
+        def ge(r, s):
+            return {i["id"]: i for i in HM.guide_entries(str(r), HM.load_state(s), s, ctx_state=(None, None))}
+        NEEDS = ["1. [ ] " + stamp(20) + " · the main session's own tokens are not counted #00a1 (s:@me p:x)", "2. [ ] " + stamp(9) + " · owner approval of reel 7 #00a2 (s:@me p:x)", "3. [ ] " + stamp(2) + " · owner decision: cap per unit? #00a3 (s:@me p:x)"]
+        r7, s7 = proj(needs=NEEDS); g7 = ge(r7, s7); old = g7.get("old:2") or {}
+        check("ST7: items older than 7 days are no decision: dec: counts the fresh one only, the old ones are one 🟡 item",
+              g7["dec:3"]["text"].startswith("1 owner decision open — ask (judge first): 3) owner decision: cap per unit?") and old.get("p") == "🟡" and old.get("text") == "2 saved items older than 7 days — re-check them, they may be done")
+        fill = old.get("fill") or ""
+        check("ST7: ... its Use text re-checks each with the evidence rule, looks at code, docs, git and tests first, asks the user only about what is still open",
+              "own tokens are not counted" in fill and "owner approval of reel 7" in fill and "cap per unit" not in fill and "#00a1" in fill and "code, docs, git and tests first" in fill and "only about what is still truly open" in fill
+              and f"resolve <#id> --session {s7} --trace" in fill)
+        r7b, s7b = proj(needs=NEEDS[:1]); g7b = ge(r7b, s7b)
+        check("ST7: ... one old item reads in the singular and makes no dec: item", g7b["old:1"]["text"] == "1 saved item older than 7 days — re-check it, it may be done" and not any(k.startswith("dec:") for k in g7b))
+        r7c, s7c = proj("Recheck after = 0", needs=NEEDS); r7d, s7d = proj("Recheck after = 30", needs=NEEDS); r7e, s7e = proj("Recheck after = 1", needs=NEEDS)
+        check("ST7: `Recheck after` 0: never old; 30: all fresh; 1: all three old (`1 day`)", all(not any(k.startswith("old:") for k in ge(*x)) for x in ((r7c, s7c), (r7d, s7d))) and "older than 1 day —" in ge(r7e, s7e)["old:3"]["text"])
+        # ST8: the stamp has no year
+        t0 = time.mktime(time.strptime("2027-01-03 12:00", "%Y-%m-%d %H:%M")); it = lambda x: f"1. [ ] {x} · x #00a1 (s:a p:x)"
+        check("ST8: the age across a year change: 12-20 is 14 days old on 01-03, 12-30 is fresh; an unreadable or missing stamp is fresh",
+              HM.need_old(it("12-20 12:00"), 7, t0) and not HM.need_old(it("12-30 12:00"), 7, t0) and not HM.need_old(it("01-04 09:00"), 7, t0) and not any(HM.need_old(x, 7, t0) for x in (it("99-99 99:99"), it("soon now"), "1. [ ] no stamp", "")))
+        # ST9: what an item is called
+        r9, s9 = proj(needs=["1. [ ] " + stamp(1) + " · Fix B unit #00a1 (s:@me p:x)", "2. [ ] " + stamp(1) + " · owner approval of reel 8 #00a2 (s:@me p:x)"]); g9 = ge(r9, s9)["dec:1"]
+        r9b, s9b = proj(needs=["1. [ ] " + stamp(1) + " · Fix B unit #00a1 (s:@me p:x)"]); g9b = ge(r9b, s9b)["dec:1"]
+        check("ST9: a backlog note is an open item, never an owner decision: `2 open items, 1 of them owner decision`, `1 open item`",
+              g9["text"].startswith("2 open items, 1 of them owner decision — check first") and g9b["text"].startswith("1 open item — check first") and "owner decision" not in g9b["text"]
+              and g9b["fill"].startswith("abofles: open item 1 is open: Fix B unit") and "Re-check it first" in g9b["fill"] and g9b["recheck"] == g9b["fill"])
+        check("ST9: need_kind: decision and approval of the owner are decisions; a question, an ATTENTION, a resolve note are not",
+              [HM.need_kind(f"1. [ ] 01-01 10:00 · {x}") for x in ("owner decision: cap?", "owner approval of reel 7", "PR 1 needs your approval", "ship it?", "ATTENTION: x", "x #00a1 (s:a p:b) → resolved 01-01 11:00: owner decision")]
+              == ["owner decision"] * 3 + ["open item"] * 3)
+        o9 = F.cli(r9b, s9b, "resolve", "#00a1", "shipped in 2.19.0", "--trace")
+        check("ST9: ... the resolve trace and the pane's Undo text say `open item`", o9.returncode == 0 and "resolved by hand: open item #00a1: Fix B unit · shipped in 2.19.0" in HM.sess_read(str(r9b), s9b)["Journal"] and HM.load_state(s9b)["last_resolved"]["text"].startswith("open item #00a1: Fix B unit"))
+        # ST10: the pane's Needs-you Check all and the close check follow
+        nf = HM.pane_resume(str(r7), s7)["needs_fill"]
+        check("ST10: the Needs-you Check all: an old item is re-checked, never asked; a fresh decision is judged and asked", "saved item 1 (#00a1" in nf and "is old and may be done" in nf and "owner decision 3 is open: owner decision: cap per unit" in nf and "owner decision 1" not in nf and "owner decision 2" not in nf)
+        _ms = _ilu.spec_from_file_location("abofles_memo_settle", str(SCRIPTS / "memo.py")); MM = _ilu.module_from_spec(_ms); _ms.loader.exec_module(MM)
+        inv = MM.close_inventory(str(r7), HM.load_state(s7), s7)
+        check("ST10: the close check lists each item itself, no second line for the guide's old: item", not any("guide:old" in l["id"] or "guide:dec" in l["id"] for l in inv) and sum(l["id"].startswith("need:") for l in inv) == 3)
+        # ST11: more than 8 old items: 8 in the Use text, the rest counted
+        r11, s11 = proj(needs=[f"{i}. [ ] {stamp(20)} · item {'abcdefghijk'[i]} stays #00{i:02x} (s:@me p:x)" for i in range(1, 11)]); f11 = ge(r11, s11)["old:10"]["fill"]
+        check("ST11: the Use text works through 8 old items and counts the rest", "8) saved item 8" in f11 and "9) saved" not in f11 and "+2 more" in f11)
+        # ST13–ST17: data written by 2.19.0 works as it is after the update: no override, no init, no memo edit
+        r13 = F.mkroot(); s13 = "e9000013-1111-2222-3333-444444444444"; me = s13[:8]; mdir = Path(r13, ".claude", "abofles-memo.d"); mdir.mkdir(parents=True)
+        OLD = [f"1. [ ] {stamp(20)} · owner approval of reel 7 #00a1 (s:{me} p:{r13.name})", f"2. [ ] {stamp(9)} · Fix B unit (s:{me})", f"3. [ ] {stamp(20)} · call the bank about the fee",
+               f"4. [ ] {stamp(12)} · left open, past the Now's Left lines: old a; old b; old c #00a4 (s:{me} p:{r13.name})", f"5. [ ] {stamp(1)} · owner decision: cap per unit? #00a5 (s:{me} p:{r13.name})",
+               f"6. [x] {stamp(1)} · settled #00a6 (s:{me} p:{r13.name}) → resolved {stamp(1)}: yes"]
+        mem = Path(r13, ".claude", "abofles-memo.md")
+        mem.write_text(f"# Abo Fles memo — {r13.name}\nUpdated: 2026-12-17 10:00 · session {me}\nProject: {r13}\n\n## Needs you\n" + "\n".join(OLD) + f"\n\n## Decisions\n\n## Sessions\n- [{me}](abofles-memo.d/{me}.md) · {stamp(0)} · task: x · receipts: 1\n")
+        mdir.joinpath(f"{me}.md").write_text(f"# Session {me}\nUpdated: 2026-12-17 10:00\nProject: {r13}\n\n## Now\nWritten   {time.strftime('%Y-%m-%d %H:%M')} · from receipt\nTask      none — between tasks\nLeft      BE docs page\n\n## Journal\n- {stamp(1)} · 1 Agent · done: x · open: none\n\n## Decisions\n")
+        old_item = lambda **k: {"resolve": None, "unresolve": None, "recheck": None, **k}
+        HM.save_state(s13, {"started": now - 9000, "first_started": now - 9000, "agents_at": now - 9000, "root": str(r13), "cwd": str(r13), "gate": "auto", "session_role": "main", "spawns_since_receipt": 0,
+                            "clear_hint": {"tokens": 210_000, "ts": now - 5000}, "clear_hinted": 210,
+                            "guide": {"line": "🧭 🟠 4 owner decisions open — ask (judge first): 1) owner approval of reel 7", "ts": now - 5000, "root": str(r13), "ctx": None, "task": None, "main": None, "all": None, "last_resolved": None,
+                                      "items": [old_item(p="🟠", id="dec:1", text="4 owner decisions open — ask (judge first): 1) owner approval of reel 7", fill="f"), old_item(p="🧹", id="clear:200", text="context 210K · next task unrelated? you run /clear · the memo brings this work back", fill="/clear")]},
+                            "pane": {"v": 1, "ts": now - 5000, "root": str(r13), "sid": s13, "resume": {"head": "h", "now": [], "left": [], "next": [], "needs": [{"n": 1, "text": "owner approval of reel 7"}]}}})
+        HM.ledger_path(s13).write_text(json.dumps({"ts": now - 8000, "side": "Verify", "topic": "Pay", "verdict": "PASS"}) + "\n" + json.dumps({"ts": now - 7000, "agent_id": "oldfail1", "topic": "Cap", "verdict": "FAIL"}) + "\n")
+        o13 = subprocess.run([sys.executable, str(SCRIPTS / "status.py"), "--session", s13], cwd=str(r13), capture_output=True, text=True, env=dict(os.environ))
+        check("ST13: status.py reads a 2.19.0 state (a clear hint with no count) without an error", o13.returncode == 0 and "Start clean:\n/clear\n" in o13.stdout and "saved in the memo" not in o13.stdout)
+        o13s = F.hrun("start", {"session_id": s13, "cwd": str(r13), "source": "resume"}); st13 = HM.load_state(s13); g13 = {i["id"]: i for i in (st13.get("guide") or {}).get("items") or []}
+        check("ST14: the first session start after the update, with no override at all, moves the old items to the re-check item (their own stamps) and keeps the fresh decision",
+              not Path(r13, "CLAUDE.md").exists() and g13.get("old:4", {}).get("text") == "4 saved items older than 7 days — re-check them, they may be done" and g13.get("dec:5", {}).get("text", "").startswith("1 owner decision open") and "dec:1" not in g13 and "clear_hint" not in st13
+              and all(w in g13["old:4"]["fill"] for w in ("reel 7", "Fix B unit", "old a; old b; old c", "call the bank about the fee")) and isinstance(o13s, str) and "Traceback" not in o13s)
+        check("ST14: ... the memo's lines are as 2.19.0 wrote them: none rewritten, split or settled", [l for l in mem.read_text().splitlines() if re.match(r"\d+\. ", l)] == OLD)
+        HM.save_state(s13, dict(HM.load_state(s13), spawns_since_receipt=1, task_started=now - 600, turn_ts=now - 60))
+        n13 = F.cli(r13, s13, "receipt", stdin=RC()).stdout
+        short13, n13 = n13, F.cli(r13, s13, "saved").stdout
+        check("ST15: the receipt's note shows three of a kind and the count of the rest", "\n5) " in short13 and "\n6) " not in short13 and "+2 more" in short13)
+        check("ST15: `memo.py saved` lists them all: the old ledger row, the Left line, the tagged, the s:-only, the untagged and the joined item, each with its command",
+              all(w in n13 for w in ("FAIL · Cap → `", "Left #", "owner approval of reel 7", "Fix B unit", "call the bank about the fee", "old a; old b; old c", "cap per unit")) and "\n7) " in n13 and "\n8) " not in n13 and "· settled" not in n13)
+        ids = re.findall(r"resolve '(#[0-9a-f]{4})'", n13); rc13 = [F.cli(r13, s13, "resolve", i, "shipped", "--trace").returncode for i in ids]
+        check("ST15: ... and the printed commands settle each (the joined one whole)", len(ids) == 5 and rc13 == [0] * 5 and not any(HM.need_open(l) for l in HM.memo_read(str(r13))["Needs you"].splitlines()))
+        env13 = dict(os.environ)
+        x13 = subprocess.run([sys.executable, str(SCRIPTS / "status.py"), "--resolve", "oldfail1", "--session", s13, "--trace", "re-checked: passes"], cwd=str(r13), capture_output=True, text=True, env=env13).returncode
+        l13 = F.cli(r13, s13, "left-done", "#" + HM.left_id("BE docs page", s13), "--trace", "page is live").returncode
+        check("ST16: ... the old FAIL row and the old Left line settle too; the guide then says nothing is open", (x13, l13) == (0, 0) and lefts(r13, s13) == [] and [i["p"] for i in HM.guide_entries(str(r13), HM.load_state(s13), s13, ctx_state=(None, None))] == ["✅"])
+        # ST17: a live session with a 2.19.0 memo that closes a task past 150K: the hint comes with no setup
+        r17 = F.mkroot(); s17 = "e9000017-1111-2222-3333-444444444444"
+        F.put_main(r17, needs=[OLD[0].replace(me, s17[:8]), OLD[2].replace("3.", "2."), OLD[3].replace(me, s17[:8]).replace("4.", "3.", 1)])
+        HM.save_state(s17, {"started": now - 9000, "agents_at": now + 9, "root": str(r17), "cwd": str(r17), "gate": "auto", "task_started": now - 900, "turn_ts": now - 60.5, "session_role": "main", "sub_route": None, "spawns_since_receipt": 1})
+        tp = Path(F.hh, f"{s17}.jsonl"); tp.write_text(json.dumps({"type": "assistant", "message": {"id": "m1", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "x"}], "usage": {"input_tokens": 200_000, "output_tokens": 1}}}) + "\n")
+        F.hrun("receipt", {"session_id": s17, "cwd": str(r17), "transcript_path": str(tp), "last_assistant_message": RC()})
+        check("ST17: with only 2.19.0 items saved, a task that closes at 200K gets the clear hint and their count", (HM.load_state(s17).get("clear_hint") or {}).get("open") == 3)
+        # ST12: the key
+        import overrides as OV
+        spec = HM.OVERRIDE_KEYS["Recheck after"]
+        def refused(v):
+            try:
+                OV.clean_value("Recheck after", spec, v); return False
+            except OV.Bad:
+                return True
+        check("ST12: `Recheck after` is a number of days (7); clean_value takes 14 and 0, refuses words", spec == {"kind": "number", "options": [], "default": "7"} and OV.clean_value("Recheck after", spec, "14") == "14" and OV.clean_value("Recheck after", spec, "0") == "0" and refused("soon")
+              and HM.override_known("Recheck after", "0") and not HM.override_known("Recheck after", "soon"))
+    finally:
+        F.close()
+
+
+def audit_tests(check):
+    """The audit of 2026-12-20: done work leaves Now, Next, Left, the guide, the pane, status and bill alike (A1–A20)."""
+    F = _MemoFixture("audit"); HM = F.HM
+    saved_home = os.environ.get("ABOFLES_CLAUDE_HOME")
+    nopane = Path(F.hh, "claude-nopane"); nopane.mkdir(); os.environ["ABOFLES_CLAUDE_HOME"] = str(nopane)
+    try:
+        HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
+        now = int(time.time()); day = 86400
+        stamp = lambda days: time.strftime("%m-%d %H:%M", time.localtime(time.time() - days * day))
+        n_ = [0]
+        def proj(*over, now_="", needs=(), rows=(), mark=" · from receipt", journal=(), **st):
+            n_[0] += 1
+            r = F.mkroot(["Memo agent = off", *over]); s = f"a{n_[0]:07d}-1111-2222-3333-444444444444"
+            st.setdefault("next_proposed", [])  # this version's state: a Next line of the fixture is the memo's own; next_proposed=None: a 2.19.0 state, which has no such key
+            st = {k: v for k, v in st.items() if not (k == "next_proposed" and v is None)}
+            F.mkstate(s, r, cwd=str(r), started=now - 900, first_started=now - 9000, task_started=now - 600, turn_ts=now - 60, gate="auto", session_role="main", sub_route=None, **st)
+            if now_:
+                F.put_sess(r, s, now="Written   " + time.strftime("%Y-%m-%d %H:%M") + mark + "\n" + now_, journal=journal)
+            if needs:
+                F.put_main(r, needs=[x.replace("@me", s[:8]) for x in needs])
+            HM.ledger_path(s).write_text("".join(json.dumps(x) + "\n" for x in rows))
+            return r, s
+        RC = lambda done="the cap is in", open_="none", nxt="run the tests": f"🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.5\n- `done` → {done}\n- `open` → {open_}\n- `next` → {nxt}\n"
+        Now = lambda r, s: HM.sess_read(str(r), s)["Now"]
+        fields = lambda r, s, k: HM.now_fields(Now(r, s)).get(k, [])
+        ge = lambda r, s: {i["id"]: i for i in HM.guide_entries(str(r), HM.load_state(s), s, ctx_state=(None, None))}
+        UP, WR = "mcp__ccd_turn__update_plan", "mcp__ccd_turn__wrap_up"
+        items = lambda *xs: {"items": [{"content": c, "status": s_} for c, s_ in xs]}
+        tool = lambda r, s, name, ti: F.hrun("plan", {"session_id": s, "cwd": str(r), "tool_name": name, "tool_input": ti, "tool_response": ""})
+        script = lambda name, r, *a: subprocess.run([sys.executable, str(SCRIPTS / name), *a], cwd=str(r), capture_output=True, text=True, env=dict(os.environ))
+        need = lambda r: HM.memo_read(str(r))["Needs you"]
+        PL = lambda xs, **kw: {"items": [{"content": c, "status": s_} for c, s_ in xs], "ts": int((now - 300) * 1000), "wrapped": False, **kw}
+
+        # A1: a reworded or replaced list leaves nothing of the old one
+        its0 = [{"content": c, "status": x} for c, x in (("read it", "in_progress"), ("write it", "pending"), ("test it", "pending"), ("ship it", "pending"))]
+        its1 = [{"content": c, "status": x} for c, x in (("read it", "completed"), ("write the cap", "in_progress"), ("test the cap", "pending"))]
+        b0 = HM.plan_now_text(its0, "Task      none — between tasks\nLeft      BE docs"); b1 = HM.plan_now_text(its1, b0, its0)
+        check("A1: a replaced list leaves none of its reworded steps in Left or Next; the memo's own Left stays", "ship it" in b0 and b1.splitlines() == ["Task      step 2 of 3 — write the cap", "Left      BE docs", "Next      test the cap"])
+        check("A1: ... also when the list closes in the same call", HM.plan_now_closed([{"content": "all", "status": "completed"}], b0, prev=its0).splitlines() == ["Task      none — between tasks", "Left      BE docs"])
+        r, s = proj(now_="Task      step 1 of 4 — read it\nLeft      test it\nLeft      ship it\nLeft      BE docs\nNext      write it", plan={"items": its0, "ts": 1000, "wrapped": False}, plan_open=True)
+        HM.memo_apply(str(r), "plan_now", s, items=its1, prev=its0)
+        check("A1: ... through the memo write (plan() hands the list it replaces)", fields(r, s, "Left") == ["BE docs"] and fields(r, s, "Next") == ["test the cap"] and "prev=prev.get" in (HOOK.parent / "abofles_hook_2_tasks.py").read_text())
+
+        # A2: work with no agents: its receipt is journaled, once, by the command and by a printed one
+        r, s = proj(now_="Task      old task\nLeft      BE docs", spawns_since_receipt=0, task_spawns=3)
+        o = F.cli(r, s, "receipt", stdin=RC("BE docs")); F.hrun("receipt", {"session_id": s, "cwd": str(r), "last_assistant_message": RC("BE docs")}); st = HM.load_state(s)
+        o_again = F.cli(r, s, "receipt", stdin=RC("BE docs"))
+        check("A2: a receipt with no agents reaches the Journal and the Now at once, its copies do not; the task's counters stay", "receipt recorded" in o.stdout and " now;" in o.stdout and HM.sess_read(str(r), s)["Journal"].count("done: BE docs") == 1
+              and fields(r, s, "Task") == ["none — between tasks"] and fields(r, s, "Left") == ["BE docs"] and "looks done by this receipt" in o.stdout and st.get("task_spawns") == 3 and st.get("task_started") == now - 600 and o_again.returncode == 0)
+
+        # A3: a Needs-you item and its Left line are one
+        TW = ["1. [ ] " + stamp(1) + " · owner decision: ship Friday? #00a1 (s:@me p:x)"]; TN = "Task      x\nLeft      owner decision: ship Friday?\nLeft      BE docs\nNext      go"
+        r, s = proj(now_=TN, needs=TW); a = F.cli(r, s, "resolve", "#00a1", "user answered: yes", "--trace").returncode; l1 = fields(r, s, "Left"); arch = HM.archive_path(str(r)).read_text()
+        b = F.cli(r, s, "reopen", "#00a1").returncode; l2 = fields(r, s, "Left"); F.cli(r, s, "reopen", "#00a1")
+        check("A3: resolving a Needs-you item takes its twin Left line, archived with the evidence; a reopen puts it back, once",
+              (a, b) == (0, 0) and l1 == ["BE docs"] and "Left owner decision: ship Friday? · done: user answered: yes · with #00a1" in arch and l2 == ["BE docs", "owner decision: ship Friday?"] and fields(r, s, "Next") == ["go"] and "[ ]" in need(r))
+        r, s = proj(now_=TN, needs=TW); n = HM.memo_resolve_matching(str(r), "Ship Friday?", "Yes", [{"label": "Yes"}], s)
+        check("A3: ... an answered question does the same", n == 1 and fields(r, s, "Left") == ["BE docs"])
+
+        # A4: a partial reply a good re-run settled
+        row = lambda i, **k: {"ts": now - 300 + i, "agent_id": f"row{i:05d}", "side": "Work", "topic": "Cap", "model": "opus", "effort": "medium", "status": "done", "confidence": "high", **k}
+        bad = row(1, status="partial"); r, s = proj(rows=[bad]); r2, s2 = proj(rows=[bad, row(2)]); r3, s3 = proj(rows=[bad, row(2, confidence="low")]); r4, s4 = proj(rows=[bad, row(2, side="Read")])
+        esc = lambda *x: any(k.startswith("esc:") for k in ge(*x)); fu = lambda r, s: script("status.py", r, "--session", s).stdout
+        check("A4: a partial reply with a later good run of the same side and topic is settled, in the guide and in status.py; a low run or another side settles nothing",
+              esc(r, s) and not esc(r2, s2) and esc(r3, s3) and esc(r4, s4) and "status partial" in fu(r, s) and "Open follow-ups: none" in fu(r2, s2) and "status partial" in fu(r4, s4))
+
+        # A5: one rule for an open FAIL or ATTENTION
+        V = lambda i, v=None, **k: row(i, side="Verify", topic=k.pop("topic", "Pay"), verdict=v, **k)
+        rows5 = [V(1, "FAIL"), V(2, "FAIL"), V(3, attention=True), V(4, "PASS"), V(5, "FAIL", topic="Tax"), V(6, "FAIL", topic="Fx", resolved=True)]
+        r, s = proj(rows=rows5); bill = script("bill.py", r, "--session", s).stdout; stat = fu(r, s)
+        check("A5: 2 FAILs before a PASS are settled, the ATTENTION is not (V4), a FAIL on another topic is open: the guide, the pane's count, status.py, bill.py and the clear hint agree",
+              [x["agent_id"] for x in HM.open_problem_rows(rows5)] == ["row00003", "row00005"] and HM.history_totals(rows5)["open_fail"] == 1 and [k for k in ge(r, s) if k.startswith("fail:")] == ["fail:row00003", "fail:row00005"]
+              and "Open follow-ups (2)" in stat and "ATTENTION note" in stat and "Tax" in stat and "FAIL (open, Tax) 1" in bill and "FAIL (open, Pay)" not in bill and "FAIL (open, Fx)" not in bill and not HM.clear_safe(str(r), HM.load_state(s), s, {}, ""))
+
+        # A6: FAILs of earlier tasks stay in the guide
+        r, s = proj(rows=[dict(V(1, "FAIL"), ts=now - 5000), dict(V(2, "FAIL", topic="Tax"), ts=now - 4000), dict(V(3, topic="Fx", attention=True), ts=now - 3000)]); g = ge(r, s).get("oldfail:3") or {}
+        check("A6: FAILs and ATTENTIONs of earlier tasks of the session: one guide item with each resolve command, never `nothing open` beside Open FAIL 2",
+              g.get("text") == "2 open FAILs and 1 open ATTENTION from earlier tasks — re-check them" and g["p"] == "🟠" and all(f"--resolve row0000{i} --session {s}" in g["fill"] for i in (1, 2, 3)) and "next" not in ge(r, s) and HM.history_totals(HM.ledger_rows(s))["open_fail"] == 2)
+
+        # A7: wrap_up after the receipt; without one the open steps are named
+        P7 = [("read it", "completed"), ("write it", "in_progress"), ("test it", "pending")]
+        r, s = proj(now_="Task      x", plan=PL(P7), plan_open=True, spawns_since_receipt=1); F.cli(r, s, "receipt", stdin=RC()); tool(r, s, WR, {"recap": "r"})
+        r2, s2 = proj(now_="Task      step 2 of 3 — write it\nNext      test it", plan=PL(P7), plan_open=True); tool(r2, s2, WR, {"recap": "r"})
+        check("A7: a wrap_up after the receipt says between tasks; with no receipt since the list moved it names the open steps",
+              fields(r, s, "Task") == ["none — between tasks"] and fields(r2, s2, "Task") == ["none — task list wrapped, 2 steps open: write it; test it"] and fields(r2, s2, "Next") == [])
+
+        # A8: a receipt with steps nobody ticked
+        r, s = proj(plan=PL(P7), plan_open=True, spawns_since_receipt=1); o8 = F.cli(r, s, "receipt", stdin=RC()).stdout
+        r2, s2 = proj(plan=PL(P7[:1]), spawns_since_receipt=1); o8b = F.cli(r2, s2, "receipt", stdin=RC()).stdout
+        check("A8: a receipt with an open task list says how many steps are open; a finished list says nothing", "abofles: the task list has 2 open steps: tick them or wrap it up." in o8 and "task list" not in o8b)
+
+        # A9: a compact whose summary says nothing is left
+        DONE9 = "7. Pending Tasks:\n   - None\n8. Current Work:\n   Shipped the cap.\n9. Optional Next Step:\n   - None\n"
+        r, s = proj(now_="Task      the cap\nLeft      BE docs\nNext      old next\nVerify    13 passed"); HM.memo_apply(str(r), "postcompact", s, parsed=HM.parse_compact_summary(DONE9))
+        r2, s2 = proj(now_="Task      step 2 of 3 — write it", plan=PL(P7), plan_open=True); HM.memo_apply(str(r2), "postcompact", s2, parsed=HM.parse_compact_summary(DONE9))
+        r3, s3 = proj(now_="Task      x"); HM.memo_apply(str(r3), "postcompact", s3, parsed=HM.parse_compact_summary("8. Current Work:\n   Writing the cap.\n"))
+        check("A9: a summary with nothing pending and no next ends the task: its work under Done, Next none; the old Left stays and the hand-written Next moves to Left (now_guard)",
+              fields(r, s, "Task") == ["none — between tasks"] and fields(r, s, "Done") == ["Shipped the cap."] and fields(r, s, "Next") == ["none"] and fields(r, s, "Left") == ["BE docs", "old next"])
+        check("A9: ... an open task list, or a summary without those sections, keeps the work as the Task", fields(r2, s2, "Task") == ["Shipped the cap."] and fields(r3, s3, "Task") == ["Writing the cap."])
+
+        # A10: review missing has a way out
+        r, s = proj(review_missing={"names": ["qa"], "tier": 4, "topic": "Pay", "ts": now}); g = ge(r, s)["review"]; st_ = lambda *a: script("status.py", r, *a, "--session", s)
+        no = st_("--resolve", "review").returncode; yes = st_("--resolve", "review", "--trace", "read only change").returncode; gone = "review" not in ge(r, s); again = st_("--resolve", "review", "--trace", "x").returncode; j = HM.sess_read(str(r), s)["Journal"]; back = st_("--unresolve", "review").returncode
+        check("A10: the review item names its settle command; it needs the reason, leaves a trace, and can be undone", f"--resolve review --session {s} --trace" in g["fill"] and (no, yes, again, back) == (2, 0, 3, 0) and gone and "resolved by hand: review missing · Pay · read only change" in j and "review" in ge(r, s))
+
+        # A11: a stale close check is not the guide's
+        CL = {"verdict": "⛔", "lines": [{"id": "git:x", "state": "⛔", "src": "git", "text": "dirty"}]}
+        r, s = proj(now_="Task      x\nNext      ship it", close=dict(CL, stale=True)); r2, s2 = proj(now_="Task      x\nNext      ship it", close=dict(CL, stale=False))
+        check("A11: a stale close check leaves the guide to the memo's Next and never blocks the clear hint; a current one still speaks", ge(r, s)["next"]["text"] == "nothing open — next from the memo: ship it" and "close" not in ge(r, s) and HM.clear_safe(str(r), HM.load_state(s), s, {}, "")
+              and "close" in ge(r2, s2) and not HM.clear_safe(str(r2), HM.load_state(s2), s2, {}, "") and HM.load_state(s)["close"]["verdict"] == "⛔")
+
+        # A12: a list write stamps the Now: its Tree is read again, its Verify keeps its own time
+        r, s = proj(now_="Task      x\nDone      y\nVerify    13 passed\nTree      M gone.cs"); Path(r, "new.txt").write_text("x")
+        HM.memo_apply(str(r), "plan_now", s, items=its1); v1 = fields(r, s, "Verify"); HM.memo_apply(str(r), "plan_now", s, items=its1); tree = "\n".join(HM.now_raw(Now(r, s))["Tree"])
+        check("A12: a task-list write reads the Tree again and marks Verify with the time it ran, once", "new.txt" in tree and "gone.cs" not in tree and re.fullmatch(r"13 passed \(as of \d\d-\d\d \d\d:\d\d\)", v1[0]) and fields(r, s, "Verify") == v1)
+
+        # A13: the Now written before a compact loses no Left line
+        r, s = proj(); HM.memo_journal(str(r), s, HM.parse_receipt(RC("other work")))
+        sp = HM.session_memo_path(str(r), s); sp.write_text(re.sub(r"Written   .*", "Written   2020-01-01 00:00", sp.read_text()).replace("Task      none", "Left      " + "\nLeft      ".join(f"old item {i}" for i in range(1, 8)) + "\nTask      none"))
+        HM.memo_apply(str(r), "precompact", s)
+        check("A13: PreCompact's Now keeps 5 old Left lines, the others become a Needs-you item each", len(fields(r, s, "Left")) == 5 and [HM.need_text(l) for l in need(r).splitlines()] == ["old item 6", "old item 7"])
+
+        # A14: a session nobody comes back to is archived, its open items stay
+        r = F.mkroot(["Memo agent = off"]); IT = [f"1. [ ] {stamp(16)} · owner decision: cap? #00a1 (s:idle14aa p:x)", f"2. [ ] {stamp(9)} · owner decision: fee? #00a2 (s:idle09aa p:x)"]
+        F.put_sess(r, "idle14aa", now="Task      none — between tasks\nLeft      owner decision: cap?\nLeft      BE docs", age=16); F.put_sess(r, "idle09aa", now="Task      none — between tasks", age=9); F.put_main(r, needs=IT)
+        HM.memo_health(str(r), sid="caller14-aaaa"); nd = need(r)
+        check("A14: idle past 14 days a session with an open item is archived too: the item stays with its tag, a Left line not there yet is added; before that it stays",
+              HM.archived_sids(str(r)) == {"idle14aa"} and all(x in nd for x in IT) and nd.count("cap?") == 1 and "left open when session idle14aa was archived: BE docs" in nd)
+
+        # A15: each kind of item is seen
+        r, s = proj(rows=[dict(V(i, "FAIL", topic=f"T{i}"), ts=now - 500 + i) for i in range(9)], now_="Task      x\n" + "".join(f"Left      left {w}\n" for w in ("one", "two", "three", "four")), needs=["1. [ ] " + stamp(1) + " · a note #00a1 (s:@me p:x)"], spawns_since_receipt=1)
+        o15 = F.cli(r, s, "receipt", stdin=RC()).stdout
+        check("A15: nine FAILs never hide the rest: three FAILs, three Left lines, the Needs-you item, and the count with the command that lists all", o15.count(") FAIL · ") == 3 and o15.count(") Left #") == 3 and o15.count(") Needs you · ") == 1 and "+7 more: `" in o15 and F.cli(r, s, "saved").stdout.count("\n") >= 14)
+
+        # A16: an old item checked and still open
+        r, s = proj(needs=["1. [ ] " + stamp(20) + " · Fix B unit #00a1 (s:@me p:x)", "2. [ ] " + stamp(20) + " · theirs #00b1 (s:live1600 p:x)"]); F.put_sess(r, "live1600", now="Task      x"); was = ge(r, s)["old:1"]["fill"]
+        cs = [F.cli(r, s, "recheck", *a).returncode for a in (("#00a1",), ("#00a1", "--trace", " "), ("#0000", "--trace", "x"), ("#00b1", "--trace", "x"), ("#00a1", "--trace", "still missing in b.cs"))]; g = ge(r, s)
+        check("A16: recheck needs its evidence (2), a known item (1) and one's own (5); then the age counts from today and the Journal keeps the evidence and the old date",
+              cs == [2, 2, 1, 5, 0] and "recheck" in was and "old:1" not in g and g["dec:1"]["text"].startswith("1 open item") and "#00a1" in need(r) and f"re-checked by hand: still open #00a1 (since {stamp(20)[:5]}" in HM.sess_read(str(r), s)["Journal"] and HM.last_receipt(HM.sess_read(str(r), s)["Journal"]) is None)
+
+        # A18: a receipt printed in the chat
+        r, s = proj("Receipt place = output", now_="Task      x\nLeft      BE docs", spawns_since_receipt=1); F.hrun("receipt", {"session_id": s, "cwd": str(r), "last_assistant_message": RC()})
+        pr = lambda: json.dumps(F.hrun("prompt", {"session_id": s, "cwd": str(r), "prompt": "go on"}) or {}, ensure_ascii=False); p1, p2 = pr(), pr()
+        check("A18: a receipt printed in the chat: its note comes with the next prompt, once", "still saved from before this receipt" in p1 and "BE docs" in p1 and "still saved from before" not in p2)
+
+        # A19: a closed session's item is the re-check item's
+        r, s = proj(needs=["1. [ ] " + stamp(20) + " · Fix B unit #00a1 (s:gone1900 p:x)", "2. [ ] " + stamp(20) + " · hand written"]); HM.archive_dir(str(r)).mkdir(parents=True, exist_ok=True); HM.archive_dir(str(r)).joinpath("gone1900.md").write_text("# Session gone1900\n"); g = ge(r, s).get("old:2") or {}
+        check("A19: an old item of a closed session and an old untagged one are in the re-check item, and can be settled from here", "Fix B unit" in (g.get("fill") or "") and "hand written" in g["fill"] and F.cli(r, s, "resolve", "#00a1", "shipped").returncode == 0)
+
+        # A20: the deep-review offer ends with the next work
+        U = {"topic": "Pay", "ts": now - 100}; ed = lambda r, s: F.hrun("edit", {"session_id": s, "cwd": str(r), "tool_name": "Edit", "tool_input": {"file_path": str(Path(r, "a.cs"))}})
+        r, s = proj(ultra_hint=dict(U)); ed(r, s); r2, s2 = proj(ultra_hint=dict(U, ts=now - 10)); ed(r2, s2); r3, s3 = proj(ultra_hint=dict(U, ts=now - 10)); F.cli(r3, s3, "receipt", stdin=RC())
+        check("A20: an edit in a later turn, or a receipt of work with no agents, ends the ultra offer; an edit of the same turn does not", "ultra" not in ge(r, s) and "ultra" in ge(r2, s2) and "ultra" not in ge(r3, s3))
+
+        # V1–V12: the independent Verify of 2026-12-21
+        P8 = [(f"step {w}", "pending") for w in ("one", "two", "three", "four", "five", "six", "seven")]
+        r, s = proj(now_="Task      x\n" + "".join(f"Left      step {w}\n" for w in ("two", "three", "four", "five", "six", "seven")) + "Left      old wording\nLeft      BE docs", plan=PL(P8), plan_open=True, plan_prev=["old wording"], spawns_since_receipt=1)
+        F.cli(r, s, "receipt", stdin=RC("other work"))
+        check("V1: a receipt never moves task-list steps (the list's, or the one it replaced) to Needs you; the real Left line stays", need(r).strip() == "" and "BE docs" in fields(r, s, "Left") and "old wording" not in Now(r, s))
+        r, s = proj(now_="Task      x\n" + "".join(f"Left      old item {i}\n" for i in range(1, 8)), spawns_since_receipt=1); o2 = F.cli(r, s, "receipt", stdin=RC("other work")).stdout
+        check("V2: the old Left lines a receipt moves to Needs you are in its note with their resolve command, and `+N more` counts the rest", ") Needs you · old item 6 → `" in o2 and ") Needs you · old item 7 → `" in o2 and o2.count(") Left #") == 3 and "+2 more" in o2)
+        r, s = proj(now_="Task      x\nLeft      FE badge\nLeft      Fix the refund rounding in the invoice export\nLeft      BE docs page", spawns_since_receipt=1)
+        o3 = F.cli(r, s, "receipt", stdin=RC("invoice export: refund column added; finished the BE docs page")).stdout
+        i3 = [HM.left_id(x, s) for x in ("Fix the refund rounding in the invoice export", "BE docs page")]
+        arch0 = HM.archive_path(str(r)).exists()
+        cmd3 = re.search(r"BE docs page — looks done by this receipt → `(.+?)`", o3)
+        run3 = subprocess.run(cmd3.group(1).replace("<evidence>", "page is live"), shell=True, cwd=str(r), capture_output=True, text=True, env=dict(os.environ)) if cmd3 else None
+        check("V3/W1: Left lines that look done by the receipt's done stay in Left, listed first, marked, each with its own left-done; nothing is archived by the receipt",
+              f"1) Left #{i3[0]} · Fix the refund rounding in the invoice export — looks done by this receipt → `" in o3 and f"2) Left #{i3[1]} · BE docs page — looks done by this receipt → `" in o3 and f'left-done \'#{i3[1]}\' --trace "<evidence>" --session {s}`' in o3
+              and "3) Left #" in o3 and "FE badge" in o3.split("3) Left #")[1].split("\n")[0] and "took" not in o3 and not arch0
+              and run3 and run3.returncode == 0 and fields(r, s, "Left") == ["Fix the refund rounding in the invoice export", "FE badge"])
+        rows4 = [V(1, attention=True), V(2, "PASS")]; r, s = proj(rows=rows4)
+        check("V4: a later PASS settles a FAIL, never an ATTENTION: open in the shared rule, the guide, status.py and the clear hint", [x["agent_id"] for x in HM.open_problem_rows(rows4)] == ["row00001"] and "fail:row00001" in ge(r, s)
+              and "ATTENTION note" in fu(r, s) and not HM.clear_safe(str(r), HM.load_state(s), s, {}, ""))
+        r, s = proj(now_="Task      x\nLeft      BE docs\nLeft      FE badge"); F.cli(r, s, "left-done", "#" + HM.left_id("BE docs", s), "--trace", "page is live"); lr5 = HM.load_state(s).get("last_resolved") or {}
+        u5 = subprocess.run(lr5.get("unresolve") or ["false"], cwd=str(r), capture_output=True, text=True, env=dict(os.environ))
+        check("V5: left-done leaves the band's Undo; it puts the line back and is spent", lr5.get("text") == "Left: BE docs" and u5.returncode == 0 and fields(r, s, "Left") == ["FE badge", "BE docs"] and "last_resolved" not in HM.load_state(s)
+              and "left restored by hand: BE docs" in HM.sess_read(str(r), s)["Journal"] and F.cli(r, s, "left-done", "--undo", "#" + HM.left_id("BE docs", s)).returncode == 3)
+        check("V6: `the user call site` is an open item; an owner's decision or approval, `your approval` are decisions", [HM.need_kind(f"1. [ ] 01-01 10:00 · {x}") for x in ("fix the user call site", "owner ok to ship", "owner decision: cap?", "needs your approval")] == ["open item", "open item", "owner decision", "owner decision"])
+        r, s = proj(now_="Task      x\nLeft      wire the long badge that\n          wraps onto a second line\nLeft      FE badge")
+        o7 = F.cli(r, s, "left-done", "#" + HM.left_id("wire the long badge that", s), "--trace", "badge done"); l7 = fields(r, s, "Left"); F.cli(r, s, "left-done", "--undo", "#" + HM.left_id("wire the long badge that", s))
+        raw7 = HM.now_raw(Now(r, s))["Left"]
+        check("V7/W3: left-done takes a wrapped Left line with the line that continues it; its undo brings both back, the continuation unlabelled at its indent, as it was",
+              o7.returncode == 0 and l7 == ["FE badge"] and raw7 == ["Left      FE badge", "Left      wire the long badge that", "          wraps onto a second line"])
+        r, s = proj(now_="Task      x\n" + "".join(f"Left      old item {i}\n" for i in range(1, 8)), needs=[f"{i}. [ ] {stamp(1)} · older note {i} #00a{i} (s:@me p:x)" for i in range(1, 5)], spawns_since_receipt=1)
+        o7b = F.cli(r, s, "receipt", stdin=RC("other work")).stdout
+        check("W2: the items this receipt moved to Needs you come first in their group, before older ones", ") Needs you · old item 6 → `" in o7b and ") Needs you · old item 7 → `" in o7b and o7b.count(") Needs you · ") == 3 and "older note 1 →" in o7b and "older note 2" not in o7b and "+5 more" in o7b)
+        t8 = time.mktime(time.strptime("2027-03-10 12:00", "%Y-%m-%d %H:%M")); t8b = time.mktime(time.strptime("2028-03-02 12:00", "%Y-%m-%d %H:%M"))
+        check("V8: a 02-29 stamp in a year with no leap day is the latest leap year's: old; in a leap year two days later it is fresh", HM.need_old("1. [ ] 02-29 10:00 · x", 7, t8) and not HM.need_old("1. [ ] 02-29 10:00 · x", 7, t8b))
+        check("V9: a short clipped text stands for no longer one; a long clipped one still does", not HM.item_same("fix the …", "fix the cap in the export") and HM.item_same("owner decision: " + "a-b " * 10 + "…", "owner decision: " + "a-b " * 30 + "end?"))
+        r, s = proj(now_="Task      x\nLeft      step two\nLeft      step three\nLeft      BE docs", plan=PL(P8), plan_open=True, needs=["1. [ ] " + stamp(1) + " · a note #00a1 (s:@me p:x)"])
+        check("V10: the clear hint's count and the saved list skip task-list steps alike", HM.saved_open_count(str(r), s) == 2 == len([x for x in HM.settle_rows(str(r), HM.load_state(s), s) if x[0] != "fail"]))
+        check("V11: the changelog says what `memo.py saved` lists", "`memo.py saved` lists this session's open items and the untagged ones" in (HOOK.parent.parent.parent.parent / "CHANGELOG.md").read_text())
+        r, s = proj(now_="Task      x"); held, seen = [], []
+        real_lock, real_tree = HM.memo_lock, HM.git_tree
+        class _L:
+            def __init__(self, c): self.c = c
+            def __enter__(self): held.append(1); return self.c.__enter__()
+            def __exit__(self, *a): held.pop(); return self.c.__exit__(*a)
+        HM.memo_lock = lambda *a, **k: _L(real_lock(*a, **k)); HM.git_tree = lambda cwd: (seen.append(len(held)), ["Tree      clean"])[1]
+        try:
+            HM.plan({"session_id": s, "cwd": str(r), "tool_name": UP, "tool_input": items(("a", "in_progress"), ("b", "pending")), "tool_response": ""})
+        finally:
+            HM.memo_lock, HM.git_tree = real_lock, real_tree
+        check("V12: a task-list call reads the Tree once, before any memo lock", seen == [0] and "Tree      clean" in Now(r, s))
+
+        # X1–X6: the final approval of 2026-12-21
+        L = lambda r, s: fields(r, s, "Left") + fields(r, s, "Next")
+        r, s = proj(now_="Task      none — between tasks\nLeft      BE docs\nLeft      ship the site")
+        tool(r, s, UP, items(("fix cap", "in_progress"), ("BE docs", "pending"), ("ship the site", "pending"))); in1 = L(r, s)
+        tool(r, s, UP, items(("new task a", "in_progress"), ("new task b", "pending"))); in2 = L(r, s)
+        tool(r, s, UP, items(("new task a", "completed"), ("new task b", "completed")))
+        check("X1: a list that took in the memo's own Left lines and is replaced with them unfinished gives them back; the next list's close keeps them",
+              set(in1) == {"BE docs", "ship the site"} and {"BE docs", "ship the site"} <= set(in2) and fields(r, s, "Left") == ["BE docs", "ship the site"] and "plan_absorbed" not in HM.load_state(s))
+        r, s = proj(now_="Task      x\nLeft      BE docs")
+        tool(r, s, UP, items(("BE docs", "in_progress"), ("ship", "pending"))); tool(r, s, UP, items(("BE docs", "completed"), ("ship", "completed")))
+        check("X1: ... a step the list completed is done: its line leaves", "BE docs" not in L(r, s))
+        r, s = proj(now_="Task      none — between tasks\nLeft      BE docs\nLeft      FE badge", spawns_since_receipt=1)
+        tool(r, s, UP, items(("fix cap", "in_progress"), ("BE docs", "pending"))); tool(r, s, UP, items(("other", "in_progress"), ("more", "pending")))
+        F.cli(r, s, "receipt", stdin=RC("other work"))
+        r2, s2 = proj(now_="Task      none — between tasks\nLeft      BE docs", spawns_since_receipt=1)
+        tool(r2, s2, UP, items(("fix cap", "in_progress"), ("BE docs", "pending"))); F.cli(r2, s2, "receipt", stdin=RC("fixed the cap")); tool(r2, s2, "mcp__ccd_turn__wrap_up", {"summary": "x"})
+        check("X2b: at a receipt after the list was replaced, and at a wrap_up, the memo's own unfinished line stays (never stripped as the old list's)",
+              "BE docs" in fields(r, s, "Left") and "FE badge" in fields(r, s, "Left") and "BE docs" in fields(r2, s2, "Left") and need(r).strip() == "")
+        r, s = proj(now_="Task      none — between tasks"); tool(r, s, UP, items(("read it", "completed"), ("write it", "in_progress"), ("ship it", "pending")))
+        F.cli(r, s, "receipt", stdin="🧾 **0 Agents · 0 Tokens · $0.00** vs Opus 5.5\n- `done` → read it\n- `open` → none\n- `next` → none\n"); tool(r, s, "mcp__ccd_turn__wrap_up", {"summary": "x"}); g3 = ge(r, s)
+        check("X3: receipt `open → none`, then wrap_up with 2 steps open: they stay as Left lines, count as saved and the guide names them, never `nothing open`",
+              fields(r, s, "Left") == ["write it", "ship it"] and HM.saved_open_count(str(r), s) == 2 and g3["next"]["text"] == "no decision open — left from the memo: write it")
+        r, s = proj(needs=["1. [ ] " + stamp(20) + " · Fix B unit #00a1 (s:nofile04 p:x)", "2. [ ] " + stamp(3) + " · fresh one #00a2 (s:nofile05 p:x)"])
+        check("X4: an item of a session with no file, past 14 days, is nobody's: old (re-check item), in `saved`, settled with no --force; a younger one stays another session's",
+              "Fix B unit" in (ge(r, s).get("old:1") or {}).get("fill", "") and "Fix B unit" in F.cli(r, s, "saved").stdout and "fresh one" not in F.cli(r, s, "saved").stdout
+              and F.cli(r, s, "resolve", "#00a1", "shipped").returncode == 0 and F.cli(r, s, "resolve", "#00a2", "x").returncode == 5)
+        r, s = proj(rows=[dict(V(1, "FAIL"), ts=now - 5000, agent_id=None), dict(V(2, "FAIL", topic="Tax"), ts=now - 4000)])
+        check("X6: an earlier-task FAIL row with no agent id is in the oldfail item with a command that settles it (its stamp, Z2), never `<id>`", "oldfail:2" in ge(r, s) and "<id>" not in ge(r, s)["oldfail:2"]["fill"] and f"--resolve ts{now - 5000}" in ge(r, s)["oldfail:2"]["fill"])
+
+        # Z1–Z2: the second approval
+        r, s = proj(now_="Task      none — between tasks"); tool(r, s, UP, items(("read it", "completed"), ("write it", "in_progress"), ("ship it", "pending")))
+        F.cli(r, s, "receipt", stdin=RC("read it")); tool(r, s, "mcp__ccd_turn__wrap_up", {"summary": "x"}); z0 = HM.saved_open_count(str(r), s)
+        tool(r, s, UP, items(("new a", "in_progress"), ("new b", "pending"))); z1 = (fields(r, s, "Left"), HM.saved_open_count(str(r), s))
+        tool(r, s, UP, items(("new a", "completed"), ("new b", "completed")))
+        check("Z1: the Left lines a wrap_up left (its open steps) stay through the next task's list and its close: saved 2, 2, 2",
+              z0 == 2 and z1 == (["write it", "ship it"], 2) and fields(r, s, "Left") == ["write it", "ship it"] and HM.saved_open_count(str(r), s) == 2)
+        tool(r, s, UP, items(("write it", "in_progress"), ("x", "pending"))); tool(r, s, UP, items(("write it", "completed"), ("x", "completed")))
+        check("Z1: ... until its step is completed in a later list: then it leaves with an archive line", fields(r, s, "Left") == ["ship it"] and "- Left write it · done: task-list step `write it` completed, ticked" in HM.archive_path(str(r)).read_text())
+        z2 = dict(V(1, "FAIL", topic="cap"), ts=now - 5000); z2.pop("agent_id"); r, s = proj(rows=[z2]); ref = f"ts{z2['ts']}"
+        g2 = ge(r, s).get("oldfail:1") or {}; blocked = not HM.clear_safe(str(r), HM.load_state(s), s, {}, ""); listed2 = ref in fu(r, s)
+        rz = script("status.py", r, "--resolve", ref, "--session", s, "--trace", "re-checked: ok").returncode
+        r2, s2 = proj(rows=[dict(z2)]); rz2 = script("status.py", r2, "--resolve", "cap", "--session", s2, "--trace", "re-checked: ok").returncode
+        check("Z2: a FAIL row with no agent id is named by its stamp everywhere (guide, status), settles by it or by its topic, and then no longer blocks the clear hint",
+              f"--resolve {ref} --session {s}" in g2.get("fill", "") and listed2 and blocked and (rz, rz2) == (0, 0) and HM.clear_safe(str(r), HM.load_state(s), s, {}, "") and "oldfail:1" not in ge(r, s))
+
+        # MN: /abofles:memo goes through now_guard
+        r, s = proj(now_="Task      x\nLeft      BE docs\nLeft      FE badge\nNext      ship it")
+        m1 = F.cli(r, s, "now", stdin="Task      y\nLeft      FE badge\n"); l1 = L(r, s)
+        bid, sid_ = HM.left_id("BE docs", s), HM.left_id("ship it", s)
+        bad = [F.cli(r, s, "now", *a, stdin="Task      y\n").returncode for a in (("--done", f"#{bid}"), ("--done", "#0000", "--trace", "x"), ("--done", "3", "--trace", "x"))]
+        m2 = F.cli(r, s, "now", "--done", f"#{bid},#{sid_}", "--trace", "docs live, site shipped", stdin="Task      z\nLeft      FE badge\n")
+        check("MN: `memo.py now` keeps the Left / Next lines its text leaves out and names them; --done settles them with evidence (archived, Journal); no evidence, an unknown id or a number is refused, nothing written",
+              m1.returncode == 0 and set(l1) == {"FE badge", "BE docs", "ship it"} and f"#{bid} BE docs" in m1.stdout and "--done" in m1.stdout and bad == [2, 1, 2]
+              and m2.returncode == 0 and L(r, s) == ["FE badge"] and "kept" not in m2.stdout and "- Left ship it · done: docs live, site shipped" in HM.archive_path(str(r)).read_text()
+              and "left done by hand: BE docs; ship it · docs live, site shipped" in HM.sess_read(str(r), s)["Journal"] and fields(r, s, "Task") == ["z"])
+
+        # P1–P4: receipt proposals and owned Next lines
+        r, s = proj(now_="Task      cap")
+        for d, n in (("wrote the cap", "run the tests"), ("ran the tests, all green", "write the docs"), ("wrote the docs", "ship 2.20"), ("shipped 2.20", "none")):
+            F.cli(r, s, "receipt", stdin=RC(d, "none", n))
+        g1 = ge(r, s).get("next", {}).get("text", "")
+        check("P1: each receipt's `next` replaces the last one's (a proposal); after `next → none` the guide names none of the finished ones", HM.now_kept_lines(Now(r, s)) == [] and not any(x in g1 for x in ("run the tests", "write the docs", "ship 2.20")) and F.cli(r, s, "saved").stdout.startswith("abofles: nothing open is saved"))
+        r, s = proj(now_="Task      cap\nLeft      BE docs\nNext      run tests by hand"); F.cli(r, s, "receipt", stdin=RC("cap in", "none", "ship it"))
+        o3 = F.cli(r, s, "saved").stdout; l3 = fields(r, s, "Left"); x3 = F.cli(r, s, "left-done", "#" + HM.left_id("run tests by hand", s), "--trace", "tests ran green")
+        check("P2: a Next line the memo owns is not replaced by a receipt: it moves to Left, shows in `saved`, and left-done settles it", fields(r, s, "Next") == ["ship it"] and "run tests by hand" in l3
+              and "run tests by hand" in o3 and x3.returncode == 0 and fields(r, s, "Left") == ["BE docs"])
+        r, s = proj(now_="Task      cap\nNext      hand next"); F.cli(r, s, "now", stdin="Task      cap\nLeft      a\nNext      hand next\n"); hn = HM.left_id("hand next", s)
+        o3b = F.cli(r, s, "saved").stdout; x3b = F.cli(r, s, "left-done", f"#{hn}", "--trace", "done by hand")
+        check("P3: an owned Next line is listed by `saved` and the receipt note, and left-done takes its id", f"Next #{hn} · hand next" in o3b and x3b.returncode == 0 and fields(r, s, "Next") == [])
+        r, s = proj(now_="Task      x\nLeft      BE docs"); tool(r, s, UP, items(("BE docs", "in_progress"), ("ship", "pending"))); tool(r, s, UP, items(("BE docs", "completed"), ("ship", "completed")))
+        check("P4: a completed step archives its owned line with the step and its tick time", re.search(r"- Left BE docs · done: task-list step `BE docs` completed, ticked \d\d-\d\d \d\d:\d\d \(s:", HM.archive_path(str(r)).read_text()) is not None)
+
+        # P5–P11: what is a proposal and what is the memo's own (the approver's four findings, and what the re-check found)
+        r, s = proj(now_="Task      cap"); F.cli(r, s, "receipt", stdin=RC("the cap", "none", "ask the owner about tax")); p5a = HM.load_state(s).get("next_proposed")
+        F.cli(r, s, "now", stdin="Task      cap\nLeft      BE docs\nNext      ask the owner about tax\n"); p5b = HM.load_state(s).get("next_proposed"); F.cli(r, s, "receipt", stdin=RC("small fix", "none", "none"))
+        check("P5: a Next line `memo.py now` writes is the memo's own, also in a receipt's words: it leaves next_proposed, and the next receipt moves it to Left instead of dropping it",
+              p5a == ["ask the owner about tax"] and p5b == [] and fields(r, s, "Left") == ["BE docs", "ask the owner about tax"] and "ask the owner about tax" in F.cli(r, s, "saved").stdout)
+        C6 = "7. Pending Tasks:\n   - finish the cap\n\n8. Current Work:\n   Working on the cap.\n\n9. Optional Next Step:\n   Run tests again.\n"
+        r, s = proj(now_="Task      cap\nNext      run the tests", next_proposed=["run the tests"]); HM.memo_apply(str(r), "postcompact", s, parsed=HM.parse_compact_summary(C6)); p6 = HM.load_state(s).get("next_proposed")
+        F.cli(r, s, "receipt", stdin=RC("finished the cap, ran tests again", "none", "ship it")); l6 = fields(r, s, "Left"); F.cli(r, s, "receipt", stdin=RC("shipped it", "none", "none"))
+        r2, s2 = proj(now_="Task      cap\nNext      Run tests again."); HM.memo_apply(str(r2), "postcompact", s2, parsed=HM.parse_compact_summary(C6)); p6b = HM.load_state(s2).get("next_proposed"); F.cli(r2, s2, "receipt", stdin=RC("other work", "none", "none"))
+        check("P6: the Next a compact summary gives is a proposal, as a receipt's: recorded, and the next receipt replaces it (no Left line of it); a Next the memo owned in the same words stays its own",
+              p6 == ["Run tests again."] and l6 == ["finish the cap"] and HM.now_kept_lines(Now(r, s)) == [("Left", "finish the cap")] and p6b == [] and "Run tests again." in fields(r2, s2, "Left"))
+        O7 = "Task      none — between tasks\nDone      wrote the cap\nNext      run the tests"; k7 = []
+        for mark in (" · from receipt", " · before compact", " · from compact"):
+            r, s = proj(now_=O7, mark=mark, next_proposed=None); F.cli(r, s, "receipt", stdin=RC("ran the tests, all green", "none", "write the docs")); a7 = HM.now_kept_lines(Now(r, s))
+            F.cli(r, s, "receipt", stdin=RC("wrote the docs", "none", "none")); k7.append((a7, HM.now_kept_lines(Now(r, s)), F.cli(r, s, "saved").stdout.startswith("abofles: nothing open is saved")))
+        r, s = proj(now_=O7, mark="", next_proposed=None); F.cli(r, s, "receipt", stdin=RC("ran the tests", "none", "write the docs"))
+        check("P7: a state from before next_proposed (2.19.0): the Next of a Now a receipt or a compact wrote is a proposal the next receipt replaces, never a Left line; a hand-written Now's Next stays the memo's own",
+              k7 == [([("Next", "write the docs")], [], True)] * 3 and fields(r, s, "Left") == ["run the tests"] and fields(r, s, "Next") == ["write the docs"])
+        r, s = proj(now_=O7, next_proposed=None); tool(r, s, UP, items(("write the docs", "in_progress"), ("ship", "pending"))); p7 = HM.load_state(s).get("next_proposed")
+        tool(r, s, UP, items(("write the docs", "completed"), ("ship", "completed"))); F.cli(r, s, "receipt", stdin=RC("docs written, shipped", "none", "none"))
+        J7 = [f"- {stamp(0)} · 1 Agent · 1K Tokens · done: wrote the cap · next: run the tests"]
+        r2, s2 = proj(now_="Task      step 2 of 3 — write it\nNext      test it\nNext      run the tests\nNext      ask the owner about tax", mark=" · from task list", journal=J7, next_proposed=None, plan=PL(P7), plan_open=True)
+        n7 = HM.saved_open_count(str(r2), s2); F.cli(r2, s2, "receipt", stdin=RC("wrote it", "none", "none")); k7b = [t for _, t in HM.now_kept_lines(Now(r2, s2))]
+        check("P7: ... a task list's first call names them in the state before its write replaces the mark; under a list's Now the ones the Journal's last receipt gave are the proposals, a hand-written one stays",
+              p7 == ["run the tests"] and HM.now_kept_lines(Now(r, s)) == [] and n7 == 1 and "run the tests" not in k7b and "ask the owner about tax" in k7b and "test it" in k7b)
+        W8 = ["Left      wire the long badge that", "          wraps onto a second line", "Left      FE badge"]
+        r, s = proj(now_="Task      x\n" + "\n".join(W8)); F.cli(r, s, "receipt", stdin=RC("other work", "none", "none")); raw8 = [HM.now_raw(Now(r, s))["Left"]]
+        tool(r, s, UP, items(("step a", "in_progress"), ("step b", "pending"))); raw8.append(HM.now_raw(Now(r, s))["Left"]); tool(r, s, UP, items(("step a", "completed"), ("step b", "completed"))); raw8.append(HM.now_raw(Now(r, s))["Left"])
+        HM.memo_apply(str(r), "postcompact", s, parsed=HM.parse_compact_summary(C6)); raw8.append(HM.now_raw(Now(r, s))["Left"][1:]); n8 = len(HM.settle_rows(str(r), HM.load_state(s), s))
+        x8 = F.cli(r, s, "left-done", "#" + HM.left_id("FE badge", s), "--trace", "badge is in"); raw8.append(HM.now_raw(Now(r, s))["Left"][1:] + W8[2:]); F.cli(r, s, "left-done", "#" + HM.left_id("wire the long badge that", s), "--trace", "badge wired")
+        r2, s2 = proj(now_="Task      x\n" + "".join(f"Left      old item {i}\n" for i in range(1, 6)) + "Left      a sixth line that\n          wraps too"); F.cli(r2, s2, "receipt", stdin=RC("other work", "none", "none"))
+        r3, s3 = proj(now_="Task      x\n" + "\n".join(W8)); F.cli(r3, s3, "receipt", stdin=RC("other work", "wire the long badge that", "none")); F.cli(r3, s3, "receipt", stdin=RC("more work", "wire the long badge, all of it", "none"))
+        check("P8: a receipt, a task list, its end, a compact and a left-done of another line keep the line that continues a Left line under it, unlabelled (one item: left-done takes both); past the limit the wrapped line is one Needs-you item",
+              raw8 == [W8] * 5 and x8.returncode == 0 and fields(r, s, "Left") == ["finish the cap"] and fields(r2, s2, "Left") == [f"old item {i}" for i in range(1, 6)] and "a sixth line that wraps too" in need(r2))
+        check("P8: ... also when the receipt's own open item says that Left line again, word for word or in other words", HM.now_raw(Now(r3, s3))["Left"] == ["Left      wire the long badge, all of it", "Left      FE badge"] + W8[:2])
+        r, s = proj(now_="Task      cap\nNext      ask the owner about tax"); F.cli(r, s, "receipt", stdin=RC("the cap", "none", "ask the owner about tax")); p9 = HM.load_state(s).get("next_proposed"); F.cli(r, s, "receipt", stdin=RC("a fix", "none", "none"))
+        check("P9: a receipt that names the memo's own Next line as its `next` makes it no proposal: the receipt after it moves it to Left", p9 == [] and fields(r, s, "Left") == ["ask the owner about tax"])
+        r, s = proj(now_="Task      cap"); F.cli(r, s, "receipt", stdin=RC("the cap", "none", "write the docs")); tool(r, s, UP, items(("write the docs", "in_progress"), ("ship", "pending"))); tool(r, s, WR, {"summary": "x"})
+        p10 = HM.load_state(s).get("next_proposed"); F.cli(r, s, "receipt", stdin=RC("other work", "none", "none"))
+        check("P10: an open step a wrapped list leaves is the memo's own line, also one a receipt had proposed before the list took it in: the next receipt keeps both", p10 == [] and {"write the docs", "ship"} <= {t for _, t in HM.now_kept_lines(Now(r, s))})
+        W11 = ["Left      BE docs", "          with the examples"]; raw11 = []; b11 = None
+        r, s = proj(now_="Task      x\n" + "\n".join(W11) + "\nLeft      FE badge"); b11 = HM.left_id("BE docs", s)
+        for its in ((("fix cap", "in_progress"), ("ship", "pending"), ("BE docs", "pending")), (("fix cap", "completed"), ("ship", "in_progress"), ("BE docs", "pending")),
+                    (("fix cap", "completed"), ("ship", "completed"), ("BE docs", "in_progress")), (("other a", "in_progress"), ("other b", "pending")), (("BE docs", "in_progress"), ("other b", "pending"))):
+            tool(r, s, UP, items(*its)); raw11.append(HM.now_raw(Now(r, s))["Left"][:2])
+        tool(r, s, WR, {"recap": "r"}); raw11.append(HM.now_raw(Now(r, s))["Left"][:2]); c11 = Now(r, s).count("BE docs")
+        tool(r, s, UP, items(("BE docs", "completed"), ("other b", "completed"))); l11 = fields(r, s, "Left"); a11 = HM.archive_path(str(r)).read_text()
+        u11 = F.cli(r, s, "left-done", "--undo", f"#{b11}")
+        check("P11: a task list that takes in a wrapped Left line keeps it whole and in its place — a later step, the next one, the one in work, the list replaced, wrapped; its step completed, both lines are archived together, and the undo brings both back",
+              raw11 == [W11] * 6 and c11 == 1 and l11 == ["FE badge"] and a11.count("- Left BE docs · done: task-list step `BE docs` completed") == 1 and a11.count("- Left with the examples · done:") == 1
+              and re.search(r"- Left with the examples · done: task-list step `BE docs` completed, ticked [^·]+ · with left #" + b11 + r"/10 \(s:", a11) is not None
+              and u11.returncode == 0 and HM.now_raw(Now(r, s))["Left"] == ["Left      FE badge"] + W11)
+        r, s = proj(now_="Task      x\n" + "\n".join(W11) + "\nLeft      FE badge"); o12 = F.cli(r, s, "saved").stdout; n12 = F.cli(r, s, "receipt", stdin=RC("other work", "none", "none")).stdout
+        k12 = HM.saved_open_count(str(r), s); m12 = F.cli(r, s, "now", stdin="Task      y\nLeft      FE badge\n").stdout; row12 = f"Left #{HM.left_id('BE docs', s)} · BE docs with the examples"
+        check("P12: a wrapped Left line is one saved item under its head line's id: `memo.py saved`, the receipt note and the clear hint's count name it once, and a `memo.py now` that leaves it out keeps it as one line",
+              "2 open items are saved" in o12 and row12 in o12 and o12.count("with the examples") == 1 and row12 in n12 and n12.count(") Left #") == 2 and k12 == 2
+              and "kept 1 line this Now left out" in m12 and HM.now_raw(Now(r, s))["Left"] == ["Left      FE badge"] + W11
+              and [x for x in HM.now_open_work(s[:8], Now(r, s))] == ["FE badge", "BE docs with the examples"])
+        check("P12: ... under a bare `Left` label or a `none` line every line is an item of its own", HM.left_items("Left\n          item one\n          item two\nLeft      none\n          a stray line\nLeft      head\n          tail")
+              == [("item one", []), ("item two", []), ("a stray line", []), ("head", ["tail"])])
+        N14 = "Task      none — between tasks\n" + "\n".join(W11) + "\nLeft      FE badge"; v14 = []
+        view = lambda r, s: (lambda p: (p["now"], p["next"], p["left"], HM.saved_open_count(str(r), s), [x[1].split(" · ")[0] for x in HM.settle_rows(str(r), HM.load_state(s), s)]))(HM.pane_resume(str(r), s))
+        r, s = proj(now_=N14); v14.append(view(r, s)); g14 = ge(r, s)["next"]["text"]; b11 = HM.left_id("BE docs", s); f11 = HM.left_id("FE badge", s); rows14 = [f"Left #{b11}", f"Left #{f11}"]
+        for its in ((("fix", "in_progress"), ("BE docs", "pending"), ("ship", "pending")), (("fix", "completed"), ("BE docs", "in_progress"), ("ship", "pending")), (("fix", "in_progress"), ("ship", "pending"), ("BE docs", "pending"))):
+            tool(r, s, UP, items(*its)); v14.append(view(r, s))
+        blk14 = [l for l in HM.resume_block(str(r), session_id=s).splitlines() if "BE docs" in l]
+        check("P14: the Resume card, the resume block and the guide show a wrapped Left line as one text, and a Left line the open list shows as its step (the next one, the one in work) only there",
+              [x[:3] for x in v14] == [(["none — between tasks"], [], ["BE docs with the examples", "FE badge"]), (["step 1 of 3 — fix"], ["BE docs"], ["FE badge", "ship"]),
+                                       (["step 2 of 3 — BE docs"], ["ship"], ["FE badge"]), (["step 1 of 3 — fix"], ["ship"], ["BE docs with the examples", "FE badge"])]
+              and g14 == "no decision open — left from the memo: BE docs with the examples" and blk14 == ["  - BE docs with the examples"])
+        r2, s2 = proj(now_="Task      cap\nLeft      a\nLeft      a\nNext      b\nNext      b"); v14b = view(r2, s2)
+        check("P15: the saved count and the saved list agree in every list position: a line under Left and under Next (the step a list took in) is one item, under one id; so is a line written twice",
+              [x[3:] for x in v14] == [(2, rows14)] * 4 and v14b[3:] == (2, [f"Left #{HM.left_id('a', s2)}", f"Next #{HM.left_id('b', s2)}"]))
+        J13 = [f"- {stamp(0)} · 1 Agent · 1K Tokens · done: the cap · next: ask the owner about tax"]
+        r, s = proj(now_="Task      cap\nLeft      BE docs\nNext      ask the owner about tax\nNext      call the bank", mark=" · from memo agent", journal=J13, next_proposed=None)
+        k13 = HM.saved_open_count(str(r), s); F.cli(r, s, "receipt", stdin=RC("small fix", "none", "none"))
+        check("P13: a 2.19.0 Now the memo agent wrote: the Next the Journal's last receipt gave is a proposal the next receipt replaces; any other Next there stays the memo's own",
+              k13 == 2 and fields(r, s, "Left") == ["BE docs", "call the bank"] and "ask the owner about tax" not in Now(r, s))
+
+        # The one order: the open list's step, the memo's Next, its Left; the resume block names the same
+        N = "Task      none — between tasks\nLeft      BE docs\n"; r, s = proj(now_=N + "Next      ship it"); r2, s2 = proj(now_=N); r3, s3 = proj(now_=N + "Next      ship it", plan=PL(P7), plan_open=True); HM.memo_apply(str(r3), "plan_now", s3, items=PL(P7)["items"])
+        blk = lambda r, s: HM.resume_block(str(r), session_id=s)
+        check("ORDER: the guide names the list's step, else the memo's Next, else its Left; the resume block says the same", ge(r, s)["next"]["text"] == "nothing open — next from the memo: ship it" and "- `next` → ship it" in blk(r, s)
+              and ge(r2, s2)["next"]["text"] == "no decision open — left from the memo: BE docs" and "- `next`" not in blk(r2, s2) and "- `left` → BE docs" in blk(r2, s2)
+              and ge(r3, s3)["next"]["text"] == "no decision open — in work: step 2 of 3: write it" and "- `now` → step 2 of 3 — write it" in blk(r3, s3))
+    finally:
+        os.environ.pop("ABOFLES_CLAUDE_HOME", None)
+        if saved_home is not None:
+            os.environ["ABOFLES_CLAUDE_HOME"] = saved_home
+        F.close()
+
+
+def now_property_tests(check, runs=300, seed=20261221):
+    """The Now's one rule (now_guard), as a property: seeded random runs of task lists (new, reworded, advanced, completed), receipts, wrap_up,
+    compacts, left-done, resolve and `memo.py now` on a Now with Left and Next lines. After every step each line the memo owned is still in Left, Next, Needs you
+    or the open list, or left with an archive line (its step completed, or evidence) — a Next line `memo.py now` wrote in a receipt's words and one a receipt
+    said again too; no `next` a receipt or a compact proposed outlives the receipt after it, as Next or as Left (one run in four starts from a 2.19.0 state:
+    no next_proposed, the Now's Next the old receipt's, under each mark a 2.19.0 Now can have); and the line that continues a Left line stays under it, unlabelled, while that
+    line is in Left — a list that takes the line in too — and is never a saved item of its own; what the resume card shows under Left is not under Next too, and one text is one saved item."""
+    import random
+    F = _MemoFixture("nowprop"); HM = F.HM
+    saved_home = os.environ.get("ABOFLES_CLAUDE_HOME"); nopane = Path(F.hh, "nopane"); nopane.mkdir(); os.environ["ABOFLES_CLAUDE_HOME"] = str(nopane)
+    bad, t0, steps_run = [], time.time(), 0
+    HM.git_tree = lambda cwd: []  # no repository here: the Tree is not what this checks, and a git call per list write would cost seconds
+    try:
+        HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
+        rnd = random.Random(seed)
+        WORDS = ["BE docs", "ship the site", "FE badge", "cap tests", "fee rule", "refund rounding", "tax table", "export column"]
+        for run_ in range(runs):
+            r = F.mkroot(["Memo agent = off"], git=False); s = f"p{run_:07d}-1111-2222-3333-444444444444"; now = int(time.time())
+            legacy = run_ % 4 == 3  # a 2.19.0 state: no next_proposed, and the Next of the Now a receipt or a compact wrote is that one's proposal
+            F.mkstate(s, r, cwd=str(r), started=now - 900, first_started=now - 900, task_started=now - 600, turn_ts=now - 60, gate="auto", session_role="main", sub_route=None, **({} if legacy else {"next_proposed": []}))
+            left = sorted(rnd.sample(WORDS, 3)); cont = f"more of {left[0]}"; joined = True  # joined: the continuation's head line has been a Left line of the memo's all along
+            own = set(left[:2]) | {cont} | (set() if legacy else {left[2]})
+            mark = (" · from receipt", " · before compact", " · from compact", " · from memo agent")[run_ // 4 % 4] if legacy else " · from receipt"
+            F.put_sess(r, s, now="Written   " + time.strftime("%Y-%m-%d %H:%M") + mark + f"\nTask      x\nLeft      {left[0]}\n          {cont}\nLeft      {left[1]}\nNext      {left[2]}",
+                       journal=[f"- {time.strftime('%m-%d %H:%M')} · 1 Agent · done: x · next: {left[2]}"] if legacy else ())  # the old receipt that gave that Next
+            HM.ledger_path(s).write_text("")
+            plan_items, trail, proposals = [], [], ([left[2]] if legacy else [])
+            kept_now = lambda: HM.now_kept_lines(HM.sess_read(str(r), s)["Now"])
+            def tool(name, ti):
+                HM.plan({"session_id": s, "cwd": str(r), "tool_name": name, "tool_input": ti, "tool_response": ""})
+            for _ in range(rnd.randint(4, 9)):
+                op = rnd.choice(["new", "reword", "advance", "complete", "receipt", "wrap", "compact", "left_done", "resolve", "memo_now", "precompact", "rewrite_now"])
+                if op == "new" or (op in ("reword", "advance", "complete") and not plan_items):
+                    pool = [w for w in WORDS] + [f"step {c}" for c in "abcdef"]
+                    plan_items = [{"content": c, "status": "pending"} for c in rnd.sample(pool, rnd.randint(2, 4))]
+                    plan_items[0]["status"] = "in_progress"
+                    tool("mcp__ccd_turn__update_plan", {"items": plan_items}); op = "new"
+                elif op == "reword":
+                    i = rnd.randrange(len(plan_items)); plan_items = [dict(x) for x in plan_items]; plan_items[i]["content"] = plan_items[i]["content"] + " v2"
+                    tool("mcp__ccd_turn__update_plan", {"items": plan_items})
+                elif op == "advance":
+                    tool("mcp__ccd_turn__update_plan", {"advance": True}); plan_items = (HM.load_state(s).get("plan") or {}).get("items") or []
+                elif op == "complete":
+                    plan_items = [dict(x, status="completed") for x in plan_items]; tool("mcp__ccd_turn__update_plan", {"items": plan_items})
+                elif op == "wrap":
+                    tool("mcp__ccd_turn__wrap_up", {"summary": "x"})
+                    own |= {x["content"] for x in plan_items if x["status"] != "completed"} & {t for _, t in kept_now()}  # a wrapped list's open steps are left work, a step a receipt had proposed too (once the Now holds them: a hand-written Now newer than the last receipt is not rewritten by a list)
+                elif op == "receipt":
+                    mine = sorted(t for _, t in kept_now() if t in own and t != cont)
+                    opens = rnd.sample(["owner decision: tax per unit?", "fix the fee rule", "none"], 1); nx_ = rnd.choice([f"next step {len(proposals)}", "none"] + ([rnd.choice(mine)] if mine else []))  # also: the receipt says an owned line again
+                    HM.journal_keep(str(r), s, HM.parse_receipt(f"🧾 **1 Agent · 1 u** vs Opus 5.5\n- `done` → {rnd.choice(WORDS)} done\n- `open` → {opens[0]}\n- `next` → {nx_}"))
+                    own |= {o for o in opens if o != "none"}
+                    proposals.append(nx_ if nx_ != "none" else None)
+                elif op in ("precompact", "rewrite_now"):  # both act on a Now older than the last receipt or 10 min
+                    sp_ = HM.session_memo_path(str(r), s)
+                    if sp_.exists():
+                        sp_.write_text(re.sub(r"Written   \d{4}-\d\d-\d\d \d\d:\d\d", "Written   2020-01-01 00:00", sp_.read_text()))
+                    if op == "precompact":
+                        HM.precompact({"session_id": s, "cwd": str(r)})
+                    else:
+                        own |= {"rewritten left"} if HM.memo_apply(str(r), "rewrite_now", s, target=s, text="Task      rewritten\nLeft      rewritten left\n", curator=True) else set()
+                elif op == "compact":
+                    summ = rnd.choice(["7. Pending Tasks:\n   - None\n8. Current Work:\n   Shipped it.\n9. Optional Next Step:\n   - None\n",
+                                       "7. Pending Tasks:\n   - compact item one\n8. Current Work:\n   Working on it.\n", "8. Current Work:\n   Writing it.\n",
+                                       "7. Pending Tasks:\n   - compact item one\n8. Current Work:\n   Working on it.\n9. Optional Next Step:\n   Run tests again.\n"])
+                    HM.memo_apply(str(r), "postcompact", s, parsed=HM.parse_compact_summary(summ)); own |= {"compact item one"} if "compact item" in summ else set()
+                    if ("Next", "Run tests again.") in kept_now() and "Run tests again." not in own:
+                        proposals.append("Run tests again.")  # the summary's guess: a proposal, as a receipt's
+                elif op == "left_done":
+                    ls = HM.now_left(HM.sess_read(str(r), s)["Now"])
+                    if ls:
+                        HM.memo_apply(str(r), "left_done", s, refs=[HM.left_id(rnd.choice(ls), s)], note="evidence")
+                elif op == "memo_now":  # /abofles:memo: a new Now that leaves lines out, sometimes settling one with evidence
+                    kept = kept_now(); tied = joined and ("Left", cont) in kept  # the continuation is written under its head, where the head goes
+                    keep = [x for x in kept if rnd.random() < 0.5 and not (tied and x[1] == cont)]
+                    drop = [x for x in kept if x not in keep and not (tied and x[1] == cont and ("Left", left[0]) in keep)]; done = [HM.left_id(rnd.choice(drop)[1], s)] if drop and rnd.random() < 0.5 else []
+                    HM.memo_apply(str(r), "now", s, text="Task      y\n" + "".join(f"{k:<10}{x}\n" + (f"          {cont}\n" if tied and (k, x) == ("Left", left[0]) else "") for k, x in keep + [("Left", "new memo line")]), guard=True, done=done, note="evidence")
+                    own |= {"new memo line"} | {x for _, x in keep if x not in set(HM.plan_texts(HM.load_state(s)))}  # what `memo.py now` writes is the memo's own, a receipt's proposal too (a list's step stays the list's)
+                elif op == "resolve":
+                    ns = [l for l in HM.memo_read(str(r))["Needs you"].splitlines() if HM.need_open(l)]
+                    if ns:
+                        HM.memo_apply(str(r), "resolve", s, ref="#" + HM.need_id(rnd.choice(ns)), note="evidence")
+                steps_run += 1
+                trail.append(op)
+                nw = HM.sess_read(str(r), s)["Now"]; f = HM.now_fields(nw)
+                have = set(f.get("Left", []) + f.get("Next", []))
+                needs = [HM.need_text(l.split(" → resolved")[0]) for l in HM.memo_read(str(r))["Needs you"].splitlines() if l.strip()]
+                listed = {x.get("content") for x in (HM.load_state(s).get("plan") or {}).get("items") or [] if x.get("status") != "completed"}
+                arch = "".join(p.read_text() for p in HM.memo_dir(str(r)).glob("archive*.md")) if HM.memo_dir(str(r)).exists() else ""
+                if op == "receipt" and plan_items == [] or op == "receipt" and not HM.plan_live(HM.load_state(s).get("plan")):
+                    stale = {p for p in proposals[:-1] if p} - {proposals[-1]} - own
+                    if stale & have:
+                        bad.append((run_, "stale Next kept, as Next or Left: " + str(sorted(stale & have)), list(trail)))
+                    gx = next((i_ for i_ in HM.guide_entries(str(r), HM.load_state(s), s, ctx_state=(None, None)) if i_["id"] == "next"), {})
+                    if any(gx.get("text", "").endswith(": " + p) for p in stale):  # the item it names, whole: `fee rule` is not `fix the fee rule`
+                        bad.append((run_, "guide names a replaced next: " + gx.get("text", ""), list(trail)))
+                for t_ in own:
+                    if t_ not in have and t_ not in listed and not any(HM.item_same(t_, n) or t_ == cont and cont in n for n in needs) and f"- Left {t_} · done:" not in arch:  # (a) and (b) leave an archive line; a wrapped line is one Needs-you item
+                        bad.append((run_, t_, list(trail)))
+                rawl = HM.now_raw(nw).get("Left", [])
+                joined = joined and f"Left      {left[0]}" in rawl  # settled or moved to Needs you: from there the continuation is a line of its own (a list that takes the head in keeps both)
+                if joined and cont in have and rawl[rawl.index(f"Left      {left[0]}") + 1:][:1] != [f"          {cont}"]:
+                    bad.append((run_, "a continuation line split from its Left line: " + " | ".join(rawl), list(trail)))
+                shown, its_ = HM.left_shown(nw), [t for _, t, _ in HM.now_items(nw)]
+                if set(shown) & set(f.get("Next", [])) or joined and cont in shown or len(its_) != len(set(its_)):
+                    bad.append((run_, "shown or saved twice: a Left line also under Next, a continuation as its own row, or one text as two items: " + str(shown), list(trail)))
+                if joined and (cont in its_ or op == "receipt" and any(f"#{HM.left_id(cont, s)} " in t for _, t, _ in HM.settle_rows(str(r), HM.load_state(s), s))):  # what `saved`, the receipt note and the count read
+                    bad.append((run_, "a continuation line listed as a saved item of its own", list(trail)))
+                if bad:
+                    break
+            if bad:
+                break
+    finally:
+        os.environ.pop("ABOFLES_CLAUDE_HOME", None)
+        if saved_home is not None:
+            os.environ["ABOFLES_CLAUDE_HOME"] = saved_home
+        F.close()
+    check(f"NOWPROP: {runs} seeded random runs ({steps_run} steps) of lists, receipts, wrap_up, compacts, left-done, resolve and `memo.py now`: no Left or Next line the memo owned leaves "
+          f"without its step completed, evidence or Needs you, no proposed `next` outlives the receipt after it, no continuation line is split from its Left line or saved on its own (first loss: {bad[0] if bad else None})", not bad)
+    check(f"NOWPROP: ... in under 10 s ({time.time() - t0:.1f} s)", time.time() - t0 < 10)
+
+
 def clear_hint_tests(check):
     """The clear hint (`Clear hint = pane | chat | off`, `Clear hint at = 150`): a receipt that closes its task past the size, with nothing of this
-    session open, gets one line naming /clear (chat: a systemMessage under the reply) or the guide's last item (pane); the user runs it (CH1–CH13)."""
+    session running or unsettled (Left lines and Needs-you items are saved: counted, never a block), gets one line naming /clear (chat: a systemMessage under the reply) or the guide's last item (pane); the user runs it (CH1–CH22)."""
     import contextlib
     F = _MemoFixture("clearhint"); HM = F.HM
     saved_home = os.environ.get("ABOFLES_CLAUDE_HOME")
@@ -5709,7 +6387,7 @@ def clear_hint_tests(check):
               not safe(clean, "Ship it now?") and not safe(clean, "نكمل؟") and not safe(seed(spawns_since_receipt=0, turn_ask=tt)) and not safe(seed(spawns_since_receipt=0, judge_ok=1))
               and safe(clean, "Done."))
 
-        # CH6: the session's open FAIL or ATTENTION, its own owner decision, its Now's Left, an open task list, a receipt not journaled yet
+        # CH6: the session's open FAIL or ATTENTION, an open task list, a receipt not journaled yet block; its owner decision and its Now's Left (saved in the memo) do not
         s6a = seed(spawns_since_receipt=0); led(s6a, {"ts": now - 300, "agent_id": "v1", "side": "Verify", "topic": "Pay", "verdict": "FAIL", "status": "done"})
         s6b = seed(spawns_since_receipt=0); led(s6b, {"ts": now - 300, "agent_id": "v2", "side": "Verify", "topic": "Pay", "attention": True, "status": "done"})
         s6c = seed(spawns_since_receipt=0); led(s6c, {"ts": now - 300, "agent_id": "v3", "side": "Verify", "topic": "Pay", "verdict": "FAIL", "status": "done"},
@@ -5719,8 +6397,8 @@ def clear_hint_tests(check):
         s6d = seed(rown, spawns_since_receipt=0)
         HM.memo_journal(str(rown), s6d, {"header": "1 Agent", "done": "d", "open": "owner decision: ship Friday?", "items": {"open": ["owner decision: ship Friday?"]}})
         rleft = F.mkroot(["Memo agent = off"]); s6e = seed(rleft, spawns_since_receipt=0); F.put_sess(rleft, s6e, now="Task      the cap\nLeft      the docs page")
-        check("CH6: ... this session's open owner decision, a Left line in its Now, an open task list, a receipt waiting for the journal: not safe",
-              not safe(s6d, r=rown) and not safe(s6e, r=rleft) and not safe(seed(spawns_since_receipt=0, plan_open=True)) and not safe(seed(spawns_since_receipt=0, journal_retry=[{"rc": {}}])))
+        check("CH6: ... this session's open owner decision and a Left line in its Now: safe (the memo saves them); an open task list, a receipt waiting for the journal: not safe",
+              safe(s6d, r=rown) and safe(s6e, r=rleft) and not safe(seed(spawns_since_receipt=0, plan_open=True)) and not safe(seed(spawns_since_receipt=0, journal_retry=[{"rc": {}}])))
 
         # CH6b: another session's open item never blocks it
         roth = F.mkroot(["Memo agent = off"]); other = "d9999999-1111-2222-3333-444444444444"
@@ -5729,11 +6407,11 @@ def clear_hint_tests(check):
         check("CH6b: an open owner decision of another session (A1) does not block the hint", "need_open" and any(HM.need_open(l) for l in HM.memo_read(str(roth))["Needs you"].splitlines())
               and "\n/clear\n" in sysmsg(o6f))
 
-        # CH6c: an untagged item of the project blocks it; one tagged with another session does not (A1)
+        # CH6c: neither an untagged item of the project nor one tagged with another session blocks it; only the untagged one is counted
         run_ = F.mkroot(["Memo agent = off"]); s6g = seed(run_, spawns_since_receipt=0); F.put_main(run_, needs=["1. [ ] 12-17 10:00 · owner decision: hand-written, no tag?"])
         rtag = F.mkroot(["Memo agent = off"]); s6h = seed(rtag, spawns_since_receipt=0); F.put_main(rtag, needs=["1. [ ] 12-17 10:00 · owner decision: post the reel? #ab12 (s:d9999999)"])
-        check("CH6c: an open Needs-you item with no session tag blocks the hint; one tagged with another session does not",
-              not safe(s6g, r=run_) and safe(s6h, r=rtag) and HM.need_tag_of(HM.memo_read(str(rtag))["Needs you"])[0] == "d9999999")
+        check("CH6c: an open Needs-you item never blocks the hint: an untagged one is counted, one of another session is not",
+              safe(s6g, r=run_) and safe(s6h, r=rtag) and HM.saved_open_count(str(run_), s6g) == 1 and HM.saved_open_count(str(rtag), s6h) == 0 and HM.need_tag_of(HM.memo_read(str(rtag))["Needs you"])[0] == "d9999999")
 
         # CH14: a Now older than the closing receipt (a /clear runs no PreCompact): written from the receipt as PreCompact writes it, then the hint; a failed write: none
         def stale_now(r):
@@ -5824,6 +6502,44 @@ def clear_hint_tests(check):
         os.environ["ABOFLES_CLAUDE_HOME"] = str(nopane)
         check("CH11: the close inventory has no guide:clear line; Check all says to tell the user, never run it",
               ge[-1]["id"] == "clear:200" and not any("clear" in str(l.get("id", "")) for l in inv) and ca and "never run it" in ca["fill"] and "2) /clear" not in ca["fill"])
+
+        # CH16: a close with Left lines and Needs-you items still saved: the hint comes and counts them (one that is in both once)
+        rs = F.mkroot(["Memo agent = off"]); s16 = seed(rs); F.put_sess(rs, s16, now="Task      x\nLeft      BE docs page\nLeft      owner decision: ship Friday?")
+        F.put_main(rs, needs=[f"1. [ ] 12-17 10:00 · owner decision: ship Friday? #00aa (s:{s16[:8]} p:x)", "2. [ ] 12-17 10:00 · hand written", "3. [ ] 12-17 10:00 · theirs #00bb (s:d9999999 p:x)",
+                              f"4. [x] 12-17 10:00 · settled #00cc (s:{s16[:8]} p:x) → resolved 12-17 11:00: yes"])
+        o16 = stop_(s16, r=rs)
+        check("CH16: a task closes with Left lines and Needs-you items: the hint fires and says `3 open items are saved in the memo`, /clear alone on its line",
+              "3 open items are saved in the memo. Next task unrelated?" in sysmsg(o16) and "\n/clear\n" in sysmsg(o16) and (HM.load_state(s16).get("clear_hint") or {}).get("open") == 3)
+        # CH17: the text: none, one, many; an old state without the count
+        line = lambda n=0: HM.clear_line(str(root), 200_000, n)
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(pane)
+        ptext = lambda ch: HM.guide_entries(str(root), {"clear_hint": ch}, "c0000098", ctx_state=(None, None))[-1]["text"]
+        pt = [ptext({"tokens": 200_000, **x}) for x in ({}, {"open": 0}, {"open": 1}, {"open": 4}, {"open": "x"})]
+        os.environ["ABOFLES_CLAUDE_HOME"] = str(nopane)
+        old_text = "context 200K · next task unrelated? you run /clear · the memo brings this work back"
+        check("CH17: 0 items: the text as before; 1: `1 open item is saved in the memo`; 4: `4 open items are saved in the memo`",
+              line() == line(0) == "Abo Fles: task closed, context 200K. Next task unrelated? Start clean:\n/clear\nThe memo brings this work back."
+              and "context 200K. 1 open item is saved in the memo. Next task" in line(1) and "4 open items are saved in the memo. " in line(4)
+              and pt[1] == old_text and pt[2].endswith("you run /clear · 1 open item is saved in the memo") and pt[3].endswith("· 4 open items are saved in the memo"))
+        check("CH17: a state from before the count (or with an unreadable one) still renders, in the chat line too", pt[0] == old_text and pt[4] == old_text and line(None) == line())
+        # CH18: the same item clipped in Needs you (160) and longer in Left (240) counts once
+        rl = F.mkroot(["Memo agent = off"]); s18 = seed(rl); long_ = "owner decision: " + "a-b " * 45 + "end?"
+        HM.memo_journal(str(rl), s18, {"header": "1 Agent", "done": "d", "open": long_, "items": {"open": [long_]}})
+        check("CH18: one item in both the Left and Needs you counts once, also when one copy is clipped", len(HM.now_left(HM.sess_read(str(rl), s18)["Now"])) == 1 and "…" in HM.memo_read(str(rl))["Needs you"] and HM.saved_open_count(str(rl), s18) == 1)
+        # CH19: guide items: real unfinished work blocks, one that restates the memo does not
+        esc = seed(spawns_since_receipt=0); led(esc, {"ts": now - 30, "agent_id": "pa1", "side": "Work", "topic": "X", "model": "opus", "effort": "medium", "status": "partial", "confidence": "high"})
+        cl = lambda *ls: {"verdict": "⛔", "lines": [{"id": f"{s}:{i}", "state": st_, "src": s, "text": "t"} for i, (s, st_) in enumerate(ls)]}
+        check("CH19: a review owed, a partial reply: not safe; a close check that only repeats the memo's lines: safe; one with a git line: not",
+              not safe(seed(spawns_since_receipt=0, review_missing={"names": ["qa"], "tier": 4, "topic": "X", "ts": now})) and not safe(esc)
+              and safe(seed(spawns_since_receipt=0, close=cl(("left", "⛔"), ("needs", "⚠")))) and not safe(seed(spawns_since_receipt=0, close=cl(("left", "⛔"), ("git", "⚠")))))
+        # CH20: each blocker still blocks with Left lines there too
+        check("CH20: with saved Left lines a running agent, an open FAIL and a question still block", (led(s6e, {"ts": now - 30, "agent_id": "bg9", "side": "Read", "topic": "X", "status": "pending"}) or True) and not safe(s6e, r=rleft)
+              and (led(s6e, {"ts": now - 30, "agent_id": "v9", "side": "Verify", "topic": "Pay", "verdict": "FAIL", "status": "done"}) or True) and not safe(s6e, r=rleft)
+              and (led(s6e, {"ts": now - 30, "agent_id": "v9", "side": "Verify", "topic": "Pay", "verdict": "FAIL", "status": "done", "resolved": True}) or True) and safe(s6e, r=rleft) and not safe(s6e, "Ship it?", r=rleft))
+        # CH21: old saved items are a guide item of their own and never block
+        rold = F.mkroot(["Memo agent = off"]); s21 = seed(rold, spawns_since_receipt=0)
+        F.put_main(rold, needs=[f"1. [ ] {time.strftime('%m-%d %H:%M', time.localtime(time.time() - 20 * 86400))} · Fix B unit #00aa (s:{s21[:8]} p:x)"])
+        check("CH21: an old saved item (guide id old:1) does not block the hint", any(i["id"] == "old:1" for i in HM.guide_entries(str(rold), HM.load_state(s21), s21, ctx_state=(None, None))) and safe(s21, r=rold))
 
         # CH12: the two keys and their values
         import overrides as OV
@@ -6827,7 +7543,7 @@ def main():
         # 4. resume block: every Left line, Now age, receipts after the Now section
         memo("now", inp="Task      t\nLeft      FE tests\nLeft      BE migration\n          docs page\nNext      n\n")
         blk = memo("show")
-        check("resume: all Left lines as sub-bullets", "- `left` →\n  - FE tests\n  - BE migration\n  - docs page" in blk)
+        check("resume: all Left lines as sub-bullets, an unlabelled line joined to the Left line it continues (one item)", "- `left` →\n  - FE tests\n  - BE migration docs page" in blk)
         memo("now", inp="Task      t\nLeft      one thing (a; b) · second thing; third\nNext      n\n")
         check("resume: one long Left line split on ` · ` and `; ` outside parentheses", "- `left` →\n  - one thing (a; b)\n  - second thing\n  - third" in memo("show"))
         # receipt with sub-bullets parses and journals
@@ -7249,20 +7965,20 @@ def main():
         open_task(sA, pa, led)
         run("receipt", {"session_id": sA, "cwd": pa, "stop_hook_active": False, "last_assistant_message": RC1}, led)
         nowA = H.sess_read(pa, sA)["Now"]
-        check("now auto: a receipt rewrites this session's Now (between tasks, Done, Left lines, Next = the receipt's own next, Verify); the old Left its done does not cover stays after them",
+        check("now auto: a receipt rewrites this session's Now (between tasks, Done, Left lines, Next = the receipt's own next; the old Next, written by hand, moves to Left: now_guard, Verify); the old Left stays after them",
               "Task      none — between tasks" in nowA and "Done      capped the surcharge in AqsatiRules.cs" in nowA and "Left      wire the FE badge\nLeft      update the docs page\nLeft      old left" in nowA
-              and "Next      wire the FE badge" in nowA and "Verify    `dotnet test` → 13 passed" in nowA and "old next" not in nowA and "old done" not in nowA)
+              and "Next      wire the FE badge" in nowA and "Next      old next" not in nowA and "Left      old next" in nowA and "Verify    `dotnet test` → 13 passed" in nowA and "old done" not in nowA)
         check("now auto: Decisions kept unchanged, Tree kept outside git, block marked from receipt",
               "Decisions keep: tables are printed above the box" in nowA and "Tree      M old.cs" in nowA and re.search(r"Written   \d{4}-\d\d-\d\d \d\d:\d\d · from receipt", nowA))
         nx_ = next((i for i in gitems(sA) if i.get("id") == "next"), {})
-        check("now auto: the band's next item shows the new Left first (M18), in the same Stop", "left from the memo: wire the FE badge" in nx_.get("text", "") and gstate(sA)["guide"]["items"][0]["p"] == "✅")
+        check("now auto: the band's next item shows the receipt's Next before its Left, in the same Stop", "next from the memo: wire the FE badge" in nx_.get("text", "") and gstate(sA)["guide"]["items"][0]["p"] == "✅")
         blkA = H.resume_block(pa, session_id=sA)
         check("now auto: resume block reads the receipt-stamped Now (no 'since' stale line, left and next shown)", "now written " in blkA and "from receipt" in blkA and "- `since`" not in blkA and "- `next` → wire the FE badge" in blkA)
         open_task(sA, pa, led)
         run("receipt", {"session_id": sA, "cwd": pa, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5 · open: none"}, led)
         nowA2 = H.sess_read(pa, sA)["Now"]
-        check("now auto: short receipt with open none -> the Left it does not cover stays, no Next, never 'ready'; Done/Verify/Decisions kept",
-              "Left      wire the FE badge\nLeft      update the docs page\nLeft      old left" in nowA2 and "Next" not in nowA2 and "ready" not in nowA2 and "capped the surcharge" in nowA2 and "13 passed" in nowA2 and "Decisions keep:" in nowA2)
+        check("now auto: short receipt with open none -> the Left stays, the last receipt's next (a proposal) is replaced, the hand-written next stays as Left, never 'ready'",
+              "Left      wire the FE badge\nLeft      update the docs page\nLeft      old left" in nowA2 and "Next" not in nowA2 and "Left      old next" in nowA2 and "ready" not in nowA2 and "capped the surcharge" in nowA2 and "13 passed" in nowA2 and "Decisions keep:" in nowA2)
         nx_ = next((i for i in gitems(sA) if i.get("id") == "next"), {})
         check("now auto: no Next but Left kept -> the band names the first left item, not 'pick the next ticket'", nx_.get("text") == "no decision open — left from the memo: wire the FE badge")
         # Next follows the receipt's own `next`; sub-bullets of `open` are single Left items; the 🧭 guide line is not copied
@@ -7338,7 +8054,7 @@ def main():
         check("next: resume shows `next` with 2 sub-bullets; the guide ✅ item uses the first", "- `next` →\n  - wire the FE badge\n  - update the docs page" in blkQ and "next from the memo: wire the FE badge" in nx_.get("text", "") and "docs page" not in nx_.get("text", ""))
         open_task(sN, pn, led)
         run("receipt", {"session_id": sN, "cwd": pn, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → ok\n- `open` → none\n- `next` → 🧭 something"}, led)
-        check("now auto: open none + a guide-line next -> the old Left stays, no Next line, never 'ready'", "Left      a\nLeft      b" in H.sess_read(pn, sN)["Now"] and "Next" not in H.sess_read(pn, sN)["Now"] and "ready" not in H.sess_read(pn, sN)["Now"])
+        check("now auto: open none + a guide-line next -> the old Left stays, the guide line is no Next line, never 'ready'", "Left      a\nLeft      b" in H.sess_read(pn, sN)["Now"] and "🧭" not in H.sess_read(pn, sN)["Now"] and "ready" not in H.sess_read(pn, sN)["Now"])
         pg = tempfile.mkdtemp()
         if subprocess.run(["git", "init", "-q"], cwd=pg, capture_output=True).returncode == 0:
             Path(pg, "a.txt").write_text("x")
@@ -8990,7 +9706,10 @@ def main():
             check(f"resume_block golden text ({_k}) is byte-identical", gold_out[_k] == _v)
         # Needs-you origin: another session's (or another project's) item is information, never part of a fill, a guide instruction or a receipt `next`
         ox = str(Path(tempfile.mkdtemp(), "projx")); Path(ox, ".claude", "abofles-memo.d").mkdir(parents=True)
-        Path(ox, "CLAUDE.md").write_text("## abofles overrides\n- Other items = show\n")  # these checks are about how other sessions' items are listed
+        Path(ox, "CLAUDE.md").write_text("## abofles overrides\n- Other items = show\n- Recheck after = 0\n")  # these checks are about how other sessions' items are listed
+        for k_ in ("othses1x", "othses2x", "oldses1x"):  # live sessions with files: a tag with no file past 14 days is nobody's (X4)
+            Path(ox, ".claude", "abofles-memo.d", f"{k_}.md").write_text(f"# Session {k_}\n\n## Now\nTask      x\n")
+            os.utime(Path(ox, ".claude", "abofles-memo.d", f"{k_}.md"))
         def ox_memo(lines):
             Path(ox, ".claude", "abofles-memo.md").write_text("# Abo Fles memo — x\nUpdated: 2026-11-01 10:00 · session meses1xx\nProject: x\n\n## Needs you\n" + "\n".join(lines) + "\n\n## Decisions\n\n## Sessions\n")
         ox_memo(["1. [ ] 11-01 09:00 · owner decision: legacy line? ", "2. [ ] 11-01 09:01 · owner decision: mine one? (s:meses1xx p:projx)", "3. [ ] 11-01 09:02 · owner decision: othersess zebra? (s:othses1x p:projx)",
@@ -9468,8 +10187,8 @@ def main():
         form_marks = ["Topic / Side cap", "Topic / Side =", "Topic / Session =", "Topic: Name", "Reviewers:", "Workflow:", "Review: <Tag>", "Close: <name>"]  # COMPLEX_FORMS order
         check("README: ... and every COMPLEX_FORMS form (one row each)", len(form_marks) == len(HG.COMPLEX_FORMS) and all(re.search(r"^\| `" + re.escape(m), sec_, re.M) for m in form_marks))
         check("README: ... with defaults from the code, the pane editor, /abofles:pane and /abofles:history", all(f"| `{k}` |" in sec_ and (v["default"] in sec_ if v["default"] else True) for k, v in HG.OVERRIDE_KEYS.items()) and "/abofles:pane" in sec_ and "/abofles:history" in sec_ and "pane" in sec_.split("| `Main session`")[0])
-        check("overrides.md: the six place forms are described and the form count matches the code (CH12: 68 with Clear hint and Clear hint at)", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
-              and f"Sixty-eight forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 68)
+        check("overrides.md: the six place forms are described and the form count matches the code (69 with Recheck after)", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
+              and "Sixty-nine forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 69)
 
         # a receipt's Journal line keeps every field, and reads back
         rc_ = HG.parse_receipt("🧾 **1 Agent · 63K Tokens · $0.03**\n- `done` → the page\n- `why` → asked\n- `workflow` → Read ✓ · Work ✓\n- `check` → 181 pass\n- `open` → none\n- `next` → run /compact")
@@ -10233,6 +10952,9 @@ def main():
         fable_workflow_tests(check)
         batch11_tests(check)
         clear_hint_tests(check)
+        settle_tests(check)
+        audit_tests(check)
+        now_property_tests(check)
         main_spend_tests(check)
 
     print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")

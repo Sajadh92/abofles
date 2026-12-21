@@ -23,6 +23,8 @@ Tree      <first 20 lines of git status --short, or "clean">
 EOF
 ```
 
+   Nothing leaves the Now without evidence: a `Left` or `Next` line of the current Now that your text leaves out is kept, and the command names it with its `#id`. A line you leave out because it is done: settle it in the same call — `memo.py now --done "<#id>[,<#id>]" --trace "<what shows it is done>" --session …` (archived like `memo.py left-done`); one that is still open: write it again.
+
    The first `Next` line is the handoff: write it so a new session (or this one after `/compact`) can start from it alone — the step, the file, the check.
 
 3. Update the auto-memory. If this session settled a durable fact — a rule, a preference, a decision or a project fact that holds beyond this task — that the project's auto-memory (the memory folder of this project that the session was given, its `MEMORY.md` index) does not hold yet, add it there: one short file per fact and one index line in `MEMORY.md`; change an existing entry instead of adding a second one when the fact changed. Nothing task-local (what is done or left now — that is the Now), no secrets. Nothing new: skip this step and say nothing about it.

@@ -4,7 +4,7 @@ import type { PlanStatus } from '../types'
 import type { OpEventResult } from 'claude-code'
 import { checkRelease, newer, releasesOf, updatePrompt, versionView } from './version'
 
-import { fmtWhen, fmtTokens, headParts, receiptOf, spendOf } from './pane'
+import { clearTitle, fmtWhen, fmtTokens, headParts, receiptOf, spendOf } from './pane'
 import { spendCard } from './html'
 import { rawBase, shortPath } from './editor'
 import { QUIET_MS, canStop, fmtElapsed, isQuiet, liveOf, loopQuietSince, toolLabel, withSizes } from './running'
@@ -544,6 +544,60 @@ test('Clear hint: the band and the opener row show the clear line dim, and only 
     await band.unmount()
   }
 })
+
+test('A17: the clear note names where the next thing comes from: in work, the memo\'s Next, its Left', () => {
+  expect(clearTitle('no decision open — in work: step 2 of 4: wire the pane')).toEqual({ title: 'In work', text: 'step 2 of 4: wire the pane' })
+  expect(clearTitle('nothing open — next from the memo: run the memo: tests')).toEqual({ title: 'Next from the memo', text: 'run the memo: tests' })
+  expect(clearTitle('no decision open — left from the memo: BE docs')).toEqual({ title: 'Left from the memo', text: 'BE docs' })
+  expect(clearTitle('nothing open — pick the next ticket').title).toBe('All clear')
+})
+
+test('A17: Home: an only Left line is titled Left, and the Next row names the same line; with a Next both name the Next', async ($, on) => {
+  const at = (text: string, next: string[]) => ({ guide: guideOf([item({ p: '✅', id: 'next', text })]), pane: panePayload({ resume: { ...panePayload().resume, left: ['BE docs page'], next } }) })
+  on('classic.PostCompact', () => ({}))
+  const w = await harness($, on, at('no decision open — left from the memo: BE docs page', []))
+  const ui = await mountDesk($, 'home')
+  const after = async (head: string) => { const a = await altLines(ui); return a[a.indexOf(head) + 1] }
+  expect(await after('Left from the memo')).toBe('BE docs page')
+  expect(await altLines(ui)).not.toContain('Next from the memo')
+  expect(await after('Next')).toBe('BE docs page')
+  w.state = at('nothing open — next from the memo: ship it', ['ship it'])
+  await $.classic.PostCompact({ trigger: 'manual', compact_summary: 'x' } as never)
+  expect(await after('Next from the memo')).toBe('ship it')
+  expect(await after('Next')).toBe('ship it')
+  await ui.unmount()
+})
+
+test('A21: a Left line the Now shows as its Next or as the list\'s step in work is drawn once, with an older payload too', async ($, on) => {
+  const old = { ...panePayload().resume, now: ['step 2 of 3 — write it'], next: ['BE docs'], left: ['BE docs', 'write it', 'FE badge', 'ship'] } // as abofles sent it before: the line a list took in under Left and Next
+  expect(cleanPane(panePayload({ resume: old }))?.resume?.left).toEqual(['FE badge', 'ship'])
+  expect(cleanPane(panePayload({ resume: { ...old, left: ['BE docs with the examples', 'FE badge'] } }))?.resume?.left).toEqual(['BE docs with the examples', 'FE badge']) // a wrapped line is one text: another text, kept
+  await harness($, on, { guide: guideOf([item()]), pane: panePayload({ resume: old }) })
+  const ui = await mountDesk($, 'home')
+  expect((await altLines(ui)).filter(t => t === 'BE docs').length).toBeLessThanOrEqual(1)
+  await ui.unmount()
+})
+
+// The abofles and abofles-guide versions update apart: a payload of 2.19.0 (no count, no old: item, no Recheck after) and one of the next version draw alike.
+const MIXED: [string, It[], string[]][] = [
+  ['2.19.0', [item({ p: '🟠', id: 'dec:1', text: '2 owner decisions open — ask (judge first): 1) cap?' }), clearItem()], []],
+  ['newer', [item({ p: '🟠', id: 'dec:3', text: '2 open items, 1 of them owner decision — check first, ask only what is still open: 3) Fix B unit' }), item({ id: 'old:2', text: '2 saved items older than 7 days — re-check them, they may be done' }), { ...clearItem(), text: 'context 200K · next task unrelated? you run /clear · 12 open items are saved in the memo' }], ['Recheck after']],
+]
+for (const surface of SURFACES) for (const [name, items, keys] of MIXED)
+  test(`${surface}: a ${name} abofles payload draws in the band, the pane and the editor`, async ($, on) => {
+    const pane = (guide: string) => panePayload({ places: { ...PLACES, guide }, overrides: { files: FILES, raw: [], keys: [...ovKeys(), ...keys.map(key => ({ key, kind: 'number', options: [], value: '7', source: 'default', default: '7' }))] } })
+    on('classic.PostCompact', () => ({}))
+    const w = await harness($, on, { guide: guideOf(items), pane: pane('band') })
+    const band = await mountBand($, surface)
+    expect(await said(band, /you run \/clear/)).toBe(true)
+    await band.unmount()
+    w.state = { guide: guideOf(items), pane: pane('pane') }
+    await $.classic.PostCompact({ trigger: 'manual', compact_summary: 'x' } as never)
+    const ui = await mountEditor($, surface)
+    expect(await has(ui, 'in:Parallel')).toBe(true)
+    for (const k of keys) expect(await has(ui, `in:${k}`)).toBe(true)
+    await ui.unmount()
+  })
 
 test('Clear hint: Hide holds while the id stays, and a new id (100K more) brings the band back', async ($, on) => {
   const at = (id: string) => ({ guide: guideOf([item(), clearItem(id)]), pane: panePayload({ places: { guide: 'band', resume: 'output', spawns: 'output' } }) })
@@ -1111,6 +1165,16 @@ for (const surface of SURFACES) {
     expect(await has(ui, 'sel:Clear hint')).toBe(true)
     expect(await has(ui, 'in:Clear hint at')).toBe(true)
     for (const re of [/offers \/clear for an unrelated next task; you run it/, /before the clear hint shows/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
+    await ui.unmount()
+  })
+
+  test(`${surface}: Recheck after sits in Memo with its help line`, async ($, on) => {
+    await harness($, on, ovState([{ key: 'Recheck after', kind: 'number', options: [], value: '7', source: 'default', default: '7' }], []))
+    const ui = await mountEditor($, surface)
+    expect(await said(ui, /^Memo$/)).toBe(true)
+    expect(await said(ui, /^More$/)).toBe(false)
+    expect(await has(ui, 'in:Recheck after')).toBe(true)
+    expect(await said(ui, /re-checked instead of asked about/)).toBe(true)
     await ui.unmount()
   })
 

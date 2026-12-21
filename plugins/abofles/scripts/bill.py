@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 try:
     from abofles_hook import label, newest_state, newest_session_id, usd, fmt_tokens, fmt_usd, PRICE_USD, session_arg, history_totals, load_state, reprice_rows
     from abofles_hook import PRICE, EFFORT, units as cost, saving_text, base_label_of  # the hook's tables and wording: never a copy here
-    from abofles_hook import main_spend_read, main_spend_text, session_total_text, main_spend_partial
+    from abofles_hook import main_spend_read, main_spend_text, session_total_text, main_spend_partial, open_problem_rows
 except Exception:  # pragma: no cover
     newest_state = lambda *a, **k: {}
     newest_session_id = lambda *a, **k: ""
@@ -39,6 +39,7 @@ except Exception:  # pragma: no cover
     PRICE_USD = {}
     history_totals = lambda rows, bm="opus", be="high": {"spawns": len(rows), "tokens": 0, "usd": 0.0, "base_usd": 0.0, "saved_pct": 0, "open_fail": 0}
     load_state = lambda sid: {}
+    open_problem_rows = lambda rows, since=0: [r for r in rows if not r.get("resolved") and r.get("verdict") == "FAIL"]
     reprice_rows = lambda rows, st, sid: rows
     PRICE, EFFORT = {}, {}
     cost = lambda model, effort: 0.0
@@ -190,8 +191,9 @@ def main():
     print("By side: " + "  ".join(f"{s} {by_side[s]}" for s in SIDE_ORDER + sorted(k for k in by_side if k not in SIDE_ORDER) if s in by_side))
     print("Status: " + "  ".join(f"{c} {n}" for c, n in status.most_common()))
     print("Confidence: " + "  ".join(f"{c} {n}" for c, n in conf.most_common()))
-    for t, n in open_fail.items():
-        verdict[f"FAIL (open, {t or 'no topic'})"] += n
+    for r in open_problem_rows(rows):  # what is still open: the one rule of the guide, the pane and status.py
+        if r.get("verdict") == "FAIL":
+            verdict[f"FAIL (open, {r.get('topic') or 'no topic'})"] += 1
     if verdict:
         print("Verdicts: " + "  ".join(f"{c} {n}" for c, n in verdict.most_common()))
     bg = [(r.get("topic") or "?", r.get("side") or "?", w) for r in rows if r.get("completed_ts") and r.get("warnings") for w in r["warnings"]]

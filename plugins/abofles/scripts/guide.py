@@ -4,10 +4,10 @@
     guide.py          one line (the same the receipt and the resume block carry)
     guide.py --all    every item of the ladder, one per line
     guide.py --check-all   one instruction that works through every open item (2+ items), numbered, each with its own Use text
-    guide.py --scope session|project|all   owner decisions of this session only / of this project (default) / other projects counted too
+    guide.py --scope session|project|all   open items of this session only / of this project (default) / other projects counted too
 
-Ladder, highest first: open FAIL / ATTENTION · judged question unasked · owner decisions open ·
-partial/low reply not escalated · background agents running · context or memo hygiene · agent budget
+Ladder, highest first: open FAIL / ATTENTION · judged question unasked · owner decisions and open items ·
+partial/low reply not escalated · saved items older than `Recheck after` days · background agents running · context or memo hygiene · agent budget
 nearly out · the memo's Next. Advice only: it never starts agents, blocks or changes anything.
 """
 import os

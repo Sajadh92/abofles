@@ -3,7 +3,8 @@
 
     status.py                       newest session ledger
     status.py --all                 every ledger
-    status.py --resolve <agent_id> --trace <evidence>  mark one follow-up resolved (the whole id, or a prefix of 6+ characters)
+    status.py --resolve review --trace <why>           the guide's "review missing" item: the reviewers are skipped, for this reason (--unresolve review undoes it)
+    status.py --resolve <agent_id | ts<stamp>> --trace <evidence>   (a row with no agent id is named by `ts` and its stamp, as the list shows it)  mark one follow-up resolved (the whole id, or a prefix of 6+ characters)
     status.py --unresolve <agent_id>  reopen a follow-up marked resolved
       both take --session <sid> and --trace [text]: one "resolved/reopened by hand" line in the memo Journal; --resolve needs the text (the evidence)
       the id names one agent: a follow-up row of the list below (--unresolve: a resolved one), never a done/high row or a second agent
@@ -26,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 try:
     from abofles_hook import label, context_tokens, context_marks, newest_transcript, newest_state, newest_session_id, usd, fmt_tokens, fmt_usd, PRICE_USD, session_arg
     from abofles_hook import PRICE, EFFORT, units as cost, saving_text, base_label_of, reprice_rows, load_state  # the hook's tables, wording and re-price rule: never a copy here
-    from abofles_hook import clear_line, main_spend_read, main_spend_text
+    from abofles_hook import clear_line, main_spend_read, main_spend_text, open_problem_rows, rerun_ok
 except Exception:  # pragma: no cover
     context_tokens = context_marks = newest_transcript = clear_line = None
     newest_state = lambda *a, **k: {}
@@ -45,8 +46,10 @@ except Exception:  # pragma: no cover
     load_state = lambda sid: {}
     main_spend_read = lambda st, path: {}
     main_spend_text = lambda ms, head="Main session": None
+    open_problem_rows = lambda rows, since=0: [r for r in rows if not r.get("resolved") and (r.get("verdict") == "FAIL" or r.get("attention"))]
+    rerun_ok = lambda rows, i: False
 try:
-    from abofles_hook import memo_trace, memo_path, state_path, ledger_path, state_lock, replace_file, last_resolved_note, script_cmd
+    from abofles_hook import memo_trace, memo_path, state_path, ledger_path, state_lock, save_state, replace_file, last_resolved_note, script_cmd
 except Exception:  # pragma: no cover
     import contextlib
     memo_trace = last_resolved_note = script_cmd = None
@@ -93,24 +96,23 @@ def load(files, reprice=True):
 
 
 def follow_ups(rows):
-    open_fail = {}
+    """[(index, row, why)] still open: a FAIL or ATTENTION with no later PASS on its topic (open_problem_rows), a partial, blocked or low reply no good
+    re-run settled (rerun_ok), a pending row. The guide follows the same rules."""
+    problems = {id(r) for r in open_problem_rows(rows)}
     items = []
     for i, r in enumerate(rows):
-        if r.get("resolved"):
+        if r.get("resolved") or (r.get("verdict") == "FAIL" and id(r) not in problems):
             continue
         why = []
-        if r.get("status") in ("partial", "blocked"):
+        again = rerun_ok(rows, i)
+        if r.get("status") in ("partial", "blocked") and not again:
             why.append(f"status {r['status']}")
-        if r.get("confidence") == "low":
+        if r.get("confidence") == "low" and not again:
             why.append("confidence low")
-        if r.get("attention"):
+        if r.get("attention") and id(r) in problems:
             why.append("ATTENTION note")
         if r.get("verdict") == "FAIL":
-            open_fail[r.get("topic")] = i
             why.append("VERDICT FAIL")
-        if r.get("verdict") == "PASS" and r.get("topic") in open_fail:
-            j = open_fail.pop(r.get("topic"))
-            items = [it for it in items if it[0] != j]
         if r.get("status") == "pending":
             why.append("resumed, running" if r.get("resumed") else "still pending (background reply never arrived?)")
         if why:
@@ -143,6 +145,28 @@ def split_baseline(v):
     return bm, be
 
 
+def settle_review(sid, undo, ev):
+    """--resolve review / --unresolve review: the last task's missing reviewers, skipped for the reason in the trace; kept in the state for the undo. Exit codes as settle."""
+    if not sid or not state_path(sid).exists():
+        print("abofles: no session state — name it with --session")
+        return 1
+    with state_lock(sid):
+        st = load_state(sid)
+        src, dst = ("review_skipped", "review_missing") if undo else ("review_missing", "review_skipped")
+        rm = st.pop(src, None)
+        if not isinstance(rm, dict) or not rm.get("names"):
+            print("abofles: no missing review to " + ("reopen" if undo else "resolve"))
+            return 3
+        st[dst] = rm
+        save_state(sid, st)
+        proj = st.get("project") or st.get("root") or os.getcwd()
+    what = f"review missing · {rm.get('topic') or '?'}"
+    print(f"abofles: {'reopened' if undo else 'resolved'} {what}")
+    memo_trace(proj, sid, f"{'reopened' if undo else 'resolved'} by hand: {what}" + (f" · {ev}" if ev else ""))
+    last_resolved_note(proj, sid, *(() if undo else (what, script_cmd("status.py", "--unresolve", "review", "--session", sid))))
+    return 0
+
+
 def settle(args, sess=None):
     """--resolve / --unresolve. Exit code: 0 changed, 1 no match / no ledger / error, 2 usage, 3 nothing to change."""
     if "--resolve" in args and "--unresolve" in args:
@@ -159,6 +183,8 @@ def settle(args, sess=None):
         if not (ev0 or "").strip():
             print(NO_EVIDENCE)
             return 2
+    if key == "review":  # the guide's "review missing" item: no ledger row, the session state holds it
+        return settle_review(re.sub(r"[^A-Za-z0-9_-]", "", sid or sess or newest_session_id(os.getcwd(), sess) or ""), undo, "" if undo else ev0)
     f = resolve_ledger(sess)  # the same ledger the display shows, so a row listed there can be settled here
     if f is None:
         print(f"abofles: no ledger for session {re.sub(r'[^A-Za-z0-9_-]', '', sid)}" if has_sid else "abofles: no ledger yet — nothing to " + ("reopen." if undo else "resolve."))
@@ -181,11 +207,13 @@ def settle(args, sess=None):
                 r = None
             parsed.append((l, r if isinstance(r, dict) else None))
         rows = [r for _, r in parsed if r is not None]
-        hit = [r for r in rows if (r.get("agent_id") or "").startswith(key)]
+        hit = [r for r in rows if not r.get("agent_id") and f"ts{r.get('ts')}" == key] if key.startswith("ts") else []  # a row with no agent id, by its stamp (row_ref)
+        hit = hit or [r for r in rows if (r.get("agent_id") or "").startswith(key)]
+        hit = hit or [r for r in rows if not r.get("agent_id") and (r.get("topic") or "") == key]  # ... or by its topic
         if not hit:
             print(f"abofles: no follow-up with agent id starting '{key}' in {f.name}")
             return 1
-        exact = [r for r in hit if r.get("agent_id") == key]
+        exact = [r for r in hit if r.get("agent_id") == key or not r.get("agent_id")]
         if exact:  # the whole id (any length) names its own rows, never a longer id it is a prefix of
             hit = exact
         elif len(key) < MIN_PREFIX:
@@ -314,7 +342,7 @@ def main():
             print(f"Context:    {tk // 1000}K tokens · " + (f"next compact warning at {nxt}K" if nxt else "past the last mark — run /compact at a task boundary"))
         ch = st0.get("clear_hint") if isinstance(st0.get("clear_hint"), dict) else {}
         if ch.get("tokens") and clear_line:
-            print(clear_line(st0.get("root") or os.getcwd(), ch["tokens"]))  # the task closed past `Clear hint at` with nothing open (the Stop hook's clear hint)
+            print(clear_line(st0.get("root") or os.getcwd(), ch["tokens"], ch.get("open")))  # the task closed past `Clear hint at` with nothing a /clear would lose (the Stop hook's clear hint)
     print()
     print("Agents per model")
     mx = max(by_model.values()) if by_model else 1
@@ -332,7 +360,7 @@ def main():
     if fu:
         print(f"Open follow-ups ({len(fu)}) — resolve with: /abofles:status --resolve <id> --trace \"re-checked: <evidence>\"")
         for i, r, why in fu:
-            aid = (r.get("agent_id") or f"row{i}")[:8]
+            aid = r.get("agent_id", "")[:8] if r.get("agent_id") else f"ts{r.get('ts')}"  # the ref --resolve takes (row_ref)
             print(f"  ⚠ {aid}  {r.get('topic') or '?'} / {SIDE_FULL.get(r.get('side') or '?', r.get('side') or '?')} — {', '.join(why)}")
     else:
         print("Open follow-ups: none")

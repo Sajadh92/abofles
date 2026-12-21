@@ -28,6 +28,7 @@ tokens) in the project's `## abofles overrides` block, else the defaults above.
 
 Reads the hook JSON on stdin. Never raises: a broken hook must not block work.
 """
+import calendar
 import contextlib
 import errno
 import hashlib
@@ -857,6 +858,7 @@ OVERRIDE_KEYS = {
     "Memo on compact": {"kind": "select", "options": ["auto", "off"], "default": "auto"},  # auto: PreCompact/PostCompact save the Now section by themselves; off: only /abofles:memo does
     "Continue after compact": {"kind": "select", "options": ["auto", "off"], "default": "auto"},  # auto: after the person's /compact the abofles-guide mod sends one turn that picks the work up, or says nothing is left; off: the session waits
     "Archive items": {"kind": "number", "options": [], "default": "7"},  # days a resolved Needs-you item stays in the main memo before memo_health moves it to archive.md
+    "Recheck after": {"kind": "number", "options": [], "default": "7"},  # days an open Needs-you item stays a decision to ask about; older: the guide asks for a re-check instead (it may be done); 0 = off
     "Archive sessions": {"kind": "number", "options": [], "default": "3"},  # days a session file may sit idle (no open item of its own) before memo_health archives it
     "Other items": {"kind": "select", "options": ["hide", "show"], "default": "hide"},  # hide: the resume block and the pane leave out other sessions' and projects' items and count them; show: listed, flagged `other`
     "Memo repair": {"kind": "select", "options": ["manual", "auto"], "default": "manual"},  # auto: start() repairs the project's memo once (memo.py repair, backup first); manual: the owner runs it
@@ -870,7 +872,7 @@ OVERRIDE_KEYS = {
     "Plan mode hint": {"kind": "select", "options": ["critical", "sensitive", "off"], "default": "critical"},  # the first work agent of a task hands a note: show the plan in plan mode before any edit; critical = 🔴 tasks only, sensitive = 🟠 too
     "Batch hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: when a task runs past its agent budget the note names `/batch` for a mechanical change across many files (suggested in one line; the user starts it); off: not named
     "Ultra review hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: after a 🔴 change closes with its reviewers passed the guide offers `/code-review ultra` (the user runs it; billed); off: no item
-    "Clear hint": {"kind": "select", "options": ["pane", "chat", "off"], "default": "pane"},  # a task closed with the context past `Clear hint at` and nothing of this session open: pane = the guide's last item names /clear (the user runs it); chat = one line under the reply; without the pane always chat
+    "Clear hint": {"kind": "select", "options": ["pane", "chat", "off"], "default": "pane"},  # a task closed with the context past `Clear hint at` and nothing of this session running or unsettled (what the memo saves never blocks it): pane = the guide's last item names /clear (the user runs it); chat = one line under the reply; without the pane always chat
     "Clear hint at": {"kind": "number", "options": [], "default": "150"},  # K tokens (`150K` reads too): the context size from which a closed task gets the clear hint; 0 or unreadable = 150
 }
 _SIDES = r"(?:Read|Analy[sz]e|Plan|Work|Git|Scrum|Verify|Judge|Explain)"
@@ -1326,11 +1328,20 @@ def shell_cmd(script, *args):
 
 def guide_item(p, text, fill, recheck=None, id=""):
     """One row of the guide: priority emoji, the text, the prompt the band's Use button fills, the prompt that re-checks it
-    first (or None), and a stable `id` (`fail:<agent>`, `esc:<agent>`, `dec:<n>`, `ask`, `bg:<agent|count>`, `ctx:<mark>`,
+    first (or None), and a stable `id` (`fail:<agent>`, `esc:<agent>`, `dec:<n>`, `old:<count>`, `ask`, `bg:<agent|count>`, `ctx:<mark>`,
     `memo-age`, `budget`, `next`, `clear:<100K step>`) the band keys its buttons and dismissals on. The recheck is the only way to settle an item:
     Claude verifies it, then resolves it with the evidence as the trace. `resolve` / `unresolve` stay in the dict as None so
     an older band draws no Resolve button."""
     return {"id": id, "p": p, "text": text, "fill": fill, "resolve": None, "recheck": recheck, "unresolve": None}
+
+
+def plan_step_now(plan):
+    """`step 2 of 4: <text>` of an open task list: the step in progress, else the first pending one; '' with no open list."""
+    if not plan_live(plan):
+        return ""
+    its = [x for x in plan.get("items") or [] if isinstance(x, dict)]
+    cur = next((i for w in ("in_progress", "pending") for i, x in enumerate(its) if x.get("status") == w), None)
+    return f"step {cur + 1} of {len(its)}: {its[cur].get('content') or '?'}" if cur is not None else ""
 
 
 def guide_items(root, st, sid, scope=None):
@@ -1348,8 +1359,8 @@ def context_state(root, st):
 
 
 def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
-    """The ladder, first match highest: open FAIL/ATTENTION → unasked judged question → owner decisions → unescalated
-    partial/low → background running → context/memo hygiene → budget → the memo's Next. Returns guide_item dicts.
+    """The ladder, first match highest: open FAIL/ATTENTION → unasked judged question → owner decisions and open items → unescalated
+    partial/low → saved items older than `Recheck after` days → background running → context/memo hygiene → budget → the memo's Next. Returns guide_item dicts.
     `ctx_state` = a context_state() result the caller already has (one transcript tail read per refresh); `rows` = the ledger rows, likewise."""
     items = []
     if rows is None:
@@ -1361,8 +1372,8 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
         if r.get("resolved") or r.get("ts", 0) < started:
             continue
         later_pass = any(x.get("verdict") == "PASS" and x.get("topic") == r.get("topic") for x in rows[i + 1:])
-        topic, aid = r.get("topic") or r.get("side"), r.get("agent_id")
-        resolve_cmd = shell_cmd("status.py", "--resolve", aid, "--session", sid) if aid else "status.py --resolve <id>"  # the exact command the fill and the recheck both name
+        topic, aid = r.get("topic") or r.get("side"), row_ref(r)
+        resolve_cmd = shell_cmd("status.py", "--resolve", aid, "--session", sid)  # the exact command the fill and the recheck both name
         def recheck(what, task="run only the failed criterion's check"):  # no blind resolve for a FAIL/ATTENTION: re-check first, resolve with the evidence as the trace
             if not aid:
                 return None
@@ -1372,10 +1383,21 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
             items.append(guide_item("🔴", f"open FAIL · {topic}: fix it (main session when ≤ 3 calls), re-verify only the failed criterion",
                                     f"abofles: open FAIL on {topic} (agent {aid or '?'}) — fix it in the main session when ≤ 3 calls, then re-verify only the failed criterion. "
                                     f"If it is already fixed, re-check it first and resolve it only with `{resolve_cmd} --trace \"re-checked: <evidence>\"`.", recheck=recheck("open FAIL"), id=f"fail:{aid or topic}"))
-        elif r.get("attention") and not later_pass:
+        elif r.get("attention"):  # a PASS settles a FAIL, never an ATTENTION: it waits for its resolve (open_problem_rows)
             items.append(guide_item("🔴", f"ATTENTION · {topic}: show it to the user before closing the task",
                                     f"abofles: open ATTENTION on {topic} (agent {aid or '?'}) — show it to the user before closing the task and say how it is handled. "
                                     f"If it is already handled, re-check it first and resolve it only with `{resolve_cmd} --trace \"re-checked: <evidence>\"`.", recheck=recheck("ATTENTION", "confirm it is handled"), id=f"fail:{aid or topic}"))
+    # 1b. FAILs and ATTENTIONs of earlier tasks nobody settled: a receipt closes its task, not them (the pane's Open FAIL counts them)
+    older = [r for r in open_problem_rows(rows, session_since(st)) if (r.get("ts") or 0) < started]
+    if older:
+        n_f = sum(1 for r in older if r.get("verdict") == "FAIL")
+        what = " and ".join(x for x in (f"{n_f} open FAIL{'s' if n_f > 1 else ''}" if n_f else "", f"{len(older) - n_f} open ATTENTION" if len(older) > n_f else "") if x)
+        cmd = lambda r: shell_cmd("status.py", "--resolve", row_ref(r), "--session", sid)  # a row with no agent id: by its stamp
+        fills = [f"{'FAIL' if r.get('verdict') == 'FAIL' else 'ATTENTION'} on {r.get('topic') or r.get('side') or '?'} (agent {row_ref(r)}): `{cmd(r)} --trace \"re-checked: <evidence>\"`" for r in older[:NEEDS_FILL_MAX]]
+        items.append(guide_item("🟠", f"{what} from earlier tasks — re-check {'them' if len(older) > 1 else 'it'}",
+                                f"abofles: {what} from earlier tasks of this session {'are' if len(older) > 1 else 'is'} not settled. Re-check each (only the failed criterion): when it passes now, resolve it with the evidence; when it still fails, fix it first. "
+                                + " ".join(f"{i}) {x}." for i, x in enumerate(fills, 1)) + (f" +{len(older) - NEEDS_FILL_MAX} more — run this again after these" if len(older) > NEEDS_FILL_MAX else ""),
+                                id=f"oldfail:{len(older)}"))
     # 2. a judged question nobody asked
     if unlock_live(st, rows, time.time()) and (time.time() - st.get("gate_wait_ts", 0)) > GATE_WAIT:
         items.append(guide_item("🟠", "a judged question is unasked — AskUserQuestion now (QUESTION + WHY in the box, options as cards)",
@@ -1387,36 +1409,44 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
         need, other_need = need_split([l for l in all_need if need_open(l)], sid, root, scope)  # no needs_shown here: a guide refresh is no list the model saw
     except Exception:
         need, other_need = [], []
+    days = number_override(root, "Recheck after", zero=True)
+    old = [l for l in need + other_need if need_old(l, days) and (l in need or not need_tag_of(l)[0])]  # it may be done by now: never a decision to ask about, an item of its own (4c); an untagged one is nobody's, so it is checked here too
+    need, other_need = ([l for l in ls if l not in old] for ls in (need, other_need))
     if need:  # only this session's items (and the project's untagged ones) become instructions; another session's are counted, never filled
         first = NEED_TAIL_RE.sub("", re.sub(r"^(\d+)\. \[ \] \S+ \S+ · ", r"\1) ", need[0]))
         mnum = re.match(r"\d+", need[0].strip())
         num = mnum.group(0) if mnum else ""
-        body = need_text(need[0])
+        body = clip(need_text(need[0]), 140).rstrip(".!?")
         org = need_origin(need[0])
+        kind = need_kind(need[0])
+        n_dec = sum(1 for l in need if need_kind(l) == "owner decision")
+        plural = "s" if len(need) > 1 else ""
+        what = (f"{len(need)} owner decision{plural} open — ask (judge first)" if n_dec == len(need) else
+                f"{len(need)} open item{plural}" + (f", {n_dec} of them owner decision{'s' if n_dec > 1 else ''}" if n_dec else "") + " — check first, ask only what is still open")
         dec_cmd = shell_cmd("memo.py", "resolve", "#" + need_id(need[0]), "--session", sid) if num else ""  # by its stable id: the number can change before the command runs
-        items.append(guide_item("🟠", f"{len(need)} owner decision{'s' if len(need) > 1 else ''} open — ask (judge first): {clip(first, 90)}"
-                                + (f" (+{len(other_need)} of other sessions, not yours)" if other_need else ""),
-                                f"abofles: owner decision {num} is open: {clip(body, 140).rstrip('.!?')}" + (f" (from {org})" if org else "") + ". Judge it first, then ask me with AskUserQuestion.",
-                                recheck=(f"abofles: owner decision {num} is open: {clip(body, 140).rstrip('.!?')}" + (f" (from {org})" if org else "") + ". Re-check it first: look at code, state, PRs and tests for whether it is already settled; "
-                                         f"if it is, resolve it with `{dec_cmd} --trace \"re-checked: <evidence>\"`. If only the user can settle it (their decision, or a manual action such as pressing buttons in the app), "
-                                         f"judge it first, then ask with AskUserQuestion and resolve it with their answer as the trace: `{dec_cmd} --trace \"user answered: <answer>\"`.") if num else None,
-                                id=f"dec:{num or '?'}"))
+        head = f"abofles: {kind} {num} is open: {body}" + (f" (from {org})" if org else "") + ". "
+        check = (f"Re-check it first: look at code, docs, git, PRs and tests for whether it is already settled; if it is, resolve it with `{dec_cmd} --trace \"re-checked: <evidence>\"`. "
+                 "If only the user can settle it (their decision, or a manual action such as pressing buttons in the app), "
+                 f"judge it first, then ask with AskUserQuestion and resolve it with their answer as the trace: `{dec_cmd} --trace \"user answered: <answer>\"`.") if num else None
+        items.append(guide_item("🟠", f"{what}: {clip(first, 90)}" + (f" (+{len(other_need)} of other sessions, not yours)" if other_need else ""),
+                                head + ("Judge it first, then ask me with AskUserQuestion." if kind == "owner decision" or not check else check),
+                                recheck=head + check if check else None, id=f"dec:{num or '?'}"))
     if scope == "all":
         elsewhere = [(n, o) for n, _, _, o, _ in other_projects(root, st=st, need_open=True)[0] if o]
         if elsewhere:
             tot = sum(o for _, o in elsewhere)
-            items.append(guide_item("🟠", f"{tot} owner decision{'s' if tot > 1 else ''} open in other project{'s' if len(elsewhere) > 1 else ''}: " + ", ".join(f"{n} ({o})" for n, o in elsewhere),
-                                    "abofles: owner decisions are open in other projects — open those sessions to settle them.", id="dec:elsewhere"))
+            items.append(guide_item("🟠", f"{tot} item{'s' if tot > 1 else ''} open in other project{'s' if len(elsewhere) > 1 else ''}: " + ", ".join(f"{n} ({o})" for n, o in elsewhere),
+                                    "abofles: items are open in other projects — open those sessions to settle them.", id="dec:elsewhere"))
     # 3b. a 🟠/🔴 change closed without its specialist reviewers (the T4 refusal was spent, or T3 only warns)
     rm = st.get("review_missing") or {}
     if rm.get("names"):
         names = ", ".join(REVIEW_SIDES.get(n, n) for n in rm["names"])
         items.append(guide_item("🟠", f"review missing · {tier_name(rm.get('tier'))} {rm.get('topic') or ''}: {names} — start them, or say why they were skipped",
-                                f"abofles: the last change on {rm.get('topic') or '?'} closed without its reviewer(s): {names}. Start them now (parallel, Review cell) and report, or say in one line why they are skipped.",
+                                f"abofles: the last change on {rm.get('topic') or '?'} closed without its reviewer(s): {names}. Start them now (parallel, Review cell) and report, or say in one line why they are skipped and settle it: `{shell_cmd('status.py', '--resolve', 'review', '--session', sid)} --trace \"<why>\"`.",
                                 id="review"))
     # 4. a reply of this task that needs Step 4 and got nothing
-    for r in rows:
-        if r.get("ts", 0) <= started or r.get("resolved") or row_gate(r) or r.get("memo") or r.get("skip") or r.get("close"):
+    for i, r in enumerate(rows):
+        if r.get("ts", 0) <= started or r.get("resolved") or rerun_ok(rows, i) or row_gate(r) or r.get("memo") or r.get("skip") or r.get("close"):
             continue
         if r.get("owner_input") or r.get("status") == "pending" or r.get("how") in ("no_reply", "lost"):  # no reply text / lost: nothing to escalate
             continue
@@ -1436,6 +1466,10 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
     # 4b. the one nudge is spent (or the last turn ended on a question) and the receipt of this task is still not printed
     if st.get("receipt_owed"):
         items.append(guide_item("🟡", "receipt owed for this task — print it", "abofles: the receipt of this task is still owed — print it now.", id="receipt"))
+    # 4c. saved items older than `Recheck after` days: work that was done since may never have settled them, so Claude checks before anyone is asked
+    if old:
+        items.append(guide_item("🟡", f"{len(old)} saved item{'s' if len(old) > 1 else ''} older than {days} day{'s' if days > 1 else ''} — re-check {'them, they' if len(old) > 1 else 'it, it'} may be done",
+                                old_items_fill(old, sid), id=f"old:{len(old)}"))
     # 5. background agents still running
     pend = [r for r in rows if row_pending(r) and r.get("ts", 0) >= started]  # a row of an earlier task is not "running" for this one; the memo agent's, the close agent's and a skip agent's belong to no task
     running = len(pend)
@@ -1471,25 +1505,29 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
         left = max(0, budget - budget_used(st))
         raised = (st.get("budget_raise") or {}).get("n", 0)
         items.append(guide_item("💰", f"agent budget: {left} of {budget} left ({src})" + (f", raised {raised}× automatically" if raised else "") + " — finish in the main session, or `/abofles:agents N`", "/abofles:agents", id="budget"))
-    # 8. nothing open: the memo's Next
+    # 8. nothing open: what comes next, in the one order the guide, Home and the resume block share: the open task list's step, the memo's Next, its Left
     if not items:
         nxt_line = left_line = ""
         try:
-            mine = now_fields(sess_read(root, sid)["Now"])  # `Next: x` / `Next → x` read as well as `Next      x`
+            block = sess_read(root, sid)["Now"]
+            mine = now_fields(block)  # `Next: x` / `Next → x` read as well as `Next      x`
             nm = (mine.get("Next") or [""])[0]
             nxt_line = nm.strip()
-            lm = (mine.get("Left") or [""])[0]
-            left_line = lm.strip() if lm else ""  # work is left: it comes first, before the Next (and never "pick the next ticket")
+            lm = (left_shown(block) or [""])[0]  # as the resume block and Home show it: a wrapped line whole
+            left_line = lm.strip() if lm else ""  # work is left: named when there is no Next (never "pick the next ticket")
         except Exception:
             pass
         if re.match(r"none\b", nxt_line, re.I):
             nxt_line = ""  # `none in receipt`: nothing to carry over
         cl = st.get("close") if isinstance(st.get("close"), dict) else {}
-        if cl.get("verdict") in ("⛔", "⚠"):  # the guide is clear, the stored close check is not: never "nothing open"
+        step = plan_step_now(st.get("plan"))
+        if cl.get("verdict") in ("⛔", "⚠") and not cl.get("stale"):  # the guide is clear, the stored close check is not: never "nothing open". A stale one says nothing about now: the pane's Close card alone keeps it
             n = sum(1 for l in cl.get("lines") or [] if isinstance(l, dict) and l.get("state") == cl["verdict"] and not l.get("waived"))
-            items.append(guide_item("🟡", f"guide clear, close check {cl['verdict']} {n}" + (" (stale)" if cl.get("stale") else "") + " — open /abofles:close",
+            items.append(guide_item("🟡", f"guide clear, close check {cl['verdict']} {n} — open /abofles:close",
                                     "/abofles:close", id="close"))
-        elif left_line and not re.match(r"none\b", left_line, re.I):
+        elif step:
+            items.append(guide_item("✅", f"no decision open — in work: {clip(step, 110)}", f"abofles: go on with {step}", id="next"))
+        elif left_line and not nxt_line and not re.match(r"none\b", left_line, re.I):
             items.append(guide_item("✅", f"no decision open — left from the memo: {clip(left_line, 110)}", left_line, id="next"))
         else:
             items.append(guide_item("✅", f"nothing open — next from the memo: {clip(nxt_line, 110)}" if nxt_line else "nothing open — pick the next ticket and route it with abofles first",
@@ -1498,13 +1536,35 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
     uh = st.get("ultra_hint") or {}
     if uh.get("topic") and hint_on(root, "Ultra review hint"):
         items.append(guide_item("🟢", f"optional · {tier_name(4)} change on {uh['topic']} closed — a deep cloud review: you run /code-review ultra (billed)", "/code-review ultra", id="ultra"))
-    # 10. an offer, never a duty: the task closed past `Clear hint at` with nothing of this session open (clear_hint_stop); the user runs /clear.
+    # 10. an offer, never a duty: the task closed past `Clear hint at` with nothing a /clear would lose (clear_hint_stop); the user runs /clear.
     #     Its id moves every 100K, so a Hide holds until the context grew that much more
     ch = st.get("clear_hint") if isinstance(st.get("clear_hint"), dict) else {}
     if ch.get("tokens") and not running and clear_hint_place(root) == "pane":
         n = int(ch["tokens"])
-        items.append(guide_item("🧹", f"context {n // 1000}K · next task unrelated? you run /clear · the memo brings this work back", "/clear", id=f"clear:{n // 100000 * 100}"))
+        items.append(guide_item("🧹", f"context {n // 1000}K · next task unrelated? you run /clear · {saved_open_text(ch.get('open')) or 'the memo brings this work back'}", "/clear", id=f"clear:{n // 100000 * 100}"))
     return items
+
+
+def saved_open_text(n):
+    """`3 open items are saved in the memo` for the clear hint, '' for 0 or a hint stored without the count."""
+    n = n if isinstance(n, int) and n > 0 else 0
+    return f"{n} open item{'s are' if n != 1 else ' is'} saved in the memo" if n else ""
+
+
+def old_item_fill(line, n):
+    """One old Needs-you item inside old_items_fill and the pane's Check all: what to look at before anybody is asked."""
+    org = need_origin(line)
+    return (f"saved item {n} (#{need_id(line)}" + (f", from {org}" if org else "") + f") is old and may be done: {clip(need_text(line), 140).rstrip('.!?')}. "
+            "Re-check it in code, docs, git and tests; resolve it when the evidence shows it is done")
+
+
+def old_items_fill(old, sid=""):
+    """The Use text of the guide's old-items item: check_all_text over them, NEEDS_FILL_MAX at once; the user is asked only about what is truly open."""
+    num = lambda l: re.match(r"\s*(\d+)", l).group(1)
+    return (check_all_text("saved item", [old_item_fill(l, num(l)) for l in old[:NEEDS_FILL_MAX]], sid)
+            + " Look at code, docs, git and tests first; ask me only about what is still truly open. One that is still open stays: "
+            f"`{shell_cmd('memo.py')} recheck \"<#id>\"{' --session ' + shlex.quote(sid) if sid else ''} --trace \"<what you checked>\"` counts its age from today."
+            + (f" +{len(old) - NEEDS_FILL_MAX} more — run this again after these" if len(old) > NEEDS_FILL_MAX else ""))
 
 
 def check_all_text(what, fills, sid=""):
@@ -1677,12 +1737,7 @@ def history_totals(rows, base_model="opus", base_effort="high"):
     cost, base = sum(r.get("usd") or 0 for r in real), sum(r.get("base_usd") or 0 for r in real)
     u = sum(units(r.get("model"), r.get("effort")) for r in rows)
     ub = len(rows) * units(base_model, base_effort)
-    fails = {}
-    for r in rows:
-        if r.get("verdict") == "PASS" and fails.get(r.get("topic")):
-            fails.pop(r.get("topic"))
-        elif r.get("verdict") == "FAIL" and not r.get("resolved"):  # a FAIL resolved by hand (status.py --resolve, with evidence) is closed
-            fails[r.get("topic")] = fails.get(r.get("topic"), 0) + 1
+    open_fail = sum(1 for r in open_problem_rows(rows) if r.get("verdict") == "FAIL")
     models = {}
     for r in rows:  # spend per model, cheapest first: the pane's swatch table
         m = (r.get("model") or "?").lower()
@@ -1696,7 +1751,7 @@ def history_totals(rows, base_model="opus", base_effort="high"):
         e["usd"] = round(e["usd"], 4)
         e["pct"] = round(100 * e["usd"] / cost) if cost else round(100 * e["spawns"] / len(rows)) if rows else 0
     return {"spawns": len(rows), "tokens": sum(r["tokens"] for r in real), "usd": round(cost, 4), "base_usd": round(base, 4),
-            "saved_pct": round(100 * (1 - cost / base)) if base else round(100 * (1 - u / ub)) if ub else 0, "open_fail": sum(fails.values()),
+            "saved_pct": round(100 * (1 - cost / base)) if base else round(100 * (1 - u / ub)) if ub else 0, "open_fail": open_fail,
             "base_label": base_label_of(real, base_model), "by_model": by_model, "sessions": sessions}
 
 
@@ -1726,6 +1781,7 @@ def pane_resume(root, sid):
         return None
     c = lambda xs: [clip(x, PANE_TEXT) for x in xs]
     needs, fills = [], []  # another session's item is a row of information (`other: True`, prefixed) and never part of a fill
+    days = number_override(root, "Recheck after", zero=True)
     for l in d["open"][:20]:
         m = re.match(r"\s*(\d+)\.", l)
         n = int(m.group(1)) if m else None
@@ -1735,7 +1791,14 @@ def pane_resume(root, sid):
         x = {"n": n, "text": clip(need_text(l), PANE_TEXT)}
         needs.append(x)
         org = need_origin(l)
-        fills.append(f"owner decision {x['n']} is open: {clip(x['text'], 140).rstrip('.!?')}" + (f" (from {org})" if org else "") + ". Judge it first, then ask me with AskUserQuestion." if x["n"] else clip(x["text"], 140))
+        if x["n"] is None:
+            fills.append(clip(x["text"], 140))
+        elif need_old(l, days):  # as in the guide: it may be done, nobody is asked before a re-check
+            fills.append(old_item_fill(l, x["n"]))
+        else:
+            kind = need_kind(l)
+            fills.append(f"{kind} {x['n']} is open: {clip(x['text'], 140).rstrip('.!?')}" + (f" (from {org})" if org else "")
+                         + (". Judge it first, then ask me with AskUserQuestion." if kind == "owner decision" else ". Re-check it first, then ask me only if it is still truly open."))
     n_own = len(d["open_own"])
     needs_fill = check_all_text("Needs-you item", fills[:NEEDS_FILL_MAX], sid) if n_own >= 2 else None  # Check all for the Needs-you card: 2+ of this session's open
     if needs_fill and n_own > NEEDS_FILL_MAX:

@@ -14,11 +14,22 @@
                   · 3 nothing to change (already resolved / already open) — no trace line is written
                   · 4 no session (a write needs --session or a session state of this folder) · 5 the item is another session's (use --force)
     memo.py note <text>          add a user note to Decisions (something settled in chat), tagged `(s:<session> p:<project>)`
-    memo.py now < text           replace the Now section from stdin (what /abofles:memo writes)
+    memo.py now [--done "<#id>[,<#id>]" --trace "<evidence>"] < text   replace the Now section from stdin (what /abofles:memo writes). A Left or Next
+                                 line the new text leaves out is kept (and named) unless --done settles it with evidence (archived like left-done)
     memo.py receipt < text       record the task's receipt (Receipt place = pane): it counts as printed, at once — the task closes and
                                  the memo and the Abo Fles pane get it, the chat does not. `done: x` field lines, a missing 🧾 line and a
                                  missing `open` are put right first; exit 2 when stdin is no receipt, 3 when its fields cannot be read
-                                 (nothing recorded, the task stays open; both name what is missing and print the form)
+                                 (nothing recorded, the task stays open; both name what is missing and print the form). When older open items are
+                                 still saved (this session's FAIL / ATTENTION rows, its Now's Left lines, its own and untagged Needs-you items from
+                                 before this receipt) it lists them, three of a kind, with the command that settles each; nothing is settled by itself.
+                                 A receipt of work with no agents closes no task, but the Journal and the Now get it too, once
+    memo.py saved [--session <sid>]   every open item saved for this session (the same groups), each with its command; reads only
+    memo.py recheck "<#id>" --trace "<what you checked>" [--session <sid>] [--force]   a Needs-you item checked and still open: its stamp becomes now,
+                                 so `Recheck after` counts from today; the Journal keeps the evidence and the old stamp. Exit codes as resolve
+    memo.py left-done "<#id>[,<#id>]" --trace "<evidence>" [--session <sid>]   drop the Left lines of this session's Now that are done (the ids the
+                                 receipt's note prints; all or none), with the lines that continue them. archive.md keeps each line, the Journal the evidence;
+                                 `--undo "<#id>[,<#id>]"` (no trace) puts them back (the band's Undo runs it). Exit 1 no such line (the
+                                 Now changed) · 2 usage, a bare number or no evidence · 4 no session
       any write: exit 6 `memo busy` when another writer held the memo lock over 10 s (nothing written), 7 when the memo file could not be
       written (the error is printed; never `recorded`)
     memo.py path                 print the main memo path (`path mine`: this session's file)
@@ -118,6 +129,9 @@ def scope_arg(args):
         sys.exit(2)
     del args[i:i + 2]
     return v
+
+
+LEFT_DONE_USAGE = 'usage: memo.py left-done "<#id>[,<#id>]" --trace "<evidence>" [--session <sid>]   (the #id of each Left line, as the receipt\'s note prints it)'
 
 
 def no_session():
@@ -735,12 +749,12 @@ def close_inventory(root, st, sid, timeout=CLOSE_TIMEOUT, cap=None, pr=True):
     counts from its own start (first_started: a compact or a resume moves `started`). Line ids are unique (a repeat gets `#2`, `#3`)."""
     lines = []
     started = session_start(st)
-    # 1. the guide's open items, as guide_entries gives them (its FAIL, partial and stale-Now logic); owner decisions come per item below,
+    # 1. the guide's open items, as guide_entries gives them (its FAIL, partial and stale-Now logic); Needs-you items come per item below,
     #    context size and budget are no unfinished work
     try:
         for g in H.guide_entries(root, st, sid, ctx_state=(None, None)):
             gid = g.get("id") or ""
-            if g.get("p") == "✅" or gid.startswith(("dec:", "ctx", "budget", "clear")) or gid in ("close", "ultra"):  # close: the stored check itself; ultra, clear: an offer, no unfinished work
+            if g.get("p") == "✅" or gid.startswith(("dec:", "old:", "ctx", "budget", "clear")) or gid in ("close", "ultra"):  # close: the stored check itself; ultra, clear: an offer, no unfinished work
                 continue
             lines.append(close_line(f"guide:{gid}", "⛔" if g.get("p") in ("🔴", "⏳") else "⚠", "guide", g.get("text") or "", g.get("recheck") or g.get("fill") or ""))
     except Exception as e:
@@ -757,8 +771,8 @@ def close_inventory(root, st, sid, timeout=CLOSE_TIMEOUT, cap=None, pr=True):
         lines.append(close_line("needs", "not checked", "needs", f"Needs you could not be read ({type(e).__name__})"))
     # 2b. the Now's Left lines: work this session itself says is not done, one ⛔ each
     try:
-        for x in H.now_left(sess_read(root, sid)["Now"]):
-            lines.append(close_line(f"left:{hashlib.sha1(x.encode()).hexdigest()[:8]}", "⛔", "left", f"Left in the Now: {clip(x, 160)}",
+        for x, more in H.left_items(sess_read(root, sid)["Now"]):  # a wrapped line is one item, named by its head line
+            lines.append(close_line(f"left:{hashlib.sha1(x.encode()).hexdigest()[:8]}", "⛔", "left", f"Left in the Now: {clip(' '.join([x] + more), 160)}",
                                     "finish it, or say it stays open (an archive turns it into a Needs-you item)"))
     except Exception as e:
         lines.append(close_line("left", "not checked", "left", f"the Now's Left lines could not be read ({type(e).__name__})"))
@@ -1412,16 +1426,16 @@ def main():
         named = sess or os.environ.get("ABOFLES_SESSION") or ""
         sid = re.sub(r"[^A-Za-z0-9_-]", "", named) if "${" not in named else ""
     cmd = args[0] if args else "show"
-    writes = ("now", "note", "receipt", "resolve", "reopen", "move", "close-check", "close-waive", "close-add") + CURATOR_CMDS
+    writes = ("now", "note", "left-done", "recheck", "receipt", "resolve", "reopen", "move", "close-check", "close-waive", "close-add") + CURATOR_CMDS
     env_sid = os.environ.get("ABOFLES_SESSION") or ""
     env_sid = "" if "${" in env_sid else re.sub(r"[^A-Za-z0-9_-]", "", env_sid)
     if cmd in writes and blank and not (env_sid and H.state_path(env_sid).exists()):
         no_session()  # an empty --session names no session: never the folder's newest one, whose state and memo would get this write
     if cmd in writes and env_sid and not H.state_path(env_sid).exists():
         no_session()  # a ghost ABOFLES_SESSION: no session file is made for it, and the folder's newest session does not get its write either
-    if cmd in ("now", "note") + CURATOR_CMDS and not sid:
+    if cmd in ("now", "note", "left-done", "recheck", "saved") + CURATOR_CMDS and not sid:
         no_session()
-    if not sp and (sess or "").strip() and cmd in ("now", "note", "receipt", "resolve", "reopen") + CURATOR_CMDS:
+    if not sp and (sess or "").strip() and cmd in ("now", "note", "left-done", "recheck", "receipt", "resolve", "reopen") + CURATOR_CMDS:
         no_session()  # a named session (a UUID or a short id) with no state here: a write would make a session file for a session that does not exist
     if cmd == "scope":
         want = (args[1] if len(args) > 1 else "").strip().lower()
@@ -1536,14 +1550,15 @@ def main():
         hit = r.value
         print(f"{'reopened' if undo else 'resolved'}: {hit}")
         item = NEED_TAIL_RE.sub("", re.sub(r"^\d+\. \[.\] \S+ \S+ · (owner decision:\s*)?", "", hit.split(" → resolved")[0]))  # the hook's own tag pattern
+        kind = H.need_kind(hit)
         note = "" if undo else " ".join(rest[1:]).strip()
         if "--trace" in args:
-            memo_trace(cwd, sid, f"{'reopened' if undo else 'resolved'} by hand: owner decision {n}: " + (clip(item, 70) + f" · {note}" if note else item))  # the note is the evidence: it must survive the Journal clip
+            memo_trace(cwd, sid, f"{'reopened' if undo else 'resolved'} by hand: {kind} {n}: " + (clip(item, 70) + f" · {note}" if note else item))  # the note is the evidence: it must survive the Journal clip
         if undo:
             last_resolved_note(cwd, sid)  # a reopen ends the band's Undo
         elif sid:
             iid = re.search(r"#([0-9a-fA-F]{4})\b", hit)  # Undo reopens the item by its stable id: its number can change before the press
-            last_resolved_note(cwd, sid, f"owner decision {n}: {item}", script_cmd("memo.py", "reopen", f"#{iid.group(1)}" if iid else n, "--trace", "--session", sid))
+            last_resolved_note(cwd, sid, f"{kind} {n}: {item}", script_cmd("memo.py", "reopen", f"#{iid.group(1)}" if iid else n, "--trace", "--session", sid))
     elif cmd == "note":
         text = " ".join(args[1:]).strip()
         if not text:
@@ -1568,38 +1583,100 @@ def main():
             print("abofles: receipt not read — nothing recorded, the task stays open, " + receipt_missing(text, st) + "\n"
                   "(short form: `· open: <items>` on the 🧾 line, or `· open:` with one indented `  - <item>` sub-bullet per item)")
             sys.exit(3)
+        had = H.open_need_ids(cwd, sid)
         with state_lock(sid):  # the task closes now, as a printed receipt closes it at the turn's end: a next task in this turn counts apart
             stx = load_state(sid)
             root = H.project_root({"cwd": cwd}, stx)
             closed, rc, refusal = H.receipt_close(root, stx, sid, text, H.parse_receipt(text), own, foreign, False) if stx.get("started") else (False, None, None)
             stx["receipt_saved"] = {"text": text, "ts": time.time(), **({"closed": True} if closed else {})}
             save_state(sid, stx)
-        wrote = None
-        if closed:
+        wrote = moved = None
+        if closed or rc:  # a receipt with no agents closes no task: journaled all the same
             if rc:
-                wrote = H.journal_keep(root, sid, rc)  # a busy or failed write is kept for the next Stop or spawn, as the hook's own path does
+                wrote = H.journal_keep(root, sid, rc)
+                moved = wrote.value if wrote else None  # a busy or failed write is kept for the next Stop or spawn, as the hook's own path does
             with state_lock(sid):  # the receipt's open items just reached Needs you: the guide and the pane show them
                 stx = load_state(sid)
                 refresh_guide(root, stx, sid)
                 save_state(sid, stx)
         if wrote is not None and not wrote:  # the task closed, but the Journal and Now never got the receipt: say so, never `recorded`
-            print(f"abofles: receipt closed the task but the memo write failed — {wrote.reason}")
+            print(f"abofles: receipt {'closed the task' if closed else 'read'} but the memo write failed — {wrote.reason}")
             sys.exit(CODE_EXIT.get(wrote.code, 1))
         if refusal:
             print(refusal)
             print("abofles: receipt kept — the task stays open until the reviewers ran; record the receipt again after them")
         else:
-            print("abofles: receipt recorded — it shows in the Abo Fles pane and the memo" + (" now" if closed else " when the turn ends") + "; end the turn with one short sentence, do not print it")
+            print("abofles: receipt recorded — it shows in the Abo Fles pane and the memo" + (" now" if closed or rc else " already" if H.receipt_key(H.parse_receipt(text)) == load_state(sid).get("receipt_key") else " when the turn ends") + "; end the turn with one short sentence, do not print it")
+            note = H.settle_note(root, load_state(sid), sid, H.parse_receipt(text), had, moved)
+            if note:
+                print(note)
+    elif cmd == "saved":
+        rows = H.settle_rows(cwd, st, sid)
+        print(H.settle_text(rows, f"abofles: {len(rows)} open item{'s are' if len(rows) != 1 else ' is'} saved. Settle only what is proven done, with the evidence; leave the rest:", sid) or "abofles: nothing open is saved for this session")
+    elif cmd == "recheck":
+        rest = [a for a in args[1:] if a != "--force"]
+        ev = take_opt(rest, "--trace")
+        if len(rest) != 1 or not re.fullmatch(r"#?[0-9a-fA-F]{4}|\d{1,3}", rest[0]):
+            print('usage: memo.py recheck "<#id>" --trace "<what you checked>" [--session <sid>] [--force]')
+            sys.exit(2)
+        if not (ev or "").strip():
+            print(NO_EVIDENCE.replace("resolve needs", "recheck needs"))
+            sys.exit(2)
+        r = memo_apply(cwd, "recheck", sid, ref=rest[0], note=ev, force="--force" in args)
+        if not r:
+            print("abofles: " + r.reason)
+            sys.exit(CODE_EXIT.get(r.code, 1))
+        with state_lock(sid):  # the guide's old item counts one less
+            stx = load_state(sid)
+            refresh_guide(cwd, stx, sid)
+            save_state(sid, stx)
+        print(f"still open, checked today: {r.value}")
+    elif cmd == "left-done":
+        rest = [a for a in args[1:] if a != "--undo"]
+        undo = "--undo" in args
+        ev = take_opt(rest, "--trace")
+        refs = [r for a in rest for r in re.split(r"[,\s]+", a) if r]
+        if not refs or any(not re.fullmatch(r"#?[0-9a-fA-F]{4}", r) for r in refs):  # never by its place in the list: the list may have changed
+            print(LEFT_DONE_USAGE)
+            sys.exit(2)
+        if not undo and not (ev or "").strip():
+            print(NO_EVIDENCE.replace("resolve needs", "left-done needs"))
+            sys.exit(2)
+        r = memo_apply(cwd, "left_restore", sid, refs=refs) if undo else memo_apply(cwd, "left_done", sid, refs=refs, note=ev)
+        if not r:
+            print("abofles: " + r.reason)
+            sys.exit(CODE_EXIT.get(r.code, 1))
+        if undo:  # the band's Undo is spent; the guide and the pane's Resume show the Now with them again
+            last_resolved_note(cwd, sid)
+        else:  # the band's Undo puts them back until the next turn ends, as after a resolve
+            last_resolved_note(cwd, sid, "Left: " + "; ".join(r.value), script_cmd("memo.py", "left-done", "--undo", ",".join("#" + H.left_id(x, sid) for x in r.value), "--session", sid))
+        for x in r.value:
+            print(f"{'back in the Now' if undo else 'done, left the Now'}: {x}")
     elif cmd == "now":
+        rest = args[1:]
+        done, ev = take_opt(rest, "--done"), take_opt(rest, "--trace")
+        refs = [x for x in re.split(r"[,\s]+", done or "") if x]
+        if done is not None and (not refs or any(not re.fullmatch(r"#?[0-9a-fA-F]{4}", x) for x in refs) or not (ev or "").strip()):
+            print('usage: memo.py now [--done "<#id>[,<#id>]" --trace "<evidence>"] < text   (--done: the Left / Next lines this Now leaves out because they are done)')
+            sys.exit(2)
         text = sys.stdin.read()
         if not text.strip():
             print("usage: memo.py now < text")
             sys.exit(2)
-        r = memo_apply(cwd, "now", sid, text=text)
+        r = memo_apply(cwd, "now", sid, text=text, guard=True, done=refs, note=ev or "")
         if not r:
             print("abofles: " + r.reason)
-            sys.exit({"busy": 6, "write-failed": 7}.get(r.code, 4))
+            sys.exit(CODE_EXIT.get(r.code, {"busy": 6, "write-failed": 7}.get(r.code, 4)))
         print(session_memo_path(cwd, sid))  # where the Now section went
+        if r.value:  # nothing leaves the Now without evidence: what the new text left out stays
+            print(f"abofles: kept {len(r.value)} line{'s' if len(r.value) != 1 else ''} this Now left out (no evidence it is done): "
+                  + "; ".join(f"{k} #{H.left_id(t, sid)} {clip(t, 80)}" for k, t in r.value)
+                  + f". Done? Write the Now again with `--done \"{','.join('#' + H.left_id(t, sid) for _, t in r.value)}\" --trace \"<evidence>\"`, or `memo.py left-done`.")
+        if refs:
+            with state_lock(sid):  # settled lines: the guide and the pane follow
+                stx = load_state(sid)
+                refresh_guide(cwd, stx, sid)
+                save_state(sid, stx)
     elif cmd in ("help", "--help", "-h"):
         print(__doc__)
     else:

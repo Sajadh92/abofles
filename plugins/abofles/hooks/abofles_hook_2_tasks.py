@@ -111,6 +111,51 @@ def plan_wrapped(tool, items):
     return bool(items) and tool == "mcp__ccd_turn__wrap_up"
 
 
+def plan_texts(st):
+    """The step texts of the session's task list and of the one it replaced last (st plan_prev): Left lines that are the list's, never left work."""
+    return [x.get("content") or "" for x in ((st or {}).get("plan") or {}).get("items") or [] if isinstance(x, dict)] + list((st or {}).get("plan_prev") or [])
+
+
+def plan_strip(st):
+    """The step texts a Left line may be dropped for as the list's own line: plan_texts, but never a line the memo had before a list took it in
+    (st plan_absorbed) unless its step was completed, and never an unfinished step of a list that is no longer live (a wrapped one: its open
+    steps are left work). Nothing leaves the Now without evidence."""
+    pl = (st or {}).get("plan") or {}
+    status = {x.get("content"): x.get("status") for x in pl.get("items") or [] if isinstance(x, dict)}
+    own = now_own(st)
+    live = plan_live(pl)
+    return [t for t in plan_texts(st) if not (t in own and status.get(t) != "completed") and (live or status.get(t, "completed") == "completed")]
+
+
+def now_own(st):
+    """The Left / Next texts that are the memo's own although a task list names them: lines it had before a list took them in (st plan_absorbed)
+    and the open steps a list left when it closed (st now_own). Only their step's completion or evidence takes them out (now_guard)."""
+    return set((st or {}).get("plan_absorbed") or {}) | set((st or {}).get("now_own") or [])
+
+
+def plan_absorb(st, before, prev_items, items, closing):
+    """Remember the Now's own Left / Next lines a list takes in (`before` = [(label, text)] of the Now before this call; st plan_absorbed {text: label})
+    and return [(label, text)] to put back: a taken-in line whose step left the list unfinished, or every unfinished one when the list closes."""
+    prev_c = {x.get("content") for x in prev_items or [] if isinstance(x, dict)}
+    status = {x.get("content"): x.get("status") for x in items or [] if isinstance(x, dict)}
+    prev_s = {x.get("content"): x.get("status") for x in prev_items or [] if isinstance(x, dict)}
+    absorbed = dict(st.get("plan_absorbed") or {})
+    for lab, t in before:
+        if t in status and t not in prev_c and t not in absorbed:
+            absorbed[t] = lab
+    back = [(lab, t) for t, lab in absorbed.items()
+            if (t not in status and prev_s.get(t) != "completed") or (closing and status.get(t) not in (None, "completed"))]
+    keep = {t: lab for t, lab in absorbed.items() if t in status and status[t] != "completed" and not closing}
+    fin = [t for t in absorbed if status.get(t) == "completed"]
+    if fin:  # the memo's own line whose step the list completed: it may leave the Now as done (now_guard), whenever that Now is next rewritten
+        st["plan_done"] = [*[x for x in st.get("plan_done") or [] if x not in fin], *fin][-20:]
+    if keep:
+        st["plan_absorbed"] = keep
+    else:
+        st.pop("plan_absorbed", None)
+    return back
+
+
 def plan_live(plan):
     """True when a stored list (st["plan"]) is open for the nudges and the memo: an unfinished step, and not hidden by a wrap_up."""
     plan = plan if isinstance(plan, dict) else {}
@@ -172,6 +217,7 @@ def plan(data):
     if in_subagent(data) or data.get("tool_name") not in PLAN_TOOLS:
         return
     sid = data.get("session_id", "")
+    tree = git_tree(project_root(data, load_state(sid)))  # before any lock: `git status` may take up to its timeout
     with state_lock(sid):
         st = load_state(sid)
         if "started" not in st:
@@ -179,15 +225,44 @@ def plan(data):
         remember_transcript(data, st)
         st["plan_seeded"] = True  # this call is newer than anything a seed would read: no rebuild after it
         prev = st.get("plan") or {}
+        try:
+            sess = sess_read(project_root(data, st), sid)
+            nowf = now_fields(sess["Now"])
+            before = [(k, t) for k in ("Left", "Next") for t in nowf.get(k, [])]
+            if "next_proposed" not in st:  # a state from before the key: the list's write replaces the mark next_proposals reads them off
+                st["next_proposed"] = [t for t in nowf.get("Next", []) if t in next_proposals(st, sess["Now"], sess["Journal"])][:20]
+        except Exception:
+            before, nowf = [], {}
         items = plan_apply(prev.get("items"), data.get("tool_name"), data.get("tool_input") or {}, data.get("tool_response"))
         plan_set(st, items, plan_wrapped(data.get("tool_name"), items))
+        prev_c = {x.get("content") for x in prev.get("items") or [] if isinstance(x, dict)}
+        status = {x.get("content"): x.get("status") for x in items if isinstance(x, dict)}
+        own = now_own(st) | {t for _, t in before if t in status and t not in prev_c}  # before plan_absorb: a closing list drops its record
+        restore = plan_absorb(st, before, prev.get("items"), items, not plan_live(st["plan"]))
+        released = [c for c, s_ in status.items() if s_ != "completed"] if not plan_live(st["plan"]) else []
+        if released and st.get("next_proposed"):  # an open step a closed list leaves is the memo's own line, also one a receipt had proposed before the list took it in
+            st["next_proposed"] = [p for p in st["next_proposed"] if p not in released]
+        fin = [t for t in (st.get("now_own") or []) if status.get(t) == "completed"]
+        if fin:  # an open step a closed list left that a later list completed: done, as above
+            st["plan_done"] = [*[x for x in st.get("plan_done") or [] if x not in fin], *fin][-20:]  # a list that closes with open steps leaves them as Left lines: the memo's now
+        texts = {t for _, t in before} | {m.group(1).strip() for x in nowf.get("Task", []) for m in [re.match(r"step \d+ of \d+ — (.+)$", x)] if m} if before or nowf else set()  # the step in work is in Task
+        mine = [t for t in dict.fromkeys([*(st.get("now_own") or []), *released]) if status.get(t) != "completed" and (t in texts or t in released)]
+        if mine:
+            st["now_own"] = mine[:PLAN_STEP_MAX * 2]
+        else:
+            st.pop("now_own", None)
+        gone = [x.get("content") for x in prev.get("items") or [] if isinstance(x, dict) and x.get("content") not in {y.get("content") for y in items}
+                and x.get("content") not in {b for _, b in restore}]  # a line put back is the memo's again, never the old list's
+        if gone:
+            st["plan_prev"] = gone[:PLAN_STEP_MAX]  # the steps this call reworded or dropped: Left lines with their words are the list's, never left work
         if data.get("tool_name") == "mcp__ccd_turn__wrap_up" and str((data.get("tool_input") or {}).get("ask") or "").strip():
             st["turn_ask"] = st.get("turn_ts")  # this turn ends on a question to the user: receipt() asks for no receipt now
         st["plan_calls"], st["plan_warned"] = 0, 0
         root = project_root(data, st)
         if st.get("plan"):  # open: the list is added to Now; done or wrapped: its lines are taken out again
             try:
-                memo_apply(root, "plan_now", sid, items=st["plan"]["items"], wrapped=st["plan"]["wrapped"])  # the memo's Now follows the list: resume, guide and pane read it
+                memo_apply(root, "plan_now", sid, items=st["plan"]["items"], wrapped=st["plan"]["wrapped"], prev=prev.get("items"),
+                           settled=(st.get("receipt_ts") or 0) > (prev.get("ts") or 0) / 1000, tree=tree, restore=restore, own=sorted(own))  # the memo's Now follows the list: resume, guide and pane read it
             except Exception:
                 pass
         refresh_pane(root, st, sid)
@@ -210,6 +285,19 @@ def plan_tick(st, cwd):
             "name, update it now: `advance`, or the whole list with the new step in place. The person reads the list to know where the work is.")
 
 
+def ultra_drop(data):
+    """An edit in a later turn than the 🔴 change's close is the next task's work: the deep-review offer of the last one goes (agents drop it themselves)."""
+    sid = data.get("session_id", "")
+    if not (load_state(sid).get("ultra_hint") or {}).get("topic"):
+        return
+    with state_lock(sid):
+        st = load_state(sid)
+        if (st.get("ultra_hint") or {}).get("ts", 0) < int(st.get("turn_ts") or 0):
+            st.pop("ultra_hint")
+            refresh_guide(project_root(data, st), st, sid)
+            save_state(sid, st)
+
+
 def edit(data):
     """PostToolUse on Edit/Write/MultiEdit/NotebookEdit: count where the session's edits land (subagent edits included —
     they are this session's work). When another repository holds most of them, the session's memo moves there."""
@@ -220,6 +308,7 @@ def edit(data):
     if path:
         work_count(data, [path], edit=True)
         close_touch(data)  # a stored close check whose fingerprint moved is stale now (a subagent's edit too)
+        ultra_drop(data)
     if in_subagent(data):
         return
     sid = data.get("session_id", "")
@@ -1036,7 +1125,7 @@ def none_rest(item):
     return []
 
 
-TRACE_RE = re.compile(r"· ((resolved|reopened) by hand|moved here from \S+):")  # a hand-trace journal line is not a receipt: receipt counters skip it
+TRACE_RE = re.compile(r"· ((resolved|reopened|left done|left restored|re-checked) by hand|moved here from \S+):")  # a hand-trace journal line is not a receipt: receipt counters skip it
 
 
 def journal_add(sec, entry, cwd=None, session_id=""):
@@ -1063,7 +1152,7 @@ def trim_to_archive(cwd, lines, keep, heading, newest_first=False):
 
 
 MEMO_OPS = ("now", "needs", "journal", "trace", "decision", "match", "resolve", "reopen", "move", "precompact", "postcompact",
-            "list", "merge", "move_item", "drop_item", "drop_decision", "archive_session", "rewrite_now", "plan_now", "close")  # plan_now: the task list writes Now; the seven before it are the memo agent's (see "Memo curator ops"); close: the stored close-check verdict
+            "list", "merge", "move_item", "drop_item", "drop_decision", "archive_session", "rewrite_now", "plan_now", "close", "left_done", "left_restore", "recheck")  # recheck: an open item checked and still open; left_done: done Left lines leave the Now; plan_now: the task list writes Now; the seven before it are the memo agent's (see "Memo curator ops"); close: the stored close-check verdict
 
 
 class MemoResult:
@@ -1121,6 +1210,10 @@ def memo_apply(cwd, op, sid, project=None, **kw):
             outer += failed
     if failed:
         return memo_refuse("write-failed", "memo not written — " + "; ".join(failed[:2]))
+    if op in ("now", "rewrite_now") and getattr(r, "next_own", None) is not None:  # after the memo's lock: the session state has its own (plan() holds that one first)
+        next_owned(sid, *r.next_own)
+    elif op == "postcompact" and isinstance(r, dict):
+        next_proposed(sid, r.get("next"))
     return r if isinstance(r, MemoResult) else MemoResult(True, r)
 
 
@@ -1144,10 +1237,44 @@ def memo_journal(cwd, session_id, rc, project=None):
 JOURNAL_RETRY_MAX = 5  # receipts a session keeps for a retry at most (the newest)
 
 
+def next_proposed(session_id, nexts):
+    """The Next lines a receipt (or the Now PreCompact writes from it, or PostCompact from the summary) just wrote: proposals, not the memo's own lines. The next receipt's `next` replaces
+    them (now_guard); a Next line the memo owns — written by `memo.py now`, the user, or taken in by a list — is never replaced, only moved to Left."""
+    if nexts is None:
+        return
+    try:
+        with state_lock(session_id):
+            st = load_state(session_id)
+            if "started" in st or st:
+                st["next_proposed"] = list(nexts)[:20]
+                save_state(session_id, st)
+    except Exception:
+        pass
+
+
+def next_owned(session_id, texts=(), seed=None):
+    """After a Now write that is no receipt's: `texts` (the Left / Next lines `memo.py now` wrote) are the memo's own from now on, never a proposal,
+    whatever a receipt proposed in the same words. `seed`: the proposals a state with no next_proposed yet had (next_proposals read them off the
+    Now's mark, which this write replaced); the key is set from here on."""
+    try:
+        with state_lock(session_id):
+            st = load_state(session_id)
+            if st:
+                old = st.get("next_proposed")
+                new = [p for p in (list(seed or []) if old is None else old) if p not in set(texts)][:20]
+                if new != old:
+                    st["next_proposed"] = new
+                    save_state(session_id, st)
+    except Exception:
+        pass
+
+
 def journal_keep(cwd, session_id, rc):
     """memo_journal from a hook: a receipt the memo refused for a busy lock or a failed read or write is kept in the session state, and
     journal_retry writes it at the next Stop or spawn — a busy memo never drops a receipt."""
     r = memo_journal(cwd, session_id, rc)
+    if r and isinstance(r.value, dict):
+        next_proposed(session_id, r.value.get("next"))
     if not r and r.code in ("busy", "write-failed"):
         try:
             with state_lock(session_id):
@@ -1189,30 +1316,30 @@ def journal_bits(rc):
 
 def _op_journal(cwd, session_id, project, rc):
     """A receipt: one Journal line in the session file (newest first), this session's Now rewritten from it, its must-see
-    items added to the main memo's Needs you (tagged with the repository they are about), and the session's index line refreshed."""
+    items added to the main memo's Needs you (tagged with the repository they are about), and the session's index line refreshed.
+    Returns receipt_now_write's {cut, looks}: the old Left lines it moved to Needs you and the ones that look done by it (the receipt's note lists both first)."""
     stamp = time.strftime("%m-%d %H:%M")
     s = sess_read(cwd, session_id)
+    before = s["Journal"]
     journal_add(s, f"- {stamp} · " + " · ".join(journal_bits(rc)), cwd, session_id)
-    cut = []
-    s["Now"] = now_text(receipt_now(cwd, s["Now"], rc, cut), " · from receipt")  # the band's "next from the memo" must follow the receipt, not the last /abofles:memo
     try:
-        plan = load_state(session_id).get("plan") or {}
+        st = load_state(session_id)
     except Exception:
-        plan = {}
+        st = {}
+    plan = st.get("plan") or {}
+    sec = memo_read(cwd)
+    moved = receipt_now_write(cwd, session_id, project, s, sec, rc, " · from receipt", plan_strip(st), st, before)  # the band's "next from the memo" must follow the receipt, not the last /abofles:memo
     pl = plan.get("items") or []
     if plan_live(plan):  # a receipt mid-list is a step's, not the task's end: Now stays on the list (a wrapped list is no list in work)
-        s["Now"] = now_text(plan_now_text(pl, s["Now"]), PLAN_NOW_MARK) if plan_now_text(pl, s["Now"]) else s["Now"]
-    sec = memo_read(cwd)
+        body = plan_now_text(pl, s["Now"])
+        s["Now"] = now_text(now_guard(cwd, session_id, s["Now"], body, st=st), PLAN_NOW_MARK) if body else s["Now"]
     need = [l for l in sec["Needs you"].splitlines() if l.strip()]
     for item in needs_items(rc.get("open"), receipt_items(rc, "open")):
         if not need_dup(need, need_key(item), session_id):
             need.append(need_line(need, stamp, item, session_id, project))
-    if cut:  # Left lines past OLD_LEFT_KEEP leave Now with a trace: one open item names them
-        item = clip("left open, past the Now's Left lines: " + "; ".join(cut), 1200)
-        if not need_dup(need, need_key(item), session_id):
-            need.append(need_line(need, stamp, item, session_id, project, 1200))
     sec["Needs you"] = "\n".join(need)
     memo_touch(cwd, session_id, s, sec)
+    return moved
 
 
 def memo_needs(cwd, session_id, item, project=None):
@@ -1327,6 +1454,46 @@ def need_find(lines, ref):
     return out
 
 
+def left_to_needs(need, cut, session_id, project):
+    """Left lines past OLD_LEFT_KEEP leave the Now as one open Needs-you item each (added to `need`): every one has its own #id and is settled alone."""
+    for item in cut:
+        if not need_dup(need, need_key(item), session_id):
+            need.append(need_line(need, time.strftime("%m-%d %H:%M"), item, session_id, project, 1200))
+
+
+def item_same(a, b):
+    """True when two texts are the same open item: the same need_key, or one the clipped start of the other (a Needs-you line is clipped shorter than its Left line)."""
+    a, b = (str(x or "").split(FREE_TEXT_NOTE)[0].strip() for x in (a, b))
+    ka, kb = need_key(a), need_key(b)
+    pre = lambda x, k, k2: x.endswith("…") and len(k) >= ITEM_PREFIX_MIN and k2.startswith(k)  # a short clipped text is no proof
+    return bool(ka and kb) and (ka == kb or pre(a, ka, kb) or pre(b, kb, ka))
+
+
+ITEM_PREFIX_MIN = 40  # characters of a clipped item's words before its start may stand for a longer text
+
+
+def need_old(line, days, now=None):
+    """True when an open Needs-you item's stamp (`MM-DD HH:MM`, no year: stamp_epoch) is more than `days` days old (`Recheck after`): it may be done by
+    now. 0 days = never; an item with no readable stamp counts as fresh."""
+    m = re.match(r"\d+\. \[.\] (\d\d-\d\d \d\d:\d\d) · ", (line or "").strip())
+    now = time.time() if now is None else now
+    e = stamp_epoch(m.group(1), now) if m and days > 0 else None
+    if e is None and m and days > 0 and m.group(1).startswith("02-29"):  # a leap day: the latest leap year's
+        y = time.localtime(now).tm_year
+        while not calendar.isleap(y) or time.mktime(time.strptime(f"{y} {m.group(1)}", "%Y %m-%d %H:%M")) > now + 86400:
+            y -= 1
+        e = time.mktime(time.strptime(f"{y} {m.group(1)}", "%Y %m-%d %H:%M"))
+    return e is not None and now - e > days * 86400
+
+
+OWNER_DECISION_RE = re.compile(r"\b(?:owner|user)(?:['’]s)?\s+(?:decision|approval)\b|\byour\s+(?:decision|approval)\b", re.I)  # decision words only: "the user call site" is code
+
+
+def need_kind(line):
+    """What a Needs-you item is called: `owner decision` when its text says it is one (a decision, an approval), else `open item` (a backlog note, a question, an ATTENTION)."""
+    return "owner decision" if OWNER_DECISION_RE.search(need_text((line or "").split(" → resolved")[0])) else "open item"
+
+
 def need_text(line):
     """A Needs-you line without its number, box, stamp and origin tag."""
     return NEED_TAIL_RE.sub("", NEED_HEAD_RE.sub("", line.strip()))
@@ -1334,6 +1501,17 @@ def need_text(line):
 
 _CLOSED_NOW_RE = re.compile(r"^(?:Task\s+)?(?:none\s*[—–-]\s*)?session (?:is )?(?:closed|archived|ended)\b", re.I)
 CLOSED_IDLE_DAYS = 14  # a session can sit for days and come back (a long weekend): only this long counts as gone
+
+
+def need_orphan(root, line, now=None):
+    """True for a Needs-you line tagged with a session that has no file here, live or archived, whose stamp is older than CLOSED_IDLE_DAYS: nobody comes back for it."""
+    ts = need_tag_of(line)[0]
+    if not ts or (memo_dir(root) / f"{ts}.md").exists() or (archive_dir(root) / f"{ts}.md").exists():
+        return False
+    m = re.match(r"\d+\. \[.\] (\d\d-\d\d \d\d:\d\d) · ", (line or "").strip())
+    now = time.time() if now is None else now
+    e = stamp_epoch(m.group(1), now) if m else None
+    return e is not None and now - e > CLOSED_IDLE_DAYS * 86400
 
 
 def session_closed(root, k):
@@ -1371,7 +1549,7 @@ def need_split(lines, session_id, root, scope="project"):
         if scope != "session" and me and ts and ts != me:
             if ts not in closed:
                 closed[ts] = session_closed(root, ts)  # once per session: it reads that session's file
-            if closed[ts]:
+            if closed[ts] or need_orphan(root, l):
                 own.append(l)
                 continue
         (own if me and ts == me else other).append(l)
@@ -1469,6 +1647,7 @@ def _op_match(cwd, session_id, project, question, answer, options):
         if need_open(l) and l in own and match_settles(l, question):
             if pick:
                 lines[i] = l.replace("[ ]", "[x]", 1) + f" → resolved {time.strftime('%m-%d %H:%M')}: answered"
+                left_twins_drop(cwd, sec, session_id, l, "answered: " + str(answer or ""))
                 n += 1
             else:
                 tag = NEED_TAIL_RE.search(l)
@@ -1602,7 +1781,7 @@ def _need_target(cwd, session_id, ref, box, force):
         return memo_refuse("no-item", f"item {ref} is ambiguous ({len(open_)} items) — use its number")
     i = open_[0]
     ts, tp = need_tag_of(lines[i])
-    if ts and ts != sid8(session_id) and not force and not session_closed(cwd, ts):
+    if ts and ts != sid8(session_id) and not force and not session_closed(cwd, ts) and not need_orphan(cwd, lines[i]):
         return memo_refuse("other-session", f"item {ref} belongs to session {ts}" + (f" ({tp})" if tp else "") + " — not yours; pass --force to settle it from this session")
     return sec, lines, i
 
@@ -1615,8 +1794,29 @@ def _op_resolve(cwd, session_id, project, ref, note="", force=False):
     l = lines[i]
     lines[i] = l.replace("[ ]", "[x]", 1) + f" → resolved {time.strftime('%m-%d %H:%M')}" + (f": {clip(note, 120)}" if note else "")
     sec["Needs you"] = "\n".join(lines)
+    left_twins_drop(cwd, sec, session_id, l, note)
     memo_write(cwd, sec, session_id)
     return l
+
+
+def _op_recheck(cwd, session_id, project, ref, note="", force=False):
+    """An open item checked and still open: its stamp becomes now, so `Recheck after` counts from this check. The evidence and the old stamp go to the Journal."""
+    if not str(note or "").strip():
+        return memo_refuse("bad-arg", "recheck needs the evidence")
+    t = _need_target(cwd, session_id, ref, "[ ]", force)
+    if isinstance(t, MemoResult):
+        return t
+    sec, lines, i = t
+    m = re.match(r"(\s*\d+\. \[ \] )(\d\d-\d\d \d\d:\d\d)( · )", lines[i])
+    if not m:
+        return memo_refuse("no-item", f"item {ref} has no stamp to move")
+    idv, was = need_id(lines[i]), m.group(2)
+    lines[i] = m.group(1) + time.strftime("%m-%d %H:%M") + lines[i][m.end(2):]
+    sec["Needs you"] = "\n".join(lines)
+    s = sess_read(cwd, session_id)
+    journal_add(s, f"- {time.strftime('%m-%d %H:%M')} · re-checked by hand: still open #{idv} (since {was}): {clip(need_text(lines[i]), 70)} · {clip(note, 200)}", cwd, session_id)
+    memo_touch(cwd, session_id, s, main=sec)
+    return lines[i]
 
 
 def _op_reopen(cwd, session_id, project, ref, force=False):
@@ -1626,6 +1826,7 @@ def _op_reopen(cwd, session_id, project, ref, force=False):
     sec, lines, i = t
     lines[i] = lines[i].replace("[x]", "[ ]", 1).split(" → resolved")[0]
     sec["Needs you"] = "\n".join(lines)
+    left_twins_restore(cwd, sec, session_id, lines[i])
     memo_write(cwd, sec, session_id)
     return lines[i]
 

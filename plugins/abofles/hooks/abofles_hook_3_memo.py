@@ -224,7 +224,7 @@ def _op_archive_session(cwd, session_id, project, target, curator=False, force=F
     f0 = memo_fails()
     sec = memo_read(cwd)
     s = sess_read(cwd, k)
-    left = now_left(s["Now"])
+    left = [" ".join([t] + c) for t, c in left_items(s["Now"])]
     if memo_fails() > f0:
         return memo_refuse("read-failed", f"the memo of {cwd} could not be read — nothing archived")
     if not force:
@@ -287,7 +287,7 @@ def _op_rewrite_now(cwd, session_id, project, target, text, curator=False):
     le = stamp_epoch(lr[0]) if lr else None
     if not mark and (le is None or we is None or we >= le):
         return memo_refuse("refused", f"the Now of session {k} was written by `memo.py now` and is not older than its last receipt — it is the user's own, left as it is")
-    new = {lab: [now_label_line(l) for l in ls] for lab, ls in now_raw(text).items() if lab in ("Task", "Left", "Next")}
+    new = {lab: [now_label_line(l) for l in ls] for lab, ls in now_raw(text).items() if lab in ("Task", "Left", "Next")}  # a Left or Next line it leaves out comes back (now_guard)
     if not new:
         return memo_refuse("bad-arg", "rewrite-now needs Task, Left or Next lines on stdin")
     if we is not None and time.time() - we < REWRITE_NOW_MIN_AGE:
@@ -296,9 +296,15 @@ def _op_rewrite_now(cwd, session_id, project, target, text, curator=False):
     lines = []
     for lab in ("Task", "Done", "Left", "Decisions", "Next", "Verify", "Tree"):
         lines += new.get(lab) or old.get(lab, [])
-    s["Now"] = now_text("\n".join(lines), " · from memo agent")
-    memo_touch(cwd, k, s, active=k == sid8(session_id))
-    return k
+    mine = k == sid8(session_id)
+    st = load_state(session_id) if mine else {"next_proposed": []}  # another session's state is not at hand: none of its lines leaves as a proposal
+    seed = next_proposals(st, s["Now"], s["Journal"])
+    s["Now"] = now_text(now_guard(cwd, k, s["Now"], "\n".join(lines), st=st, proposed=seed), " · from memo agent")
+    memo_touch(cwd, k, s, active=mine)
+    r = MemoResult(True, k)
+    if mine:  # a state from before next_proposed: the proposals this Now keeps are named there now (the new mark says nothing)
+        r.next_own = ((), [t for lab, t in now_kept_lines(s["Now"]) if lab == "Next" and t in seed])
+    return r
 
 
 def now_blocks(now_text):
@@ -328,10 +334,34 @@ def memo_now(cwd, text, session_id=""):
     memo_apply(cwd, "now", session_id, text=text)
 
 
-def _op_now(cwd, session_id, project, text, mark=""):
+def _op_now(cwd, session_id, project, text, mark="", guard=False, done=(), note=""):
+    """Replace this session's Now with `text`. `guard` (`memo.py now`, /abofles:memo): the write goes through now_guard — a Left or Next line the new
+    text leaves out is kept — unless it is settled in the same call: `done` = the left_id ids of those lines, `note` = the evidence (archived like
+    left-done). Returns the lines kept that way, [(label, text)]. Every Left / Next line it writes is the memo's own from here on, whatever a receipt
+    proposed in the same words (next_own: memo_apply takes them out of st next_proposed)."""
     s = sess_read(cwd, session_id)
-    s["Now"] = now_text(text, mark)
+    old = s["Now"]
+    gone = []
+    if guard and done:
+        note = " ".join(str(note or "").split())
+        refs = {str(r).strip().lstrip("#").lower() for r in done if str(r).strip()}
+        lines = now_kept_lines(old)
+        bad = [r for r in refs if not any(left_id(t, session_id) == r for _, t in lines)]
+        if bad or not note:
+            return memo_refuse("no-item" if bad else "bad-arg", f"no Left or Next line #{', #'.join(sorted(bad))} in this session's Now — nothing written" if bad else "--done needs --trace \"<evidence>\"")
+        heads = [t for _, t in lines if left_id(t, session_id) in refs]
+        pairs = left_with_cont(old, heads)
+        pairs += [(t, None, 0) for t in heads if t not in {x for x, _, _ in pairs}]  # a Next line: no continuation
+        gone = [x for x, _, _ in pairs]
+        left_archive(cwd, sid8(session_id), pairs, note)
+        journal_add(s, f"- {time.strftime('%m-%d %H:%M')} · left done by hand: " + clip("; ".join(clip(x, 70) for x in gone), 200) + f" · {clip(note, 200)}", cwd, session_id)
+    body = now_guard(cwd, session_id, old, text, allow=gone) if guard else text
+    s["Now"] = now_text(body, mark)
     memo_touch(cwd, session_id, s)
+    have = {t for _, t in now_kept_lines(text)}
+    r = MemoResult(True, [(k, t) for k, t, _ in now_items(body) if t not in have])  # a wrapped Left line once, by its head line
+    r.next_own = ([t for _, t in now_kept_lines(body)],)
+    return r
 
 
 NOW_LABEL_RE = re.compile(r"^[`*]*(Written|Task|Done|Left|Decisions|Next|Verify|Tree)[`*]*(?:\s*(?::|→|->)[`*]*(?=\s|$)|(?=\s|$))\s*")  # `Task  x`, `Task: x`, `Task → x`, `` `Task` → x ``, `**Task:** x`
@@ -378,10 +408,13 @@ PLAN_NOW_MARK = " · from task list"
 PLAN_NOW_DONE = 3  # finished steps the Now names (the newest)
 
 
-def plan_now_text(items, old_block):
+def plan_now_text(items, old_block, prev=None, restore=()):
     """The Now body with an open task list added to it, nothing taken away: Task gets the step in progress (`step k of n — …`) first, the old
     Task after it (a `none — between tasks` gives way); Left gets the steps after the next one, after the old Left; Next gets the next step
-    first, the old Next after it (a `none …` gives way). Done, Decisions, Verify and Tree are kept as they are."""
+    first, the old Next after it (a `none …` gives way). Done, Decisions, Verify and Tree are kept as they are. `prev`: the list's steps before this
+    call — a reworded or dropped one is the old list's line, never left work; `restore` = [(label, text)] the memo had before a list took them in and
+    whose step left it unfinished (plan_absorb): they come back under their label. A wrapped Left line the list takes in stays where it is, with the lines
+    that continue it, whichever step it is."""
     old = now_raw(old_block)
     lab = lambda k, v: f"{k:<10}{v}"
     n = len(items)
@@ -393,34 +426,47 @@ def plan_now_text(items, old_block):
     body = lambda ls: [now_body(l) for l in ls]  # a line's text without its label
     gone = lambda t: re.match(r"none\b", t, re.I) or t.startswith("step ") and " of " in t  # a placeholder, or a step line this function wrote before
     task_old = [t for t in body(old.get("Task", [])) if t and not gone(t)]
-    steps = {x["content"] for x in items}  # a step an earlier write added is the list's line, not the old Now's: it is written fresh
-    left_old = [t for t in body(old.get("Left", [])) if t and t not in steps]
+    steps = {x["content"] for x in [*items, *(prev or [])]}  # a step an earlier write added is the list's line, not the old Now's: it is written fresh
+    fin = {x["content"] for x in [*items, *(prev or [])] if x.get("status") == "completed"}
+    left_kept = [(t, c) for t, c in left_groups(old.get("Left", [])) if t not in steps or c and t not in fin]  # a step with lines that continue it is the memo's wrapped line the list took in: it stays whole, in its place, until its step is completed (now_guard archives both)
+    left_old = [x for t, c in left_kept for x in [t] + body(c)]
     next_old = [t for t in body(old.get("Next", [])) if t and not re.match(r"none\b", t, re.I) and t not in steps]
     lines = [lab("Task", f"step {cur + 1} of {n} — {items[cur]['content']}")] + [lab("Task", t) for t in task_old]
     lines += old.get("Done", [])
-    lines += [lab("Left", t) for t in left_old] + [lab("Left", t) for t in rest[1:]]
+    back = lambda k: [t for lb, t in restore if lb == k and t not in rest and t not in left_old + next_old]
+    lines += left_lines(left_kept) + [lab("Left", t) for t in back("Left")] + [lab("Left", t) for t in rest[1:] if t not in left_old]
     lines += old.get("Decisions", [])
-    lines += ([lab("Next", rest[0])] if rest else []) + [lab("Next", t) for t in next_old]
+    lines += ([lab("Next", rest[0])] if rest else []) + [lab("Next", t) for t in next_old + back("Next")]
     lines += old.get("Verify", []) + old.get("Tree", [])
     return "\n".join(lines)
 
 
-def plan_now_closed(items, old_block, wrapped=False):
+def plan_now_closed(items, old_block, wrapped=False, prev=None, settled=False, restore=()):
     """The Now body once the list is done or wrapped: the lines the list added (its step on Task, its steps on Left and Next) taken out, the rest
-    kept; a Task left empty reads `none — between tasks`, or for a wrapped list with steps open `none — task list wrapped, N steps open` (never
-    "between tasks" while it has open steps). Empty when the block holds no list line."""
+    kept; a Task left empty reads `none — between tasks`, or for a wrapped list with steps open `none — task list wrapped, N steps open: <steps>` (never
+    "between tasks" while it has open steps, unless `settled`: a receipt came after the list last moved, so it says what is left). `prev`: the steps
+    before this call, the list's lines too. The unfinished steps of a wrapped list stay as Left lines (left work, nothing lost), and `restore` (plan_absorb)
+    puts back under its label what the memo had before the list took it in. Empty when the block holds no list line."""
     old = now_raw(old_block)
     lab = lambda k, v: f"{k:<10}{v}"
-    steps = {x["content"] for x in items}
+    steps = {x["content"] for x in [*items, *(prev or [])]}
     body = now_body
     is_step = lambda t: t in steps or (t.startswith("step ") and " of " in t and " — " in t) or t.startswith("none — task list wrapped")
     if not any(is_step(body(l)) for k in ("Task", "Left", "Next") for l in old.get(k, [])):
         return ""
     keep = lambda k: [lab(k, body(l)) for l in old.get(k, []) if body(l) and not is_step(body(l))]
-    n_open = sum(1 for x in items if x.get("status") != "completed")
-    idle = f"none — task list wrapped, {n_open} step{'s' if n_open != 1 else ''} open" if wrapped and n_open else "none — between tasks"
+    left = [clip(x["content"], 60) for x in items if x.get("status") != "completed"]
+    n_open = len(left)
+    idle = (f"none — task list wrapped, {n_open} step{'s' if n_open != 1 else ''} open: " + "; ".join(left[:4]) + (f"; +{n_open - 4} more" if n_open > 4 else "")
+            if wrapped and n_open and not settled else "none — between tasks")
     lines = [l for l in keep("Task") if not re.match(r"none\b", body(l), re.I)] or [lab("Task", idle)]
-    lines += old.get("Done", []) + keep("Left") + old.get("Decisions", []) + keep("Next") + old.get("Verify", []) + old.get("Tree", [])
+    fin = {x["content"] for x in [*items, *(prev or [])] if x.get("status") == "completed"}
+    kl, kn = left_lines([(t, c) for t, c in left_groups(old.get("Left", [])) if not is_step(t) or c and t in steps and t not in fin]), keep("Next")  # a wrapped line the list took in stays whole (plan_now_text)
+    have = {now_body(l) for l in kl + kn}
+    back = [(lb, t) for lb, t in restore if t not in have] + [("Left", x["content"]) for x in items if wrapped and x.get("status") != "completed" and x["content"] not in have and x["content"] not in {t for _, t in restore}]
+    kl += [lab("Left", t) for lb, t in back if lb != "Next"]
+    kn += [lab("Next", t) for lb, t in back if lb == "Next"]
+    lines += old.get("Done", []) + kl + old.get("Decisions", []) + kn + old.get("Verify", []) + old.get("Tree", [])
     return "\n".join(lines)
 
 
@@ -437,53 +483,388 @@ def plan_now_ok(block, journal):
     return we is not None and le is not None and we < le
 
 
-def _op_plan_now(cwd, session_id, project, items, wrapped=False):
+def verify_as_of(lines, we):
+    """A Now's Verify lines kept through a write that proves nothing: the last check keeps its own time (`we`, the old Written epoch)."""
+    lines = list(lines)
+    if lines and we and "(as of " not in lines[0]:
+        lines[0] += f" (as of {time.strftime('%m-%d %H:%M', time.localtime(we))})"
+    return lines
+
+
+NOW_ORDER = ("Written", "Task", "Done", "Left", "Decisions", "Next", "Verify", "Tree")
+
+
+def now_join(raw):
+    """A now_raw dict as a Now block, its labels in the written order."""
+    return "\n".join(l for k in NOW_ORDER for l in raw.get(k, []))
+
+
+def _op_plan_now(cwd, session_id, project, items, wrapped=False, prev=None, settled=False, tree=None, restore=(), own=None):
+    """The Now follows the task list (plan_now_text, plan_now_closed). The write stamps the Now, so its Tree is read again and its Verify says when it ran."""
     s = sess_read(cwd, session_id)
     done = bool(items) and all(x.get("status") == "completed" for x in items)
-    body = plan_now_closed(items, s["Now"], wrapped) if done or wrapped else plan_now_text(items or [], s["Now"])
+    restore = [tuple(x) for x in restore or ()]
+    body = plan_now_closed(items or [], s["Now"], wrapped, prev, settled, restore) if done or wrapped or not items else plan_now_text(items, s["Now"], prev, restore)
     if not body or not plan_now_ok(s["Now"], s["Journal"]):
         return
-    s["Now"] = now_text(body, PLAN_NOW_MARK)
+    body = now_guard(cwd, session_id, s["Now"], body, plan_items=items or [], prev_items=prev or [], own=own)
+    raw = now_raw(body)
+    raw["Verify"] = verify_as_of(raw.get("Verify", []), now_written(s["Now"])[0])
+    raw["Tree"] = (git_tree(cwd) if tree is None else tree) or raw.get("Tree", [])  # plan() reads it before it takes any lock
+    s["Now"] = now_text(now_join(raw), PLAN_NOW_MARK)
     memo_touch(cwd, session_id, s)
+
+
+def receipt_left(rc):
+    """The Left lines a receipt's own `open` gives: one per item, its guide-line tail cut, `none; owner decision: X?` keeps X."""
+    return [clip(c, 240) for x in receipt_items(rc, "open") for c in none_rest(re.split(r"\s·\s🧭|^\s*🧭", x)[0].strip()) if c]
+
+
+def left_id(line, session_id):
+    """The short id of a Now Left line (4 hex of its words and its session): what `memo.py left-done` names it by, so a list that changed since it
+    was printed never drops another line."""
+    return item_id(" ".join((line or "").split()), sid8(session_id))
+
+
+def now_kept_lines(block):
+    """[(label, text)] of a Now block's Left and Next items, placeholders (`none …`, a list's `step k of n — …`) left out."""
+    return [(k, t) for k in ("Left", "Next") for t in now_fields(block).get(k, [])
+            if t and not re.match(r"none\b", t, re.I) and not (t.startswith("step ") and " of " in t and " — " in t)]
+
+
+NEXT_PROPOSED_MARKS = ("from receipt", "before compact", "from compact")  # the Now writes whose Next is a proposal: a receipt's `next`, a compact summary's guess
+NEXT_JOURNAL_MARKS = ("from task list", "from memo agent")  # the Now writes that keep an older Next: a proposal only when the Journal's last receipt gave it
+
+
+def next_proposals(st, block, journal=""):
+    """The Next lines of the Now `block` that are proposals — a receipt's `next`, the summary's after a compact — and not the memo's own: st next_proposed.
+    A state from before that key (2.19.0) names none: there the Next lines of a Now a receipt or a compact wrote (its mark) are the proposals, and in
+    a Now a task list or the memo agent wrote the ones the last receipt of `journal` (the session's Journal) gave as its `next` (2.19.0 kept them under
+    the list's step, and the memo agent keeps the Next it does not rewrite); any other Next line there is the memo's own."""
+    p = (st or {}).get("next_proposed")
+    if p is not None:
+        return set(p)
+    nx, mark = set(now_fields(block).get("Next", [])), now_written(block)[1]
+    if mark in NEXT_PROPOSED_MARKS:
+        return nx
+    lr = last_receipt(journal) if mark in NEXT_JOURNAL_MARKS and nx else None
+    return nx & set(receipt_nexts(lr[1])) if lr else set()
+
+
+def left_groups(lines):
+    """A Now's raw Left lines (now_raw) as [(line text, [the unlabelled lines that continue it, as written])]: one wrapped item stays one, as left_with_cont
+    reads it. Under a bare `Left` label or a `none` line every line is an item of its own."""
+    out, bare = [], True
+    for l in lines or []:
+        if NOW_LABEL_RE.match(l):
+            bare = not now_body(l) or bool(re.match(r"none\b", now_body(l), re.I))
+            if now_body(l):
+                out.append((now_body(l), []))
+        elif l.strip():
+            if bare or not out:
+                out.append((l.strip(), []))
+            else:
+                out[-1][1].append(l.rstrip())
+    return out
+
+
+def left_items(block):
+    """The Left items of a Now that say work is left, a wrapped line as one item: [(its Left line, [the texts of the lines that continue it])]. now_left gives
+    every line on its own; what lists or counts items reads this (one id, the head line's: left-done takes the lines that continue it too)."""
+    return [(t, [x.strip() for x in c]) for t, c in left_groups(now_raw(block).get("Left", [])) if not re.match(r"none\b", t, re.I)]
+
+
+def now_items(block):
+    """now_kept_lines with a wrapped Left line as one item, and a text once: [(label, text, [the texts of the lines that continue it])]. A line a list took
+    in is in Left and, as the list's next step, in Next: the Left one is the item."""
+    out = [("Left", t, c) for t, c in left_items(block) if not (t.startswith("step ") and " of " in t and " — " in t)] + [(k, t, []) for k, t in now_kept_lines(block) if k == "Next"]
+    return [x for i, x in enumerate(out) if x[1] not in {y[1] for y in out[:i]}]  # one text, one id: listed and counted once
+
+
+def left_shown(block):
+    """The Left items of a Now as the resume block, the pane and the guide show them: a wrapped line as one text, and none that the Now already shows as
+    its Next or as the task list's step in work (a wrapped line a list took in stays in Left while the list names it as its step: shown once)."""
+    f = now_fields(block)
+    shows = set(f.get("Next", [])) | {m.group(1).strip() for l in f.get("Task", []) for m in [re.match(r"step \d+ of \d+ — (.+)$", l)] if m}
+    return [" ".join([t] + [x.strip() for x in c]) for t, c in left_groups(now_raw(block).get("Left", [])) if t not in shows]
+
+
+def left_lines(groups):
+    """left_groups as Now lines: `Left      <text>`, then the lines that continue it as they were written."""
+    return [l for t, c in groups for l in [f"{'Left':<10}{t}"] + c]
+
+
+def now_guard(cwd, session_id, old, new, st=None, allow=(), plan_items=None, prev_items=None, own=None, proposed=None):
+    """The one rule every write that rebuilds this session's Now goes through: a Left or Next line of `old` may leave only (a) when its task-list step
+    was completed (archived), (b) with evidence — `allow`, the lines left-done / resolve just archived — or (c) when it
+    sits in Needs you (a receipt's cut moves it there in the same write: pass it in `allow`). A step that was only ever the list's line (in this list or
+    the one it replaced, and not the memo's own: now_own) goes with the list, and a Next line a receipt or a compact proposed (next_proposals) is replaced by the next
+    one's. Anything else is put back: a Left line as Left, a Next line the memo owns as Left too (left-done settles it). Returns the new block."""
+    try:
+        st = load_state(session_id) if st is None else st
+    except Exception:
+        st = {}
+    pl = (st.get("plan") or {}).get("items") or []
+    items = pl if plan_items is None else plan_items
+    status = {x.get("content"): x.get("status") for x in items if isinstance(x, dict)}
+    listed = set(status) | {x.get("content") for x in (prev_items or []) if isinstance(x, dict)} | set(plan_texts(st))
+    own = now_own(st) if own is None else set(own)
+    step = lambda b: [("Next", m.group(1).strip()) for l in now_fields(b).get("Task", []) for m in [re.match(r"step \d+ of \d+ — (.+)$", l)] if m and m.group(1).strip() in own]  # an own line the list shows as its step in work
+    have = {t for _, t in now_kept_lines(new) + step(new)}
+    needs = [need_text(l) for l in memo_read(cwd)["Needs you"].splitlines() if need_open(l)]
+    back, done = [], []
+    try:
+        proposed = next_proposals(st, old, "" if "next_proposed" in st else sess_read(cwd, session_id)["Journal"]) if proposed is None else proposed
+    except Exception:
+        proposed = set()
+    for lab, t in dict.fromkeys(now_kept_lines(old) + step(old)):
+        if t in have or t in allow or t in done or any(t == b for _, b in back) or any(item_same(t, n) for n in needs):
+            continue  # `t in done`: a wrapped line the list took in is in Left and, as its step, in Next or Task: archived once
+        if lab == "Next" and t in proposed:
+            continue  # a receipt's proposal, replaced: no line of the memo's own
+        if status.get(t) == "completed" or t in (st.get("plan_done") or []):
+            done.append(t)  # (a), with its archive line: also a list's line that a hand-written Now kept past the list's own writes
+        elif not (t in listed and t not in own):
+            back.append(("Left", t))  # an owned Next line that is no longer next: Left, so left-done settles it
+    conts = {t: c for t, c in left_groups(now_raw(old).get("Left", [])) if c}
+    if done:
+        tick = time.strftime("%m-%d %H:%M", time.localtime(((st.get("plan") or {}).get("ts") or time.time() * 1000) / 1000))
+        tails = [(x.strip(), h, len(x) - len(x.lstrip())) for h in done for x in conts.get(h, []) if any(x.strip() == b for _, b in back)]  # the lines that continue a completed step's line go with it, as with left-done
+        back = [(lb, t) for lb, t in back if t not in {x for x, _, _ in tails}]
+        archive_append(cwd, {f"{time.strftime('%Y-%m-%d')} · left lines done": [f"- Left {x} · done: task-list step `{clip(x, 120)}` completed, ticked {tick} (s:{sid8(session_id)})" for x in done]
+                             + [f"- Left {x} · done: task-list step `{clip(h, 120)}` completed, ticked {tick} · with left #{left_id(h, session_id)}/{n} (s:{sid8(session_id)})" for x, h, n in tails]})
+    if not back:
+        return new
+    raw = now_raw(new)
+    head_of = {x.strip(): t for t, c in conts.items() for x in c}
+    texts = [t for _, t in back]
+    for lab in ("Left", "Next"):
+        add = [l for lb, t in back if lb == lab and head_of.get(t) not in texts  # a line that continues one put back goes under it, unlabelled as it was
+               for l in [f"{lab:<10}{t}"] + [x for x in conts.get(t, []) if x.strip() in texts]]
+        if add:
+            raw[lab] = [l for l in raw.get(lab, []) if not re.match(r"none\b", now_body(l), re.I)] + add  # a real line is no `none`
+    return now_join(raw)
+
+
+def now_drop_left(block, gone):
+    """A Now block without the Left (and Next) lines in `gone`, every other line as it is; a kept Left continuation whose head line goes is labelled, so it
+    never falls under the label before it (under a kept head it stays as written)."""
+    out, key, head = [], None, False
+    for line in (block or "").splitlines():
+        m = NOW_LABEL_RE.match(line)
+        key = m.group(1) if m else key
+        if key == "Next" and now_body(line) in gone:
+            continue
+        if key != "Left":
+            out.append(line)
+            continue
+        keep = bool(now_body(line)) and now_body(line) not in gone
+        if m:
+            head = keep
+        if keep:
+            out.append(line.rstrip() if head and not m else f"{'Left':<10}{now_body(line)}")
+    return "\n".join(out)
+
+
+def left_with_cont(block, xs):
+    """The Left lines `xs` of a Now block with the unlabelled lines that continue each (one wrapped item): [(line, the line it continues or None, its indent)]."""
+    out, key, head = [], None, None
+    for line in (block or "").splitlines():
+        m = NOW_LABEL_RE.match(line)
+        if m:
+            key = m.group(1)
+            head = now_body(line) if key == "Left" and now_body(line) in xs else None
+            if head:
+                out.append((head, None, 0))
+        elif key == "Left" and line.strip():
+            if head:
+                out.append((line.strip(), head, len(line) - len(line.lstrip())))
+            elif line.strip() in xs:
+                out.append((line.strip(), None, 0))
+    return list(dict.fromkeys(out))
+
+
+def left_archive(cwd, k, pairs, note, tag=""):
+    """Dropped Left lines in archive.md (`pairs` from left_with_cont): `- Left <line> · done: <note>[ · with #<item id>][ · with left #<id of the line it continues>/<its indent>] (s:<k>)`."""
+    archive_append(cwd, {f"{time.strftime('%Y-%m-%d')} · left lines done": [f"- Left {x} · done: {clip(note, 200) or 'resolved'}{tag}" + (f" · with left #{left_id(h, k)}/{n}" if h else "") + f" (s:{k})" for x, h, n in pairs]})
+
+
+def left_add(block, xs):
+    """A Now block with the archived Left lines `xs` ([(text, archive rest)], left_archived) added after its own (a `none` Left gives way): a line that
+    continued another (`with left #<id>/<indent>`) goes back unlabelled at its indent, as it was."""
+    raw = now_raw(block)
+    out = [l for l in raw.get("Left", []) if not re.match(r"none\b", now_body(l), re.I)]
+    for x, rest in xs:
+        m = re.search(r"· with left #[0-9a-f]{4}/(\d+)", rest)
+        out.append(" " * int(m.group(1)) + x if m else f"{'Left':<10}{x}")
+    raw["Left"] = out
+    return now_join(raw)
+
+
+def left_archived(cwd, k, match):
+    """[(text, rest of the archive line)] of the newest archived Left lines of session `k` whose archive line `match(text, rest)` accepts, in their order (the rotated files first)."""
+    found = []
+    for p in sorted(memo_dir(cwd).glob("archive*.md"), key=lambda p: (p.name == ARCHIVE_NAME, p.name)):
+        try:
+            txt = p.read_text()
+        except Exception:
+            continue
+        for x, rest in re.findall(r"^- Left (.+?) · done: (.*) \(s:" + re.escape(k) + r"\)$", txt, re.M):
+            if match(x, rest):
+                found = [y for y in found if y[0] != x] + [(x, rest)]
+    return found
+
+
+def left_twins_drop(cwd, sec, session_id, line, note):
+    """A resolved Needs-you `line` takes its twin Left line (item_same) with it, in the Now of the session that wrote it and of the caller: archive.md keeps
+    the line with the same evidence and the item's id, so a reopen brings it back (left_twins_restore). `sec` = the main memo the caller writes."""
+    for k in dict.fromkeys(x for x in (need_tag_of(line)[0], sid8(session_id)) if x):
+        if not session_memo_path(cwd, k).exists():
+            continue
+        s = sess_read(cwd, k)
+        pairs = left_with_cont(s["Now"], [x for x in now_left(s["Now"]) if item_same(x, need_text(line))])
+        if not pairs:
+            continue
+        left_archive(cwd, k, pairs, note, f" · with #{need_id(line)}")
+        s["Now"] = now_drop_left(s["Now"], [x for x, _, _ in pairs])
+        sess_write(cwd, k, s, k == sid8(session_id))
+        index_set(sec, k, index_line(k, s))
+
+
+def left_twins_restore(cwd, sec, session_id, line):
+    """A reopened Needs-you `line` puts back the Left line its resolve took (the newest archive line with its id), once, in the session it came from."""
+    tag = f" · with #{need_id(line)}"
+    for k in dict.fromkeys(x for x in (need_tag_of(line)[0], sid8(session_id)) if x):
+        if not session_memo_path(cwd, k).exists():
+            continue
+        s = sess_read(cwd, k)
+        xs = [(x, rest) for x, rest in left_archived(cwd, k, lambda x, rest: tag in rest) if x not in now_left(s["Now"])]
+        if not xs:
+            continue
+        s["Now"] = left_add(s["Now"], xs)
+        sess_write(cwd, k, s, k == sid8(session_id))
+        index_set(sec, k, index_line(k, s))
+
+
+def _op_left_done(cwd, session_id, project, refs, note=""):
+    """Left lines of this session's own Now that are done leave it, all or none: `refs` = their left_id ids, `note` = the evidence (required).
+    archive.md keeps each line whole and the Journal gets a `left done by hand` line. The rest of the Now stays as it is, its Written stamp too."""
+    note = " ".join(str(note or "").split())
+    refs = list(dict.fromkeys(str(r).strip().lstrip("#").lower() for r in refs if str(r).strip()))
+    if not refs or not note:
+        return memo_refuse("bad-arg", "left-done needs the #id of each line and its evidence")
+    s = sess_read(cwd, session_id)
+    by_id = {}
+    for _, x in now_kept_lines(s["Now"]):  # a Left or a Next line the memo kept
+        by_id.setdefault(left_id(x, session_id), set()).add(x)
+    bad = [r for r in refs if r not in by_id]
+    if bad:
+        return memo_refuse("no-item", f"no Left or Next line #{', #'.join(bad)} in this session's Now (it changed since the list was printed?) — nothing dropped")
+    if any(len(by_id[r]) > 1 for r in refs):
+        return memo_refuse("no-item", "an id names two different Left lines — nothing dropped")
+    heads = [x for r in refs for x in by_id[r]]
+    pairs = left_with_cont(s["Now"], heads)
+    pairs += [(x, None, 0) for x in heads if x not in {y for y, _, _ in pairs}]  # a Next line: no continuation
+    gone = [x for x, _, _ in pairs]
+    left_archive(cwd, sid8(session_id), pairs, note)
+    s["Now"] = now_drop_left(s["Now"], gone)
+    journal_add(s, f"- {time.strftime('%m-%d %H:%M')} · left done by hand: " + clip("; ".join(clip(x, 70) for x in gone), 200) + f" · {clip(note, 200)}", cwd, session_id)
+    memo_touch(cwd, session_id, s)
+    return gone
+
+
+def _op_left_restore(cwd, session_id, project, refs):
+    """`memo.py left-done --undo`: the Left lines with these left_id ids (and the lines that continued them) come back from archive.md, newest first; all or none."""
+    refs = list(dict.fromkeys(str(r).strip().lstrip("#").lower() for r in refs if str(r).strip()))
+    k = sid8(session_id)
+    s = sess_read(cwd, session_id)
+    have = now_left(s["Now"])
+    back = left_archived(cwd, k, lambda x, rest: left_id(x, session_id) in refs or any(f"· with left #{r}" in rest for r in refs))
+    bad = [r for r in refs if not any(left_id(x, session_id) == r for x, _ in back)]
+    if not refs or bad:
+        return memo_refuse("no-item", f"no archived Left line #{', #'.join(bad or ['?'])} of this session — nothing restored")
+    back = [(x, rest) for x, rest in back if x not in have]
+    if not back:
+        return memo_refuse("already", "those Left lines are in the Now already")
+    s["Now"] = left_add(s["Now"], back)
+    journal_add(s, f"- {time.strftime('%m-%d %H:%M')} · left restored by hand: " + clip("; ".join(clip(x, 70) for x, _ in back), 200), cwd, session_id)
+    memo_touch(cwd, session_id, s)
+    return [x for x, _ in back]
 
 
 OLD_LEFT_KEEP = 5  # old Left lines a receipt keeps at most (the first, newest ones): reworded Left never piles up
 
 
-def receipt_now(cwd, old_block, rc, cut=None):
+def receipt_now(cwd, old_block, rc, cut=None, steps=(), looks=None, nexts=None, parts=None):
     """The Now body a receipt implies: between tasks, what the receipt did and left, Next = the receipt's own `next` text (the
     🧭 guide line is not copied; no Next while items are left). Left = the receipt's open items (an owner decision after a `none; ` too),
-    then the old Left lines its `done` does not cover, word for word (OLD_LEFT_KEEP at most: the rest go to `cut`, a list the caller turns into a
-    Needs-you item). A receipt that names the old Task in its `done` closes that task, but its old Left lines go only when its `open` is an explicit
-    none and its `done` covers each of them: a receipt that names less never drops work that is still left. Decisions are kept
+    then every old Left line, word for word: none leaves by a guess (OLD_LEFT_KEEP at most: the rest go to `cut`, a list the caller turns into
+    Needs-you items — a wrapped line whole, its own lines in `parts`; an old Left line that is a task-list step, of the list or the one it replaced (`steps`), is the list's, never left work).
+    The unlabelled lines that continue an old Left line stay under it, as written (left_groups). An old Left line
+    the receipt's `done` seems to cover is kept first and added to `looks`: the receipt's note asks for its `left-done` with evidence. Only an old line that
+    repeats one of the receipt's own open items is not repeated. Decisions are kept
     from the old block; Done/Verify/Tree too when the receipt (or git) gives nothing new. Nothing left and no next: `Next none in receipt`
     (never "ready": only the user says a session is done)."""
     old = now_raw(old_block)
     lab = lambda k, v: f"{k:<10}{v}"
     done = [clip(x, 240) for x in receipt_items(rc, "done")]
-    left = [clip(c, 240) for x in receipt_items(rc, "open") for c in none_rest(re.split(r"\s·\s🧭|^\s*🧭", x)[0].strip()) if c]  # `none; owner decision: X?` keeps X
+    left = receipt_left(rc)
     words_in = lambda a, b: bool(need_key(a)) and f" {need_key(a)} " in f" {need_key(b)} "  # whole words: "cap" is not in "capped", "api" not in "rapid"
     by_done = lambda t: any(similar(t, d, 0.6) or words_in(t, d) for d in done)
-    covered = lambda t: by_done(t) or any(need_key(t) == need_key(x) or similar(t, x, 0.8) for x in left)
-    old_left = [t for t in (now_body(l) for l in old.get("Left", [])) if t and not re.match(r"none\b", t, re.I)]
-    open_none = bool(re.match(r"none\b", (rc.get("open") or "").strip(), re.I)) and not left  # `open → none` and nothing after it
-    if not (open_none and all(by_done(t) for t in old_left)):  # every old Left line its done does not cover stays, whatever Task the receipt closed
-        rest = [t for t in old_left if not covered(t)]
-        left += rest[:OLD_LEFT_KEEP]
-        if cut is not None:
-            cut += rest[OLD_LEFT_KEEP:]
-    guide_next = "next" in rc.get("inline", ()) and (rc.get("next") or "").lstrip().startswith("🧭")  # a one-line `next` that is the guide line: its ` · ` pieces are guide items, not Next
-    nxs = [] if guide_next else [x for x in receipt_items(rc, "next") if not (x.startswith("🧭") or re.match(r"none\b", x, re.I) or re.fullmatch(r"<.*>", x))]
+    said = lambda t: any(need_key(t) == need_key(x) or similar(t, x, 0.8) for x in left)  # the receipt's own open item says it again: not repeated, with the lines that continue it (now_guard puts back what has to stay, whole)
+    groups = [g for g in left_groups(old.get("Left", [])) if not re.match(r"none\b", g[0], re.I) and g[0] not in set(steps)]  # a step's line goes with the lines that continue it: now_guard archives both when it is completed
+    rest = [g for g in groups if not said(g[0])]
+    same = {t: c for t, c in groups if c and t in left}  # the receipt's open item is the old line word for word: the lines that continue it stay under it
+    seem = [g for g in rest if by_done(g[0])]
+    if looks is not None:
+        looks += [t for t, _ in seem]
+    rest = seem + [g for g in rest if g not in seem]  # nothing leaves by a guess: a line that looks done stays, first, for its left-done with evidence
+    kept, over = rest[:OLD_LEFT_KEEP], rest[OLD_LEFT_KEEP:]
+    fresh = [l for x in left for l in [lab("Left", x)] + same.get(x, [])]
+    left += [t for t, _ in kept]
+    if cut is not None:
+        cut += [" ".join([t] + [x.strip() for x in c]) for t, c in over]
+    if parts is not None:
+        parts += [x for t, c in over if c for x in [t] + [y.strip() for y in c]]
+    nxs = receipt_nexts(rc)
     nx = "" if nxs or left else "none in receipt"  # the guide line covers what is left
+    if nexts is not None:
+        nexts += nxs  # the receipt's proposals: next_proposed
     chk = clip(rc.get("check") or "", 240)
     lines = [lab("Task", "none — between tasks")]
     lines += [lab("Done", x) for x in done] if done else old.get("Done", [])
-    lines += [lab("Left", x) for x in left]
+    lines += fresh + left_lines(kept)
     lines += old.get("Decisions", [])
-    lines += [lab("Next", clip(x, 240)) for x in nxs] or ([lab("Next", nx)] if nx else [])
+    lines += [lab("Next", x) for x in nxs] or ([lab("Next", nx)] if nx else [])
     lines += [lab("Verify", chk)] if chk else old.get("Verify", [])
     lines += git_tree(cwd) or old.get("Tree", [])
     return "\n".join(lines)
+
+
+def receipt_nexts(rc):
+    """The Next lines a receipt's own `next` gives; the 🧭 guide line, a `none` and a `<placeholder>` give none."""
+    guide_next = "next" in rc.get("inline", ()) and (rc.get("next") or "").lstrip().startswith("🧭")  # a one-line `next` that is the guide line: its ` · ` pieces are guide items, not Next
+    return [] if guide_next else [clip(x, 240) for x in receipt_items(rc, "next") if not (x.startswith("🧭") or re.match(r"none\b", x, re.I) or re.fullmatch(r"<.*>", x))]
+
+
+def receipt_now_write(cwd, session_id, project, s, sec, rc, mark, steps=(), st=None, journal=None):
+    """The Now of session file `s` from receipt `rc` (receipt_now), its old Left lines past the limit added to `sec`'s Needs you one each, and the ones the
+    receipt's `done` seems to cover kept (nothing leaves by a guess). Returns {cut, looks, next}: next = the Next lines it proposed (next_proposed) — never
+    one the old Now held as the memo's own Left or Next line: the receipt saying it again makes it no proposal. `journal`: the Journal before this receipt's line."""
+    cut, looks, nexts, parts = [], [], [], []
+    old = s["Now"]
+    try:
+        st = load_state(session_id) if st is None else st
+    except Exception:
+        st = {}
+    props = next_proposals(st, old, s["Journal"] if journal is None else journal)
+    own = {t for k, t in now_kept_lines(old) if k == "Left" or t not in props}
+    s["Now"] = now_text(now_guard(cwd, session_id, old, receipt_now(cwd, old, rc, cut, steps, looks, nexts, parts), st=st, allow=cut + parts, proposed=props), mark)
+    nexts = [x for x in nexts if x not in own]
+    need = [l for l in sec["Needs you"].splitlines() if l.strip()]
+    left_to_needs(need, cut, session_id, project)
+    sec["Needs you"] = "\n".join(need)
+    return {"cut": cut, "looks": looks, "next": nexts}
 
 
 def receipt_items(rc, k):
@@ -613,7 +994,8 @@ def resume_data(cwd, session_id="", scope=None, away_min=None, explicit=False, e
         journal = [clip(f"(session {k}, not this one) · " + re.sub(r"^- \[[^\]]+\]\([^)]+\) · ", "", l), 140) for k, l in others[:2]]
     head = (f"📍 **Resume** · memo {memo_updated(cwd) or '?'}" + (f" · away {span(away_min)}" if away_min else "") + (f" · session {me}" if me else "")
             + (f" · scope {scope}" if scope != "project" else "") + age)
-    items = lambda k: [i for x in now.get(k, []) if x for i in ([x] if from_receipt else split_items(x))]  # a receipt's Now line is one item already
+    now_show = {**now, "Left": left_shown(mine)}  # a wrapped Left line is one item, and one the list shows as its step is not shown twice
+    items = lambda k: [i for x in now_show.get(k, []) if x for i in ([x] if from_receipt else split_items(x))]  # a receipt's Now line is one item already
     other_now = None
     if mine is None and others:
         other_now = "- `now` → no Now section from this session yet — " + ", ".join(f"session {k} wrote: {clip(index_field(l, 'task') or '?', 70)}" for k, l in others[:3]) + " (their work, not yours)"
@@ -997,17 +1379,20 @@ def memo_health(root, now=None, sid="", budget=None, dry=False):
         add = lambda heading, lines: arch.setdefault(heading, []).extend(lines)
         index = dict(index_entries(sec))
         res["orphans"] = len([k for k in ssec if k not in index]) + len([k for k in index if k not in ssec])
-        # b. idle sessions with no open item of their own, nothing Left in their Now, no open task, and no work at risk in their repositories
+        # b. idle sessions: no open item of their own (or idle past CLOSED_IDLE_DAYS), nothing Left in their Now, no open task, and no work at risk in their repositories
         open_by = {need_tag_of(l)[0] for l in sec["Needs you"].splitlines() if need_open(l)}
         # a session with open work (Left lines, a real Task, an unfinished task list) waits twice the limit, then goes with that work turned into one
         # Needs-you item first: no open work leaves silently, and none blocks the archive forever
         work = {k: now_open_work(k, ssec[k]["Now"]) for k in ssec}
-        gone = [k for k in sorted(ssec) if k != me and k not in open_by and now - smt[k] > d_sess * day * (2 if work[k] else 1)
+        # an open Needs-you item keeps its session too, up to CLOSED_IDLE_DAYS: past it nobody comes back for it, the item stays in the main memo with its tag
+        idle_days = lambda k: max(CLOSED_IDLE_DAYS, d_sess * (2 if work[k] else 1)) if k in open_by else d_sess * (2 if work[k] else 1)
+        gone = [k for k in sorted(ssec) if k != me and now - smt[k] > idle_days(k) * day
                 and not close_blocked(ssec[k].get("Close"), 2 * d_sess)]  # a stored ⛔ close-check verdict keeps the session, as work at risk in git does
         git_end = time.monotonic() + GIT_RISK_TOTAL
         allow = GIT_RISK_ALLOW.get(close_git_rule(root), ())  # `Close git = committed | local`: the git work that rule lets stay keeps no session
         gone = [k for k in gone if not session_git_risk(k, git_end, allow)]  # last: a git call per repository, only for the sessions that would go; one deadline for the pass
         for k in gone:
+            work[k] = [x for x in work[k] if not any(need_open(l) and need_tag_of(l)[0] == k and item_same(x, need_text(l)) for l in sec["Needs you"].splitlines())]  # already an item of its own
             if work[k]:
                 need = [l for l in sec["Needs you"].splitlines() if l.strip()]
                 need.append(need_line(need, time.strftime("%m-%d %H:%M", time.localtime(now)), left_open_item(k, work[k]), k, root))
@@ -1169,7 +1554,7 @@ def now_left(now_block):
 def now_open_work(k, now_block):
     """What session `k` still has open, as the lines of its `left open` item: its Left lines; with none, its real Task (`task: …`, a task-list
     step too; never a `none …` or `session closed` one); with neither, `an unfinished task list` when its state holds one. [] = nothing open."""
-    left = now_left(now_block)
+    left = [" ".join([t] + c) for t, c in left_items(now_block)]
     if left:
         return left
     task = [t for t in now_fields(now_block).get("Task", []) if t and not re.match(r"none\b", t, re.I) and not _CLOSED_NOW_RE.match("Task " + t)]
@@ -1642,14 +2027,16 @@ def _op_precompact(cwd, session_id, project):
     re_ = stamp_epoch(lr[0])
     if we is not None and (re_ is None or re_ <= we):
         return False
-    s["Now"] = now_text(receipt_now(cwd, s["Now"], lr[1]), " · before compact")
-    memo_touch(cwd, session_id, s)
-    return True
+    sec = memo_read(cwd)
+    moved = receipt_now_write(cwd, session_id, item_project(session_id, cwd), s, sec, lr[1], " · before compact", plan_strip(load_state(session_id)))  # as _op_journal: a Left line past the limit is an item, never gone
+    memo_touch(cwd, session_id, s, sec)
+    return moved  # truthy: written; its `next` are proposals (precompact records them)
 
 
 def _op_postcompact(cwd, session_id, project, parsed, tree=None):
     """After a compact: Now from the parsed summary (`· from compact`: Task, Done, Left, Next replaced when the summary has them; Decisions, Verify kept; Tree
-    from git) — unless a hand-written Now (no `from …` mark) is not older than the last receipt: then it stays and only the Left lines it lacks are appended."""
+    from git; a summary whose Pending and Next say nothing is left ends the task: Task `none — between tasks`, its work under Done, Next `none`, the old
+    Left kept for the next receipt's note; the summary's Next is a proposal, as a receipt's: returned as {next} for st next_proposed) — unless a hand-written Now (no `from …` mark) is not older than the last receipt: then it stays and only the Left lines it lacks are appended."""
     s = sess_read(cwd, session_id)
     old = now_raw(s["Now"])
     lab = lambda k, v: f"{k:<10}{v}"
@@ -1669,17 +2056,25 @@ def _op_postcompact(cwd, session_id, project, parsed, tree=None):
                 lines += [lab("Left", x) for x in extra]
         s["Now"] = now_text("\n".join(lines))
     else:
-        lines = [lab("Task", parsed["task"])] if parsed["task"] else old.get("Task", [])
-        lines += [lab("Done", x) for x in parsed["done"]] if parsed["done"] else old.get("Done", [])
+        try:
+            st = load_state(session_id)
+            idle = bool(parsed.get("idle")) and not plan_live(st.get("plan"))  # an open task list says more than the summary
+        except Exception:
+            st, idle = {}, False
+        done = parsed["done"] or ([parsed["task"]] if idle and parsed["task"] else [])
+        lines = [lab("Task", "none — between tasks")] if idle else [lab("Task", parsed["task"])] if parsed["task"] else old.get("Task", [])
+        lines += [lab("Done", x) for x in done] if done else old.get("Done", [])
         lines += [lab("Left", x) for x in parsed["left"]] if parsed["left"] else old.get("Left", [])
         lines += old.get("Decisions", [])
-        lines += [lab("Next", parsed["next"])] if parsed["next"] else old.get("Next", [])
-        verify = list(old.get("Verify", []))
-        if verify and we and "(as of " not in verify[0]:  # the summary proves nothing: the last check keeps its own time
-            verify[0] += f" (as of {time.strftime('%m-%d %H:%M', time.localtime(we))})"
-        lines += verify
+        lines += [lab("Next", "none")] if idle else [lab("Next", parsed["next"])] if parsed["next"] else old.get("Next", [])
+        lines += verify_as_of(old.get("Verify", []), we)  # the summary proves nothing
         lines += tree or old.get("Tree", [])
-        s["Now"] = now_text("\n".join(lines), " · from compact")
+        props = next_proposals(st, s["Now"], s["Journal"])
+        own = {t for k, t in now_kept_lines(s["Now"]) if k == "Left" or t not in props}
+        s["Now"] = now_text(now_guard(cwd, session_id, s["Now"], "\n".join(lines), st=st, proposed=props), " · from compact")
+        nexts = [t for k, t in now_kept_lines(s["Now"]) if k == "Next" and t not in own]  # the summary's guess, and the proposals it kept: never the memo's own line
+        memo_touch(cwd, session_id, s)
+        return {"next": nexts}  # memo_apply records them (next_proposed), as PreCompact's
     memo_touch(cwd, session_id, s)
     return True
 
@@ -1768,7 +2163,7 @@ def parse_compact_summary(text):
         nxt = left[0]
     if not (task or left or nxt):
         return None
-    return {"task": task, "left": left, "next": nxt, "done": []}
+    return {"task": task, "left": left, "next": nxt, "done": [], "idle": not left and not nxt and ("pending" in secs or "next" in secs)}
 
 
 def precompact(data):
@@ -1780,7 +2175,9 @@ def precompact(data):
     if memo_on_compact(root) != "auto" or not memo_exists(root):
         return
     health_run(root, sid, 5, force=True)
-    memo_apply(root, "precompact", sid)
+    r = memo_apply(root, "precompact", sid)
+    if r and isinstance(r.value, dict):
+        next_proposed(sid, r.value.get("next"))
 
 
 def postcompact(data):
