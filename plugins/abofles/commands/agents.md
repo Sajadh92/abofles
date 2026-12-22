@@ -1,7 +1,7 @@
 ---
 description: "Agent gate — show or set how many agents a task may start: auto (sized by tier), N (this task), off, or ask again"
 argument-hint: "[auto | N | off | ask]"
-allowed-tools: Bash(bash *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)
 ---
 
 Arguments: $ARGUMENTS

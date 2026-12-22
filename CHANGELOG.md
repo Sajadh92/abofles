@@ -2,6 +2,13 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.21.1 · abofles-guide 0.23.1 — 2026-12-22
+
+- abofles, abofles-guide: **ready for the Claude plugin directory.** Both have a proper name (Abo Fles, Abo Fles Pane), a plain description, pictures and a README that starts with what you get and what runs on your machine. New [terms of use](https://abofles.com/terms/) page.
+- abofles-guide: **installs abofles by itself.** The pane needs it, so it is now a declared dependency.
+- abofles: **the slash commands ask for less.** Where they pre-approved any `bash` command, they now pre-approve only the plugin's own script launcher.
+- abofles-guide: **easier to check.** The mascot picture is no longer one very long line, and the update check's address is written out in full. Nothing changes in how the pane works.
+
 ## abofles 2.21.0 · abofles-guide 0.23.0 — 2026-12-22
 
 - abofles, abofles-guide: **the current Sonnet and Opus are 5.6.** Route lines, the receipt's `vs Opus 5.6`, the pane and the guide name Sonnet 5.6 and Opus 5.6, and agents are priced at their prices (the same as 5.5). Sub sessions start on `claude-sonnet-5-6` and `claude-opus-5-6`. Haiku stays Haiku 5.5 and Fable stays Fable 5.2.

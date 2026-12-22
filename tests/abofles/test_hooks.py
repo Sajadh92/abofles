@@ -9834,7 +9834,8 @@ def main():
         check("launcher: the real hooks.json command line runs SessionStart", r.returncode == 0 and "topic lookup = bash" in r.stdout and "scripts/py" in r.stdout)
         cm = "".join(p.read_text() for p in (sdir.parent / "commands").glob("*.md"))
         docs = "".join(p.read_text() for p in [sdir.parent / "skills/abofles/SKILL.md", *(sdir.parent / "skills/abofles/references").glob("*.md")])
-        check("launcher: no slash command or skill text tells the model to run python3 directly", "python3 \"${CLAUDE_PLUGIN_ROOT}" not in cm and "Bash(python3" not in cm and 'python3 "<plugin' not in docs and "Bash(bash *)" in cm)
+        check("launcher: no slash command or skill text tells the model to run python3 directly", "python3 \"${CLAUDE_PLUGIN_ROOT}" not in cm and "Bash(python3" not in cm and 'python3 "<plugin' not in docs and 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)' in cm)
+        check("launcher: no slash command pre-approves every bash command, only the plugin's own launcher", "Bash(bash *)" not in cm and "Bash(*)" not in cm)
         import importlib.util as _iul
         _hl = _iul.spec_from_file_location("abofles_hook_l", str(HOOK)); HL = _iul.module_from_spec(_hl); _hl.loader.exec_module(HL)
         check("launcher: printed commands use scripts/py with forward slashes", HL.shell_cmd("memo.py").startswith('bash "') and "/scripts/py\" \"" in HL.shell_cmd("memo.py") and "\\" not in HL.shell_cmd("memo.py"))

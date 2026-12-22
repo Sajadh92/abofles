@@ -9,14 +9,14 @@
     {
       "name": "abofles",
       "source": "./plugins/abofles",
-      "description": "Abo Fles (ابو فليس) counts every token: routes each subagent to the right model and effort, caps agents per task, judges questions before they reach you, and keeps a work memo.",
-      "version": "2.21.0"
+      "description": "Picks the right Claude model and effort for every subagent, so cheap jobs stop running on expensive settings. Haiku reads, Sonnet checks, Opus builds, and each task ends with a receipt in real tokens and dollars. Includes specialist reviewers, a question judge, a git guard and a work memo.",
+      "version": "2.21.1"
     },
     {
       "name": "abofles-guide",
       "source": "./plugins/abofles-guide",
-      "description": "Abo Fles pane and guide: Running, Guide, Resume, Decisions, Agents and an Overrides editor on the right, and the 🧭 next line above the prompt box. Companion of abofles.",
-      "version": "0.23.0"
+      "description": "A pane beside your chat for Abo Fles: what to do next, what is running, where you left off, what every agent cost, your part of the weekly limit, and an editor for every setting. Companion of the Abo Fles plugin, which it needs.",
+      "version": "0.23.1"
     }
   ]
 }

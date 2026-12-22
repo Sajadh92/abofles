@@ -1,7 +1,7 @@
 ---
 description: "Session summary from the ledger: agents per model as bars, confidence, and the open follow-ups (partial, blocked, low, ATTENTION, FAIL); --resolve <id> --trace <evidence> closes one"
 argument-hint: "[--all] [--resolve <agent id> --trace <evidence>] [--unresolve <agent id>] [--session <sid>] [--trace <text>]"
-allowed-tools: Bash(bash *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)
 ---
 
 Run the status script and show its output to the user unchanged, inside a code block:

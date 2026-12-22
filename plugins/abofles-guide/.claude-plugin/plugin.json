@@ -1,24 +1,27 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "abofles-guide",
-  "version": "0.23.0",
-  "description": "Abo Fles guide and pane: the 🧭 next line above the prompt box, and a pane with the guide, resume, agents and an overrides editor (Save writes the CLAUDE.md block), from the state the abofles hooks keep. Needs the abofles plugin.",
+  "displayName": "Abo Fles Pane",
+  "version": "0.23.1",
+  "description": "A pane beside your chat for Abo Fles: what to do next, what is running, where you left off, what every agent cost, your part of the weekly limit, and an editor for every setting. Companion of the Abo Fles plugin, which it needs.",
   "author": {
     "name": "Sajadh92",
     "url": "https://github.com/Sajadh92"
   },
   "keywords": [
-    "abofles",
-    "guide",
-    "band",
+    "pane",
+    "subagents",
+    "cost-tracking",
+    "usage",
+    "weekly-limit",
+    "dashboard",
     "next-step",
-    "claude-code",
-    "claude-code-plugin",
-    "pane"
+    "abofles"
   ],
   "license": "MIT",
   "homepage": "https://abofles.com",
   "privacyPolicyUrl": "https://abofles.com/privacy/",
+  "termsOfServiceUrl": "https://abofles.com/terms/",
   "repository": "https://github.com/Sajadh92/abofles",
   "types": "./types/index.d.ts",
   "icon": "./.claude-plugin/icon.png",
@@ -28,5 +31,8 @@
     "hosts": [
       "api.github.com"
     ]
-  }
+  },
+  "dependencies": [
+    "abofles"
+  ]
 }

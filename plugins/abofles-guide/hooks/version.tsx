@@ -76,7 +76,7 @@ export async function checkRelease($: EngineInterface, force = false) {
     }
     const now = await $.clock.now()
     if (!force && cur && now - cur.checkedAt < CHECK_MS) return
-    const r = await $.http.fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'abofles-guide' } })
+    const r = await $.http.fetch('https://api.github.com/repos/Sajadh92/abofles/releases?per_page=30', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'abofles-guide' } })
     if (!r.ok) {
       // refused (403, rate limit) or not found: the attempt counts, so the next ask waits the same 6 hours
       const tried = { ...(cur ?? { abofles: null, guide: null }), checkedAt: now }

@@ -1252,3 +1252,14 @@ export function guideButtons($: EngineInterface, ui: Ui, g: Guide, v: GuideView,
     </Box>
   )
 }
+
+// /abofles:pane (the abofles plugin's own command file is the fallback when this mod is off) and its alias /abofles-pane:
+// open the pane, or close it when it is up. The reply is one short line.
+export async function togglePane($: EngineInterface) {
+  if (await paneIsPlaced($)) {
+    await closePane($)
+    return { text: 'Abo Fles pane closed.' }
+  }
+  const r = await openPane($)
+  return { text: r.isPlaced ? 'Abo Fles pane opened.' : `Abo Fles pane is open but waits for room (${r.reason ?? 'no surface'}).` }
+}

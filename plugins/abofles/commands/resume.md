@@ -1,7 +1,7 @@
 ---
 description: "Where was I? Print the resume block from the work memo (now · next · needs you · last receipts) without re-reading anything; --resolve <#id> <note> ticks an item (the note is required: the evidence), --note <text> records something settled in chat"
 argument-hint: "[--scope session|project|all] [--default <scope>] [--move <folder>] [--repair [--dry-run] [--all] [--root <folder>]] [--all | --main] [--resolve <#id> <note>] [--reopen <#id>] [--note <text>]"
-allowed-tools: Bash(bash *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)
 ---
 
 Arguments: $ARGUMENTS

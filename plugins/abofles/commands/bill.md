@@ -1,7 +1,7 @@
 ---
 description: "Show what this session's subagents cost — the unit index per model and side, and the real tokens and dollars — and what Abo Fles saved versus running them all on one model"
 argument-hint: "[--all]"
-allowed-tools: Bash(bash *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)
 ---
 
 Run the bill script and show its output to the user unchanged, inside a code block:

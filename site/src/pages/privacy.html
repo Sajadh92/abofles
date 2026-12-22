@@ -19,13 +19,13 @@
     <li><code>~/.abofles/</code>: the ledger of agents per session (model, effort, tokens, cost), hook state, compact summaries and your user-wide settings.</li>
     <li><code>~/.abofles/week/cache.json</code>: the numbers behind the pane's weekly share. The plugin's <code>week.py</code> reads the Claude transcripts on this machine for their token counts and keeps each transcript's path and, per message, its id, model and cost, never its text. Nothing leaves the machine. Turn it off with <code>- Weekly share = off</code>.</li>
     <li><code>.claude/abofles-memo.md</code> and <code>.claude/abofles-memo.d/</code> in each project: the work memo. The plugin adds them to <code>.git/info/exclude</code>, so git does not commit them.</li>
-    <li>The <code>## abofles overrides</code> block in a project's <code>CLAUDE.md</code>, written only when you save it from the pane.</li>
+    <li>The <code>## abofles overrides</code> block in a project's <code>CLAUDE.md</code>, or in your own when you pick all projects, written only when you save it from the pane.</li>
   </ul>
   <p>We never receive any of these files. Delete them at any time; the plugins start fresh.</p>
 
   <h2>What leaves your machine</h2>
   <ul>
-    <li><b>Update check</b> (abofles-guide, on by default): at most every 6 hours the pane asks GitHub's public releases API for the newest version. It sends no project data. Turn it off with <code>- Update check = off</code>. GitHub's own privacy statement applies.</li>
+    <li><b>Update check</b> (abofles-guide, on by default): at most every 6 hours per session the pane asks GitHub's public releases API for the newest version. It sends no project data. Turn it off with <code>- Update check = off</code>. GitHub's own privacy statement applies.</li>
     <li><b>Connectors</b>: abofles bundles none. A connector you add yourself (Atlassian, Context7, Better Design, UX Pilot or any other) runs under its own provider's privacy policy; Claude sends it a request only when it calls one of its tools.</li>
     <li><b>Pull request check</b> (abofles close check, off by default): with <code>Close PR check = on</code>, your own GitHub CLI runs a read-only <code>gh pr list</code>.</li>
   </ul>

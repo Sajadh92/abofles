@@ -1,6 +1,6 @@
 ---
 description: "Close check before an archive: write Now and memory, run the evidence inventory (memo.py close-check), let the close agent judge the Close: rules and the chat's decisions, record its lines, show the stored verdict"
-allowed-tools: Bash(bash *), Bash(git *), Agent, Read, Write, Edit
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *), Bash(git *), Agent, Read, Write, Edit
 ---
 
 Check whether this session can be archived. The verdict is the one the script stores, never a sentence of yours: call the session ready to archive only when the stored verdict is ✅ and not stale (the Stop hook refuses such a sentence once when no fresh ✅ backs it).

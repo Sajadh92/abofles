@@ -1,4 +1,36 @@
-# abofles-guide
+# abofles-guide — the Abo Fles Pane
+
+**See what your agents are doing, what they cost, and what to do next, beside your chat.**
+
+The companion of the [Abo Fles](https://abofles.com) plugin (`abofles`), which picks the model and effort for every subagent. This one shows it all in a pane in the Claude desktop app. It needs `abofles`: without it most of the pane has nothing to show.
+
+![The pane's Home page: the next thing to do, the context meter, the task list and the agents' saving. A real session on version 2.13.0.](images/pane-home.webp)
+
+## What you get
+
+- **Next up.** The one thing to do now, with a button that puts it in your prompt box.
+- **Running.** Every agent and background command, live, with a Stop button.
+- **Resume.** What was done, what is left and what waits on you.
+- **Agents.** What each model cost, what you saved, and your part of the weekly limit.
+- **Overrides.** Every Abo Fles setting in an editor, with no file to open.
+
+![The spend card: tokens, cost and part of the weekly limit per model. Sample numbers.](images/spend-card.webp)
+
+![The Overrides page: every setting you changed, and an editor for the rest. A real session on version 2.13.0.](images/pane-overrides.webp)
+
+`/abofles-pane` opens or closes the pane. Website: [abofles.com/pane](https://abofles.com/pane/).
+
+## What it runs, sends and changes
+
+- **Network.** One request, to `https://api.github.com/repos/Sajadh92/abofles/releases`, at most every 6 hours per session, for the newest version number. It carries no project or conversation data. `- Update check = off` stops it.
+- **Programs.** It starts only scripts of the `abofles` plugin on your machine: `scripts/week.py` (reads local transcripts to add up the week's spend), `scripts/overrides.py` when you press Save (it writes only the `## abofles overrides` block, in the project's `CLAUDE.md` or your own), and the memo or status script when you press Undo.
+- **Tools.** It calls one tool itself, `TaskStop`, when you press Stop and confirm.
+- **Slash commands.** It runs one, `/reload-plugins`, when you press Reload now.
+- **Prompts.** It submits one fixed prompt by itself: after your own `/compact`, "continue the work from the summary above". The text never changes and holds nothing from your files. `- Continue after compact = off` stops it. Other buttons (Use, Re-check, Update) only fill the prompt box; you send.
+- **Hooks.** It watches turns, tool calls and the end of a compact to refresh the pane. It passes every event on unchanged: it adds no tool call, changes no reply, setting or instruction, and never answers a permission question. The one command it answers itself is its own `/abofles-pane` (and `/abofles:pane`).
+- **What it reads.** The state file the `abofles` hooks keep on your machine, its own `plugin.json`, the size and, when you open one, the output of a background command, your weekly percent from Claude Code, and the draft in your prompt box, so a button never overwrites it.
+
+## The band above the prompt box
 
 A band above the prompt box with the Abo Fles **🧭 next** line: what to do now, by priority, computed by the
 `abofles` plugin's hooks after every agent, receipt and prompt (open FAIL / ATTENTION · judged question unasked ·
@@ -6,7 +38,7 @@ owner decisions and open items · partial/low reply not escalated · old saved i
 agent budget nearly out · the memo's Next). The same line is in every receipt (`- \`next\` → 🧭 …`) and resume block.
 
 It draws a band with buttons and the pane below. It never starts agents or blocks, and it never settles an item on your word: it
-runs no settle command. It runs two commands, both published by the abofles hooks: `Undo` (Claude's own last resolve)
+runs no settle command. Its buttons run two commands, both published by the abofles hooks: `Undo` (Claude's own last resolve)
 and the overrides editor's `Save` (`scripts/overrides.py`, which edits the `## abofles overrides` block).
 
 - `Use` puts the top item's fill text in the prompt box as the next prompt (appended after a draft you already typed)
@@ -37,9 +69,9 @@ rewrites after every receipt. It needs `abofles` installed; without it the band 
 
 ## Data and privacy
 
-The pane and the band only draw what the abofles hooks keep on your machine (`~/.abofles/` and the project's `.claude/abofles-memo*`); for the weekly share it reads your weekly percent from Claude Code and runs the abofles plugin's `scripts/week.py`, which adds up this week's spend from the Claude transcripts on this machine (numbers only, nothing leaves it); the overrides editor writes only the `## abofles overrides` block of the project's `CLAUDE.md`. No telemetry, no server of ours.
+The pane and the band only draw what the abofles hooks keep on your machine (`~/.abofles/` and the project's `.claude/abofles-memo*`); for the weekly share it reads your weekly percent from Claude Code and runs the abofles plugin's `scripts/week.py`, which adds up this week's spend from the Claude transcripts on this machine (numbers only, nothing leaves it); the overrides editor writes only the `## abofles overrides` block of the project's `CLAUDE.md`, or of your own when you pick all projects. No telemetry, no server of ours.
 
-One network call: **Update check** (`on` by default) asks GitHub's public releases API (`api.github.com/repos/Sajadh92/abofles/releases`) for the newest version, at most every 6 hours. It sends no project data, only the request and the `User-Agent: abofles-guide` header. `- Update check = off` stops it.
+One network call: **Update check** (`on` by default) asks GitHub's public releases API (`api.github.com/repos/Sajadh92/abofles/releases`) for the newest version, at most every 6 hours per session. It sends no project data, only the request and the `User-Agent: abofles-guide` header. `- Update check = off` stops it.
 
 Full policy: https://abofles.com/privacy/
 

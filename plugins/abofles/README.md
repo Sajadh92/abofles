@@ -1,10 +1,48 @@
 # abofles — ابو فليس
 
+**Your Claude Code agents spend like it's a wedding. Abo Fles holds the wallet.**
+
 In Iraqi slang, Abo Fles is the stingy guy who counts every fils. This plugin counts every token.
 
-A Claude Code plugin that picks the right model and effort for every subagent, so multi-agent sessions stop running cheap jobs on expensive settings.
+A subagent normally inherits your main session's model and effort, so a simple file search costs as much as writing payment code. Abo Fles picks both for every subagent, from what the task is and how much a mistake would cost.
 
-Website: **[abofles.com](https://abofles.com)**: install, auto-update, a tour of the pane with real screenshots, the full changelog and every override key.
+![The spend card: tokens, cost and part of the weekly limit for each model, the agents, the main session and the whole session. Sample numbers.](images/spend-card.webp)
+
+*The spend card of the companion plugin Abo Fles Pane (`abofles-guide`), with sample numbers.*
+
+## What you get
+
+- **The right model for each job.** Haiku reads, Sonnet checks, Opus builds. 1,300+ topics in 31 domains, each with a risk tier, for developers, designers and marketers.
+- **A receipt after every task.** Real tokens, real dollars, and what you saved, or overspent, against running it all on your main model.
+- **A limit on agents.** It asks once how many a task may start, then holds to it.
+- **Fewer questions to you.** A Judge agent tries to answer from your code first. You are asked only when it is really your call.
+- **13 specialist reviewers.** Security, finance, database, performance, UI/UX, marketing and more look at risky changes after the tests pass.
+- **A work memo.** After `/compact` or a break it knows what was done, what is left and what waits on you.
+- **A git guard.** A force push, a hard reset or another risky git command gets a warning, or a block if you choose.
+- **Your rules.** Every behaviour has a one-line setting, per project or for all of them.
+
+## Start
+
+Nothing to learn: ask Claude Code for a task as you always do. The first time a task needs agents, it asks how many. Pick `Auto`.
+
+| Command | What it does |
+|---|---|
+| `/abofles:route <task>` | Shows the plan and an estimate, and starts nothing |
+| `/abofles:bill` | What this session cost, in tokens and dollars |
+| `/abofles:resume` | Where you stopped: done, left, next |
+| `/abofles:status` | Agents so far and the open follow-ups |
+| `/abofles:close` | Checks that nothing is left open before you archive |
+| `/abofles:init` | Suggests settings for this project |
+
+Needs Python 3.8+ (macOS, Linux, Windows with Git Bash). Sonnet 5.6 and Opus 5.6 need Claude Code 2.1.354 or later.
+
+## What it runs on your machine
+
+Its hooks are Python scripts in this folder, standard library only, with no install step. They check each agent before it starts, count its tokens from the local transcripts, and keep a ledger and a memo in files on your machine. They can refuse an agent with no model or effort, an agent over your limit, a question no Judge has seen, a wait loop that can never end, a sub session with the wrong model or over your cap and, if you turn that on, a risky git command. They never approve a tool for you: their one "allow" only shows you a question box. No telemetry and no server. Details: [Data and privacy](#data-and-privacy) and [Hook launcher](#hook-launcher).
+
+Website: **[abofles.com](https://abofles.com)**: install, auto-update, a tour of the pane, the full changelog and every setting.
+
+## Everything it does
 
 - **1,300+ topics in 31 domains, for developers, designers and marketers** (security, money, business rules, databases and SQL dialects, search/cache/messaging, backend, frontend, UI/UX, mobile, testing, QA, performance and benchmarks, debugging and incidents, code health and patterns, architecture, AWS, Azure and GCP, edge/CDN/Cloudflare/networking, servers and hosting and localhost, DevOps and release, observability and logging, data engineering and BI, AI/LLM, integrations, docs, product, languages and runtimes — and graphic design and branding, video, motion and audio, 3D, spatial and product design, and social media, ads and marketing on Meta, TikTok, YouTube, LinkedIn, X, Snapchat, Telegram, Google and more), each with a risk tier (T1–T4). The model never reads the list: `scripts/topic.py find "<ask>"` returns the 3 best matches with tier, cells, reviewers, workflow and `💡 suggest` lines (packages fit for the topic and the project's stack — DynamicWhere.ex on .NET dynamic filtering, for a start) in one Bash call, project overrides applied.
 - 5 sides per topic: Read & Collect, Analyse & Find Gaps, Plan & Design, Act & Work, Verify & Review.

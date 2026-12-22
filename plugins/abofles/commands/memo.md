@@ -1,6 +1,6 @@
 ---
 description: "Optional: write a sharper Now section of the work memo (task, done, left, decisions, next, verify). /compact already saves the memo by itself"
-allowed-tools: Bash(bash *), Bash(git *), Agent, Read, Write, Edit
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *), Bash(git *), Agent, Read, Write, Edit
 ---
 
 Write a sharper **Now** section for this session. It is optional: every `/compact` and auto-compact already saves the memo by itself (`Memo on compact = auto`; with `off`, run this first).

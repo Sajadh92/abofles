@@ -1,7 +1,7 @@
 ---
 description: "What to do next — one prioritised line from the ledger, the memo and the context size (open FAIL, unasked question, owner decisions and open items, escalation, old saved items, background agents, memo/compact, budget)"
 argument-hint: "[--all] [--check-all] [--scope session|project|all]"
-allowed-tools: Bash(bash *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)
 ---
 
 Arguments: $ARGUMENTS

@@ -208,7 +208,7 @@ def footer():
     <div><h4>Elsewhere</h4><ul>
       <li><a href="{INSTA}" rel="noopener">Instagram @abofles</a></li><li><a href="{REPO}" rel="noopener">GitHub</a></li>
       <li><a href="/ar/" lang="ar">بالعربي</a></li><li><a href="/llms.txt">llms.txt</a></li>
-      <li><a href="/privacy/">Privacy</a></li></ul></div>
+      <li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></div>
   </div>
   <div class="legal">
     <span>Abo Fles {F['version']} · guide {F['guide_version']} · MIT license</span>
@@ -451,6 +451,8 @@ Install in Claude Code:
 - [Agents]({BASE}/agents/): the {F['agents']} agents and the model × effort matrix per tier
 - [Config]({BASE}/config/): every override key with values and defaults
 - [Changelog]({BASE}/changelog/): all {F['versions']} versions
+- [Privacy]({BASE}/privacy/): what stays on your machine and what leaves it
+- [Terms]({BASE}/terms/): terms of use
 - [Arabic home]({BASE}/ar/)
 
 ## Key facts

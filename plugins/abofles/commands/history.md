@@ -1,7 +1,7 @@
 ---
 description: "One line per agent of this session — time, side, status, confidence, model·effort, tokens, $ and saved — plus the totals line (the pane's Agents card as text)"
 argument-hint: "[--all]"
-allowed-tools: Bash(bash *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)
 ---
 
 Run the bill script in history mode and show its output to the user unchanged, inside a code block:

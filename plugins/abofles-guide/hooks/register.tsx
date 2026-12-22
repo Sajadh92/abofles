@@ -1,4 +1,4 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { Register } from 'claude-code'
 
 import type { Guide } from '../types'
 import { renderPane } from './pane'
@@ -9,7 +9,6 @@ import { noteBackground, noteNotified, noteStep, noteTool, noteToolDone, noteTur
 import {
   anyPane,
   autoOpen,
-  closePane,
   getDismissedTs,
   getGuide,
   getHiddenKey,
@@ -28,6 +27,7 @@ import {
   noteCompact,
   refresh,
   setPaneOpen,
+  togglePane,
   undoRow,
   viewOf,
 } from './shared'
@@ -37,17 +37,6 @@ import {
 // band above the prompt, the pane (pane.tsx), and a toast when a new red item appears. It never spawns, blocks or
 // writes, and it never settles an item itself: Claude resolves, after a Re-check. The commands it runs: Undo,
 // the argv the hook publishes as `guide.last_resolved`, the overrides editor's Save, and week.py (week.ts, read only). The state, its cleaning and the guide's buttons: shared.tsx.
-
-// /abofles:pane (the abofles plugin's own command file is the fallback when this mod is off) and its alias /abofles-pane:
-// open the pane, or close it when it is up. The reply is one short line.
-async function togglePane($: EngineInterface) {
-  if (await paneIsPlaced($)) {
-    await closePane($)
-    return { text: 'Abo Fles pane closed.' }
-  }
-  const r = await openPane($)
-  return { text: r.isPlaced ? 'Abo Fles pane opened.' : `Abo Fles pane is open but waits for room (${r.reason ?? 'no surface'}).` }
-}
 
 // `text` cut at a word end to at most `n` characters (code points), with … when cut: the opener row stays one line.
 function words(text: string, n: number): string {
