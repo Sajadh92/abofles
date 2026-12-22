@@ -168,6 +168,8 @@ def dollar_fault(code, i, top, state, relative):
         return None
     if name is None or member(head[:callee.start()].rstrip()):
         return other
+    if DOLLAR.search(code, i + 1, closer(code, o)):
+        return f"a second `$` inside the arguments of {name}($, …): put it in a const above (the directory could not read such a call)"
     if len(before) - 1 != o or not re.match(r"\s*[,)]", after):
         return f"`$` is not the first argument of {name}"
     if name in relative:
@@ -202,6 +204,10 @@ def check(path):
             why = dollar_fault(code, m.start(), top, state, relative)
             if why:
                 hits.append((m.start(), why))
+        for m in re.finditer(r"(?<![\w$.])on(?![\w$])", code):  # the directory reads every `on` in the file as the registration function
+            line = code[code.rfind("\n", 0, m.start()) + 1:m.start()]
+            if not (code[m.end():m.end() + 1] == "(" and not line.strip()) and not re.match(r"\s*=>", code[m.end():]):
+                hits.append((m.start(), '`on` is not a plain `on("event", hook)` on its own line: rename a variable of that name'))
     return [(src.count("\n", 0, at) + 1, why) for at, why in sorted(hits)]
 
 

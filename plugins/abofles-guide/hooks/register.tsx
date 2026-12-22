@@ -371,13 +371,16 @@ function releaseSave($: EngineInterface) {
   return update($, paneSaving, () => false)
 }
 
+// A card's title line.
+type CardHead = { id: string; title: string; summary?: string | null; tone?: string; folds: Folds; def?: boolean; icon?: IconName; neutral?: boolean; look?: Look }
+
 // A section in the look of the desktop app's own side panels (Context, Changes, Environment): flat, no box. The header row: a
 // 16 px line icon in the section's accent (desktop only), the title, and the small grey caret (▾ open, ▸ folded) — the title and the
 // caret are two plain Buttons that both fold the section (a desktop draws a Button's label alone, in one colour, so the caret is a
 // Button of its own to be grey) — and at the right a short summary, a Text: grey, or in `tone` (a theme key) where it carries
 // meaning. The body sits under the header only while the section is open. `id` names the fold (see isOpen). The pane draws a rule
 // between sections.
-function card($: EngineInterface, ui: Ui, c: { id: string; title: string; summary?: string | null; tone?: string; folds: Folds; def?: boolean; icon?: IconName; neutral?: boolean; look?: Look }, body: JSX.Element | (JSX.Element | null)[]) {
+function card($: EngineInterface, ui: Ui, c: CardHead, body: JSX.Element | (JSX.Element | null)[]) {
   const { Box, Button, Text } = ui
   const open = isOpen(c.folds, c.id, c.def ?? true)
   const toggle = () => setFold($, c.id, !open)
@@ -1185,7 +1188,10 @@ async function runningTerminal($: EngineInterface, ui: Ui, p: Pane | null, folds
       {rowButtons($, ui, look, x, r.confirm, viewing)}
     </Box>
   )
-  return card($, ui, { id: 'running', title: 'Running', summary: r.n > 0 ? `${r.n} running` : null, folds, icon: 'activity', look }, <Box flexDirection="column" rowGap={1}>{viewing ? buttonRow(ui, [<Button key="view-main" label="Back to main chat" variant="secondary" onPress={() => backToMain($)} />]) : null}{[...r.agents, ...r.tasks, ...r.crons].map(row)}</Box>)
+  const back = viewing ? buttonRow(ui, [<Button key="view-main" label="Back to main chat" variant="secondary" onPress={() => backToMain($)} />]) : null
+  const head: CardHead = { id: 'running', title: 'Running', summary: r.n > 0 ? `${r.n} running` : null, folds, icon: 'activity', look }
+  const body = <Box flexDirection="column" rowGap={1}>{back}{[...r.agents, ...r.tasks, ...r.crons].map(row)}</Box>
+  return card($, ui, head, body)
 }
 
 // ---- the session's task list (helpers: tasks.tsx)
@@ -1307,14 +1313,17 @@ async function tasksTerminal($: EngineInterface, ui: Ui, folds: Folds, look: Loo
   const { Box, Button, Text } = ui
   const s = planState(p, running, busy)
   const mark = { completed: '✓', in_progress: '›', pending: '○' } as const
-  return card($, ui, { id: 'tasks', title: 'Tasks', summary: `${s.done}/${p.items.length} · ${s.word}`, folds, icon: 'list', look }, (
+  const hide = p.closed ? buttonRow(ui, [<Button key="tasks:hide" label="Hide" variant="secondary" onPress={() => hidePlan($)} />]) : null
+  const head: CardHead = { id: 'tasks', title: 'Tasks', summary: `${s.done}/${p.items.length} · ${s.word}`, folds, icon: 'list', look }
+  const body = (
     <Box flexDirection="column">
       {p.items.map((x, i) => (
         <Text key={`task:${i}`} dimColor={x.status === 'completed'} bold={x.status === 'in_progress'}>{`${mark[x.status]} ${x.content}`}</Text>
       ))}
-      {p.closed ? buttonRow(ui, [<Button key="tasks:hide" label="Hide" variant="secondary" onPress={() => hidePlan($)} />]) : null}
+      {hide}
     </Box>
-  ))
+  )
+  return card($, ui, head, body)
 }
 
 // ---- the versions: this session's, the installed ones, the newest release (helpers: version.tsx)
@@ -1505,10 +1514,10 @@ function undoKey($: EngineInterface, key: string) {
   })
 }
 
-function askResetAll($: EngineInterface, on: boolean) {
+function askResetAll($: EngineInterface, asked: boolean) {
   return updatePaneDraft($, cur => {
     const next: Draft = { ...cur }
-    if (on) next[ASK_RESET] = '1'
+    if (asked) next[ASK_RESET] = '1'
     else delete next[ASK_RESET]
     return next
   })
@@ -1727,6 +1736,22 @@ async function overridesPage($: EngineInterface, ui: Ui, p: Pane | null, folds: 
   const asking = d[ASK_RESET] === '1' && setKeys.length > 0
   // both secondary, the chosen one marked ✓: Save stays the page's one primary
   const scopeButton = (value: Scope, label: string) => <Button key={`scope:${value}`} label={scope === value ? `✓ ${label}` : label} variant="secondary" onPress={() => setScope($, value)} />
+  // folded while this file has none of these lines: they are the rare, free-form overrides
+  const otherHead: CardHead = { id: 'g:Other', title: 'Other overrides', summary: rawEdited ? 'edited' : raw.length > 0 ? `${raw.length} line${raw.length === 1 ? '' : 's'}` : others.length > 0 ? `${others.length} in ${WHERE[others[0]!.source] ?? others[0]!.source}` : null, tone: rawEdited ? 'warning' : undefined, folds, icon: 'sliders', neutral: true, look, def: raw.length > 0 || rawEdited }
+  const otherBody = (
+    <Box flexDirection="column" rowGap={1}>
+      <Box flexDirection="row" alignItems="center" flexWrap="wrap" columnGap={1}>
+        {scopeButton('project', 'This project')}
+        {scopeButton('user', 'All projects')}
+      </Box>
+      <Text size="caption" dimColor>{`${files[scope]} · one per line: topic tiers, cells, reviewers, workflows, close rules — e.g. Close: Tests = the test suite passes`}</Text>
+      <Input key="raw" rows={Math.min(8, Math.max(2, raw.length + 1))} placeholder="Topic: Billing = T3" value={d[RAW] ?? rawBase(ov, scope).join('\n')} onInput={v => setDraft($, RAW, v)} onSubmit={v => setDraft($, RAW, v)} />
+      {others.map(r => (
+        <Text size="caption" dimColor>{`${r.line} — in ${where(r)}`}</Text>
+      ))}
+    </Box>
+  )
+  const otherCard = card($, ui, otherHead, otherBody)
   return (
     <Box flexDirection="column" gap={1}>
       {pageTop($, ui, dirty)}
@@ -1734,29 +1759,10 @@ async function overridesPage($: EngineInterface, ui: Ui, p: Pane | null, folds: 
       {ruledGroups(ui, look, [...groups.map(g => {
         const edited = g.keys.filter(k => isChanged(k, d)).length
         const set = g.keys.filter(k => WHERE[k.source]).length
-        return card(
-          $,
-          ui,
-          { id: `g:${g.name}`, title: g.name, summary: edited > 0 ? `${edited} edited` : set > 0 ? `${set} set` : 'default', tone: edited > 0 ? 'warning' : undefined, folds, icon: GROUP_ICON[g.name], neutral: true, look },
-          <Box flexDirection="column" rowGap="md">{ruled(ui, look, g.keys.map(k => field($, ui, look, k, d)))}</Box>,
-        )
-      }), card(
-        $,
-        ui,
-        // folded while this file has none of these lines: they are the rare, free-form overrides
-        { id: 'g:Other', title: 'Other overrides', summary: rawEdited ? 'edited' : raw.length > 0 ? `${raw.length} line${raw.length === 1 ? '' : 's'}` : others.length > 0 ? `${others.length} in ${WHERE[others[0]!.source] ?? others[0]!.source}` : null, tone: rawEdited ? 'warning' : undefined, folds, icon: 'sliders', neutral: true, look, def: raw.length > 0 || rawEdited },
-        <Box flexDirection="column" rowGap={1}>
-          <Box flexDirection="row" alignItems="center" flexWrap="wrap" columnGap={1}>
-            {scopeButton('project', 'This project')}
-            {scopeButton('user', 'All projects')}
-          </Box>
-          <Text size="caption" dimColor>{`${files[scope]} · one per line: topic tiers, cells, reviewers, workflows, close rules — e.g. Close: Tests = the test suite passes`}</Text>
-          <Input key="raw" rows={Math.min(8, Math.max(2, raw.length + 1))} placeholder="Topic: Billing = T3" value={d[RAW] ?? rawBase(ov, scope).join('\n')} onInput={v => setDraft($, RAW, v)} onSubmit={v => setDraft($, RAW, v)} />
-          {others.map(r => (
-            <Text size="caption" dimColor>{`${r.line} — in ${where(r)}`}</Text>
-          ))}
-        </Box>,
-      )])}
+        const head: CardHead = { id: `g:${g.name}`, title: g.name, summary: edited > 0 ? `${edited} edited` : set > 0 ? `${set} set` : 'default', tone: edited > 0 ? 'warning' : undefined, folds, icon: GROUP_ICON[g.name], neutral: true, look }
+        const rows = <Box flexDirection="column" rowGap="md">{ruled(ui, look, g.keys.map(k => field($, ui, look, k, d)))}</Box>
+        return card($, ui, head, rows)
+      }), otherCard])}
       {heavyRule(ui, look, 'actions divider')}
       {asking ? (
         <Box flexDirection="column" rowGap="xs">
@@ -1830,10 +1836,8 @@ async function overridesCard($: EngineInterface, ui: Ui, p: Pane | null, folds: 
     </Box>
   ))
   const summary = dirty > 0 ? `${dirty} unsaved` : set.length > 0 ? `${set.length} set` : 'defaults'
-  return card(
-    $,
-    ui,
-    { id: 'overrides', title: 'Overrides', def: false, summary, tone: dirty > 0 ? 'warning' : set.length > 0 ? 'suggestion' : undefined, folds, icon: 'sliders', look },
+  const head: CardHead = { id: 'overrides', title: 'Overrides', def: false, summary, tone: dirty > 0 ? 'warning' : set.length > 0 ? 'suggestion' : undefined, folds, icon: 'sliders', look }
+  const body = (
     <Box flexDirection="column" rowGap={1}>
       {rows.length > 0 ? <Box flexDirection="column">{rows}</Box> : null}
       {ov.raw.length > 0 ? (
@@ -1843,8 +1847,9 @@ async function overridesCard($: EngineInterface, ui: Ui, p: Pane | null, folds: 
         <Text size="caption" dimColor>{set.length > 0 ? 'Everything else uses the defaults.' : 'Everything uses the defaults.'}</Text>
         <Button key="edit-overrides" label="Edit" plain dimColor onPress={() => openEditor($)} />
       </Box>
-    </Box>,
+    </Box>
   )
+  return card($, ui, head, body)
 }
 
 // ---- the pane's pages (helpers: pane.tsx)
@@ -2247,25 +2252,26 @@ function decisionsCard($: EngineInterface, ui: Ui, d: NonNullable<Pane['decision
   const { Box } = ui
   if (hasSvg(ui, look)) return decisionsHtml($, ui, d, folds, look)
   const total = d.n_you + d.n_judge
-  return card(
-    $,
-    ui,
-    { id: 'decisions', title: 'Decisions', def: false, summary: total > 0 ? `${total} · ${d.n_judge} by Judge` : null, folds, icon: 'scale', look },
+  const head: CardHead = { id: 'decisions', title: 'Decisions', def: false, summary: total > 0 ? `${total} · ${d.n_judge} by Judge` : null, folds, icon: 'scale', look }
+  const body = (
     <Box flexDirection="column" rowGap={1}>
       {decisionGroup($, ui, look, folds, 'dec-you', 'By you', d.you, d.n_you, false)}
       {rule(ui, look, 'row divider', true)}
       {decisionGroup($, ui, look, folds, 'dec-judge', 'By Judge', d.judge, d.n_judge, true)}
       {(d.others_rows ?? []).length > 0 && isOpen(folds, 'others:decisions', false) ? decisionGroup($, ui, look, folds, 'dec-others', 'Other sessions and projects', d.others_rows ?? [], d.others ? d.others.sessions + d.others.projects : (d.others_rows ?? []).length, false) : null}
       {(d.others_rows ?? []).length > 0 ? othersToggle($, ui, folds, 'decisions', d.others ? d.others.sessions + d.others.projects : (d.others_rows ?? []).length) : null}
-    </Box>,
+    </Box>
   )
+  return card($, ui, head, body)
 }
 
 // The detail page: ‹ <the page it returns to> (Home when opened from Home), Copy (a picture's text cannot be selected), the section's header strip and its cards.
 async function detailPage($: EngineInterface, ui: Ui, p: Pane | null, g: Guide | null, look: Look, now: number) {
   const { Box, Button, Text } = ui
   const id = await getPaneDetail($)
-  const d: Detail | null = !id ? null : id.startsWith('run:') ? await runningDetail($, id.slice(4), p, look) : id === 'tasks' ? await tasksDetail($, look, await getMainRunning($), await getWaitBusy($)) : id === 'close' ? await closeDetail($, p, look, now) : detailOf(id, p, g, look, now)
+  const running = await getMainRunning($)
+  const busy = await getWaitBusy($)
+  const d: Detail | null = !id ? null : id.startsWith('run:') ? await runningDetail($, id.slice(4), p, look) : id === 'tasks' ? await tasksDetail($, look, running, busy) : id === 'close' ? await closeDetail($, p, look, now) : detailOf(id, p, g, look, now)
   const tab = await getPaneTab($)
   const back = <Button key="detail-back" label={glyph(look, '‹', NAV.find(n => n.id === tab)?.label ?? 'Back')} variant="secondary" onPress={() => setPaneView($, 'main')} />
   if (d === null) return <Box flexDirection="column" rowGap="sm"><Box flexDirection="row" alignItems="center">{back}</Box><Text dimColor>Nothing to show here any more.</Text></Box>
@@ -2375,10 +2381,27 @@ function homeHtml($: EngineInterface, ui: Ui, p: { resume: Pane['resume']; spawn
   if (b.latest) body.push(pic(ui, look, b.latest, [decision ? 'Last decision' : null, decision?.when, decision && !decision.note ? decision.q : null, decision?.a, done ? 'Last receipt' : null, done ? plain(done) : null]))
   if (version) body.push(version) // a newer version waits (Update or Reload): near the end of Home, above the close card
   // Ready to archive? is the last card on Home (owner's pick, 2026-11-24): it matters at the end of a session, and the cards used all day stay on top
-  const cc = closeHomeCard($, ui, look, cv, () => openDetail($, 'close'))
+  const openClose = () => openDetail($, 'close')
+  const cc = closeHomeCard($, ui, look, cv, openClose)
   if (cc) body.push(cc)
   if (body.length === 0) body.push(emptyPic(ui, look, 'Nothing to sum up yet'))
   return htmlSection(ui, look, { icon: 'house', tone: 'mint', title: 'Home', summary: g ? (open > 0 ? `${open} open` : 'guide clear') : null, summaryTone: g ? (open > 0 || (cv?.blockers ?? 0) > 0 ? 'amber' : 'green') : null }, body)
+}
+
+// Home on the desktop: what homeHtml draws, read here one value a line.
+async function homePage($: EngineInterface, ui: Ui, p: Pane | null, g: Guide | null, look: Look, now: number) {
+  const parts = { resume: p?.places.resume === 'pane' ? p.resume : null, spawns: p?.places.spawns === 'pane' ? p.spawns : null, decisions: p?.decisions ?? null }
+  const hidden = g !== null && hideKeyOf(g) === (await getHiddenKey($))
+  const running = p?.places.running !== 'off' ? await runningHomeCard($, ui, p, look) : null
+  const showTasks = p?.places.tasks !== 'off'
+  const mainRunning = await getMainRunning($)
+  const waitBusy = await getWaitBusy($)
+  const tasks = showTasks ? await tasksHomeCard($, ui, look, mainRunning, waitBusy) : null
+  const version = await versionHomeCard($, ui, look)
+  const where = showTasks ? await planWhere($) : null
+  const busy = await getWorkBusy($)
+  const close = await closeArgs($, p, now)
+  return homeHtml($, ui, parts, p?.places.guide === 'pane' ? g : null, look, hidden, running, tasks, version, where, busy, close)
 }
 
 async function renderPane($: EngineInterface, e: RenderEvent) {
@@ -2388,18 +2411,19 @@ async function renderPane($: EngineInterface, e: RenderEvent) {
   const look = lookOf(e)
   const view = await getPaneView($)
   if (view === 'overrides') return overridesPage($, ui, p, folds, look)
-  if (view === 'detail' && hasSvg(ui, look)) return detailPage($, ui, p, await getGuide($), look, await $.clock.now())
   const g = await getGuide($)
+  const now = await $.clock.now()
+  if (view === 'detail' && hasSvg(ui, look)) return detailPage($, ui, p, g, look, now)
   const guideHere = async (lk: Look) => {
     if (!(p?.places.guide === 'pane' && g !== null)) return null
     const hidden = hideKeyOf(g) === (await getHiddenKey($))
     const last = g.last_resolved ?? null
     const shownLast = last !== null && last.ts !== (await getDismissedTs($)) ? last : null
-    return guideCard($, ui, g, hidden, shownLast, (await getRunning($)) === true, folds, lk)
+    const running = (await getRunning($)) === true
+    return guideCard($, ui, g, hidden, shownLast, running, folds, lk)
   }
   if (hasSvg(ui, look)) {
     // the desktop: a nav bar and one page at a time (Home, then each section), so nothing needs a long scroll
-    const now = await $.clock.now()
     const tabs = [
       'home',
       ...(p?.places.running !== 'off' ? ['running'] : []),
@@ -2425,24 +2449,12 @@ async function renderPane($: EngineInterface, e: RenderEvent) {
               ? spawnsCard($, ui, p.spawns, folds, lk, p.ts, now, p.checkup)
               : tab === 'overrides'
                 ? await overridesCard($, ui, p, folds, lk)
-                : homeHtml(
-                    $,
-                    ui,
-                    { resume: p?.places.resume === 'pane' ? p.resume : null, spawns: p?.places.spawns === 'pane' ? p.spawns : null, decisions: p?.decisions ?? null },
-                    p?.places.guide === 'pane' ? g : null,
-                    lk,
-                    g !== null && hideKeyOf(g) === (await getHiddenKey($)),
-                    p?.places.running !== 'off' ? await runningHomeCard($, ui, p, lk) : null,
-                    p?.places.tasks !== 'off' ? await tasksHomeCard($, ui, lk, await getMainRunning($), await getWaitBusy($)) : null,
-                    await versionHomeCard($, ui, lk),
-                    p?.places.tasks !== 'off' ? await planWhere($) : null,
-                    await getWorkBusy($),
-                    await closeArgs($, p, now),
-                  )
+                : await homePage($, ui, p, g, lk, now)
     const { Box } = ui
+    const busy = await getWorkBusy($)
     return (
       <Box flexDirection="column" rowGap="lg">
-        {navBar($, ui, look, tab, tabs, await getWorkBusy($))}
+        {navBar($, ui, look, tab, tabs, busy)}
         {page}
         {brandFoot(ui, look, await getVersionView($))}
       </Box>
@@ -2452,12 +2464,14 @@ async function renderPane($: EngineInterface, e: RenderEvent) {
   const gc = await guideHere(look)
   if (gc) cards.push(gc)
   if (p?.places.tasks !== 'off') {
-    const tc = await tasksTerminal($, ui, folds, look, await getMainRunning($), await getWaitBusy($))
+    const running = await getMainRunning($)
+    const busy = await getWaitBusy($)
+    const tc = await tasksTerminal($, ui, folds, look, running, busy)
     if (tc) cards.push(tc)
   }
   {
     // the terminal has no Home: the close check folds in under the tasks, only while a check is stored
-    const a = await closeArgs($, p, await $.clock.now())
+    const a = await closeArgs($, p, now)
     const v = a && a.close ? closeView(a.close, a.plan, a.busy, true, a.now) : null
     const body = closeTerminal($, ui, v)
     if (body && v) cards.push(card($, ui, { id: 'close', title: 'Close check', summary: v.word, folds, icon: 'check', look }, body))
@@ -2468,7 +2482,7 @@ async function renderPane($: EngineInterface, e: RenderEvent) {
   }
   if (p?.places.resume === 'pane') cards.push(resumeCard($, ui, p.resume, folds, look, g, p.memo_health))
   if (p?.decisions) cards.push(decisionsCard($, ui, p.decisions, folds, look))
-  if (p?.places.spawns === 'pane') cards.push(spawnsCard($, ui, p.spawns, folds, look, p.ts, await $.clock.now(), p.checkup)) // the engine's clock: Today / Yesterday
+  if (p?.places.spawns === 'pane') cards.push(spawnsCard($, ui, p.spawns, folds, look, p.ts, now, p.checkup)) // the engine's clock: Today / Yesterday
   cards.push(await overridesCard($, ui, p, folds, look))
   cards.push(brandFoot(ui, look, await getVersionView($)))
   return sections(ui, look, cards)

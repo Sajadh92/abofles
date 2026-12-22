@@ -2,6 +2,10 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles-guide 0.23.4 — 2026-12-22
+
+- abofles-guide: **the pane's calls to Claude Code are written in the plainest form,** one value a line, so the plugin directory can read every one of them. Nothing changes in how the pane looks or works.
+
 ## abofles 2.21.3 · abofles-guide 0.23.3 — 2026-12-22
 
 - abofles: **the slash commands pre-approve reading only.** `/abofles:bill`, `history`, `status`, `guide`, `resume` and `pane` still show their answer with no question. Anything that writes now asks you first: `/abofles:memo`, `close` and `init`, the writing options of `resume` and `status`, and a new value for `agents`.
