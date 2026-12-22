@@ -25,6 +25,12 @@ A subagent normally inherits your main session's model and effort, so a simple f
 
 Nothing to learn: ask Claude Code for a task as you always do. The first time a task needs agents, it asks how many. Pick `Auto`.
 
+Three to try:
+
+- `Find every place that calls the payment API.` A cheap Haiku agent reads and answers.
+- `Fix the rounding bug in the invoice total and prove it with a test.` Opus writes, another agent checks, then the finance, security and test reviewers look at it.
+- `/abofles:route add login with Google` shows the plan and its cost, and starts nothing.
+
 | Command | What it does |
 |---|---|
 | `/abofles:route <task>` | Shows the plan and an estimate, and starts nothing |

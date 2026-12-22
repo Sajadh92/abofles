@@ -18,6 +18,12 @@ The companion of the [Abo Fles](https://abofles.com) plugin (`abofles`), which p
 
 ![The Overrides page: every setting you changed, and an editor for the rest. A real session on version 2.13.0.](images/pane-overrides.webp)
 
+Three to try:
+
+- Type `/abofles-pane`: the pane opens beside the chat, or closes.
+- Ask for a task that needs agents, such as `Review this branch for security problems`, then open Running to watch them and Agents to see what each cost.
+- Open Overrides, press Edit, set `Parallel` to 5 and press Save: up to 5 agents can now run at once.
+
 `/abofles-pane` opens or closes the pane. Website: [abofles.com/pane](https://abofles.com/pane/).
 
 ## What it runs, sends and changes

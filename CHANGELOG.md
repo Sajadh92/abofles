@@ -2,6 +2,10 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.21.2 · abofles-guide 0.23.2 — 2026-12-22
+
+- abofles, abofles-guide: **three examples to try** near the top of each README, so a new user has something to type right after installing. Nothing else changes.
+
 ## abofles 2.21.1 · abofles-guide 0.23.1 — 2026-12-22
 
 - abofles, abofles-guide: **ready for the Claude plugin directory.** Both have a proper name (Abo Fles, Abo Fles Pane), a plain description, pictures and a README that starts with what you get and what runs on your machine. New [terms of use](https://abofles.com/terms/) page.
