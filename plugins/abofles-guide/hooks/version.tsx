@@ -11,7 +11,7 @@ import type { Look, Ui } from './shared'
 
 const REPO = 'Sajadh92/abofles'
 // This module's own version: the same number as .claude-plugin/plugin.json (tests/abofles/check_mod_dollar.py fails when they differ).
-export const GUIDE_VERSION = '0.23.6'
+export const GUIDE_VERSION = '0.23.7'
 export const CHECK_MS = 6 * 3600_000
 
 // `2.10.1` > `2.9.4`: numeric parts in order; anything else compares as equal.

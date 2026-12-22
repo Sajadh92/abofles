@@ -2,6 +2,10 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.21.4 · abofles-guide 0.23.7 — 2026-12-22
+
+- abofles, abofles-guide: **published by Jamkhana LLC.** Both plugins now name the company that makes them as their author. Nothing changes in how they work.
+
 ## abofles-guide 0.23.6 — 2026-12-22
 
 - abofles-guide: **two variables renamed for the plugin directory's check.** They were called `h`, the name every drawn element compiles to. Nothing changes in how the pane looks or works.

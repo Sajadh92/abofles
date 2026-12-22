@@ -2,11 +2,11 @@
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "abofles-guide",
   "displayName": "Abo Fles Pane",
-  "version": "0.23.6",
+  "version": "0.23.7",
   "description": "A pane beside your chat for Abo Fles: what to do next, what is running, where you left off, what every agent cost, your part of the weekly limit, and an editor for every setting. Companion of the Abo Fles plugin, which it needs.",
   "author": {
-    "name": "Sajadh92",
-    "url": "https://github.com/Sajadh92"
+    "name": "Jamkhana LLC",
+    "url": "https://jamkhana.com"
   },
   "keywords": [
     "pane",

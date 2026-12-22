@@ -2,11 +2,11 @@
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "abofles",
   "displayName": "Abo Fles",
-  "version": "2.21.3",
+  "version": "2.21.4",
   "description": "Picks the right Claude model and effort for every subagent, so cheap jobs stop running on expensive settings. Haiku reads, Sonnet checks, Opus builds, and each task ends with a receipt in real tokens and dollars. Includes specialist reviewers, a question judge, a git guard and a work memo.",
   "author": {
-    "name": "Sajadh92",
-    "url": "https://github.com/Sajadh92"
+    "name": "Jamkhana LLC",
+    "url": "https://jamkhana.com"
   },
   "keywords": [
     "subagents",
