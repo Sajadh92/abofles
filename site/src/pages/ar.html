@@ -11,13 +11,13 @@
       <h1>وكلاءك يصرفون كأنها <span class="gold">عرس.</span></h1>
       <p class="lede">ابو فليس إضافة مجانية لـ Claude Code. يختار لكل وكيل الموديل والجهد المناسب: Haiku يقرا، Sonnet يفحص، Opus يبني — وبالأخير ينطيك الوصل.</p>
       <div style="display:grid;gap:12px;width:min(560px,100%)">
-        {{cmd:/plugin marketplace add Sajadh92/abofles}}
         <div class="ctas">
-          <a class="btn btn-gold" href="/install/">نصّبه بدقيقة</a>
+          <a class="btn btn-gold" href="{{market}}" rel="noopener">نصّبه من ماركت كلود الرسمي</a>
           <a class="btn btn-ghost" href="/pane/">شوف اللوحة الحقيقية</a>
         </div>
+        <p class="small muted">تفضّل الأوامر؟ <a class="gold" href="/install/#github">نصّبه من GitHub</a> بسطرين.</p>
       </div>
-      <div class="trust"><span>مجاني و MIT</span><span>{{versions}} إصدار من تشرين الأول 2026</span><span>بلا حساب وبلا إرسال بيانات</span></div>
+      <div class="trust"><span>مجاني و MIT</span><span>{{versions}} إصدار من تشرين الأول 2026</span><span>من شركة جام خانة</span><span>بلا إرسال بيانات</span></div>
     </div>
     <div class="hero-art">
       <div class="shot"><img src="/assets/pane/app-pane-real.webp" width="918" height="2158" alt="لوحة ابو فليس الحقيقية داخل تطبيق Claude: الصفحة الرئيسية، السياق 152K من 500K، قائمة المهام، والوكلاء وفّروا 24٪." fetchpriority="high" style="max-height:600px;object-fit:cover;object-position:top"></div>
@@ -105,10 +105,10 @@
   <div class="wrap narrow">
     <div class="sec-head center reveal"><span class="eyebrow">أسئلة</span><h2>أسئلة العزايم.</h2></div>
     <div class="faq">
-      <details><summary>مجاني؟</summary><div class="a"><p>إي، مفتوح المصدر برخصة MIT. بلا حساب وبلا اشتراك. العم ما ياخذ فلوس من الأهل.</p></div></details>
+      <details><summary>مجاني؟</summary><div class="a"><p>إي، مفتوح المصدر برخصة MIT. بلا تسجيل عدنا وبلا اشتراك. العم ما ياخذ فلوس من الأهل.</p></div></details>
       <details><summary>يخلّي Claude أضعف حتى يوفّر؟</summary><div class="a"><p>لا. بالإعداد الافتراضي Opus هو اللي يكتب ويخطط بكل المستويات. الموديلات الرخيصة بس تقرا وتفحص، وأي فشل يصعد لإعداد أقوى.</p></div></details>
       <details><summary>يرسل بياناتي لمكان؟</summary><div class="a"><p>لا. الاتصال الوحيد هو فحص التحديث: قائمة الإصدارات العامة بـ GitHub، مرة كل 6 ساعات بالأكثر، وبدون أي بيانات منك. تگدر تطفيه بـ <code>Update check = off</code>.</p></div></details>
-      <details><summary>Anthropic سوّته؟</summary><div class="a"><p>لا. مشروع مستقل مفتوح المصدر لـ Claude Code، مو من Anthropic ولا معتمد منها.</p></div></details>
+      <details><summary>Anthropic سوّته؟</summary><div class="a"><p>لا. إضافة مستقلة مفتوحة المصدر من شركة <a href="https://jamkhana.com" rel="noopener">جام خانة</a> (Jamkhana LLC)، مو من Anthropic ولا معتمدة منها. بس تلگاها بـ<a href="{{market}}" rel="noopener">ماركت كلود الرسمي</a>، وهناك Anthropic تفحص كل نسخة فحص آلي وفحص أمان.</p></div></details>
       <details><summary>شنو يعني «ابو فليس»؟</summary><div class="a"><p>تعرفه: العم اللي يحسب كل فلس. هذي الإضافة تحسب كل توكن.</p></div></details>
     </div>
   </div>
@@ -118,9 +118,7 @@
   <div class="wrap"><div class="box reveal">
     <img src="/assets/mascot.webp" width="640" height="640" alt="" loading="lazy">
     <h2>خلّي العم <span class="gold">يمسك الجزدان.</span></h2>
-    <p class="lede">سطرين بـ Claude Code. مجاني للأبد. وهو بلّش يحسب من هسه.</p>
-    {{cmd:/plugin marketplace add Sajadh92/abofles}}
-    {{cmd:/plugin install abofles@sajadh92}}
-    <div class="ctas" style="justify-content:center"><a class="btn btn-gold" href="/install/">دليل التنصيب الكامل</a><a class="btn btn-ghost" href="{{insta}}" rel="noopener">{{icon:insta}} تابعنا @abofles</a></div>
+    <p class="lede">ضيفه لحسابك بكلود. مجاني للأبد. وهو بلّش يحسب من هسه.</p>
+    <div class="ctas" style="justify-content:center"><a class="btn btn-gold" href="{{market}}" rel="noopener">نصّبه من ماركت كلود الرسمي</a><a class="btn btn-ghost" href="/install/">دليل التنصيب الكامل</a><a class="btn btn-ghost" href="{{insta}}" rel="noopener">{{icon:insta}} تابعنا @abofles</a></div>
   </div></div>
 </section>

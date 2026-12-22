@@ -22,13 +22,13 @@
       <h1>Your agents spend like it's a <span class="gold">wedding.</span></h1>
       <p class="lede">Abo Fles is a free plugin for Claude Code that picks the model and effort for every subagent. Haiku reads, Sonnet checks, Opus builds — and you get the receipt.</p>
       <div style="display:grid;gap:12px;width:min(560px,100%)">
-        {{cmd:/plugin marketplace add Sajadh92/abofles}}
         <div class="ctas">
-          <a class="btn btn-gold" href="/install/">Install in a minute {{icon:arrow}}</a>
+          <a class="btn btn-gold" href="{{market}}" rel="noopener">Get it on Claude Marketplace {{icon:arrow}}</a>
           <a class="btn btn-ghost" href="/pane/">See the real pane</a>
         </div>
+        <p class="small muted">Prefer the terminal? <a class="gold" href="/install/#github">Install from GitHub</a> with two commands.</p>
       </div>
-      <div class="trust"><span>Free &amp; MIT</span><span>{{versions}} versions since Oct 2026</span><span>No account, no data sent</span></div>
+      <div class="trust"><span>Free &amp; MIT</span><span>{{versions}} versions since Oct 2026</span><span>Made by Jamkhana LLC</span><span>No data sent</span></div>
     </div>
     <div class="hero-art">
       <div class="shot"><img src="/assets/pane/app-pane-real.webp" width="918" height="2158" alt="The real Abo Fles pane in the Claude desktop app: Home page with Next up, Context 152K of 500K, a task list at step 2 of 7, and Agents 24% saved." fetchpriority="high" style="max-height:600px;object-fit:cover;object-position:top"></div>
@@ -272,12 +272,12 @@
   <div class="wrap narrow">
     <div class="sec-head center reveal"><span class="eyebrow">FAQ</span><h2>Questions the uncle <span class="gold">gets</span> at dinner.</h2></div>
     <div class="faq">
-      <details><summary>Is it free?</summary><div class="a"><p>Yes. Open source under MIT. No account, no sign-up, no “pro” tier. He'd never charge family.</p></div></details>
+      <details><summary>Is it free?</summary><div class="a"><p>Yes. Open source under MIT. No sign-up with us, no “pro” tier. He'd never charge family.</p></div></details>
       <details><summary>Does it make Claude worse to save money?</summary><div class="a"><p>No. With the default <code>Matrix = quality</code>, Opus writes, plans and analyses at every tier. Haiku and Sonnet only read and check. A FAIL or low confidence escalates one step at a time to a stronger setting.</p></div></details>
       <details><summary>Does it send my data anywhere?</summary><div class="a"><p>No. The only network call is the optional update check: GitHub's public releases list, at most every 6 hours per session, none of your data. <code>Update check = off</code> turns it off. Ledgers and the memo stay on your machine.</p></div></details>
       <details><summary>I'm a designer / marketer. Is this for me?</summary><div class="a"><p>Yes. Graphic design, video and motion, 3D and social and ads have their own topics and reviewers. It never posts, schedules or spends on its own — you press the button.</p></div></details>
       <details><summary>Which systems does it run on?</summary><div class="a"><p>macOS, Linux and Windows (with Git Bash, which Claude Code uses there). It needs Python 3.8+ on the PATH, and Claude Code 2.1.354 or later for Sonnet 5.6 and Opus 5.6. Without Python the hooks step aside and the skill still routes.</p></div></details>
-      <details><summary>Is it made by Anthropic?</summary><div class="a"><p>No. It's an independent open-source plugin for Claude Code, not made or endorsed by Anthropic.</p></div></details>
+      <details><summary>Is it made by Anthropic?</summary><div class="a"><p>No. It's an independent open-source plugin made by <a href="https://jamkhana.com" rel="noopener">Jamkhana LLC</a>, not made or endorsed by Anthropic. It is listed on <a href="{{market}}" rel="noopener">Claude Marketplace</a>, where Anthropic runs an automated check and a security scan on every version.</p></div></details>
       <details><summary>What does “Abo Fles” even mean?</summary><div class="a"><p>In Iraqi slang, <span lang="ar">ابو فليس</span> is the stingy uncle who counts every fils — a thousandth of a dinar. You know the one. This plugin counts every token.</p></div></details>
     </div>
   </div>
@@ -288,10 +288,8 @@
     <div class="box reveal">
       <img src="/assets/mascot.webp" width="640" height="640" alt="" loading="lazy">
       <h2>Let the uncle <span class="gold">hold the wallet.</span></h2>
-      <p class="lede">Two lines in Claude Code. Free forever. He's already counting.</p>
-      {{cmd:/plugin marketplace add Sajadh92/abofles}}
-      {{cmd:/plugin install abofles@sajadh92}}
-      <div class="ctas" style="justify-content:center"><a class="btn btn-gold" href="/install/">Full install guide {{icon:arrow}}</a><a class="btn btn-ghost" href="{{insta}}" rel="noopener">{{icon:insta}} Follow @abofles</a></div>
+      <p class="lede">Add it to your Claude account. Free forever. He's already counting.</p>
+      <div class="ctas" style="justify-content:center"><a class="btn btn-gold" href="{{market}}" rel="noopener">Get it on Claude Marketplace {{icon:arrow}}</a><a class="btn btn-ghost" href="/install/">Full install guide</a><a class="btn btn-ghost" href="{{insta}}" rel="noopener">{{icon:insta}} Follow @abofles</a></div>
     </div>
   </div>
 </section>

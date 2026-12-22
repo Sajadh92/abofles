@@ -8,6 +8,7 @@ Generated pages read the repo itself, so a release only needs `python3 site/buil
   sitemap.xml, robots.txt, llms.txt, llms-full.txt, _headers, _redirects
 Python 3.8+, standard library only.
 """
+import hashlib
 import html
 import json
 import re
@@ -21,6 +22,14 @@ OUT = ROOT / 'site' / 'dist'
 BASE = 'https://abofles.com'
 REPO = 'https://github.com/Sajadh92/abofles'
 INSTA = 'https://www.instagram.com/abofles/'
+MARKET = 'https://claude.com/marketplace/plugins/abo-fles'  # the plugins' public pages on Claude Marketplace (Anthropic's plugin directory)
+MARKET_PANE = MARKET + '-pane'
+
+
+def stamp(name):
+    """A short hash of a file's content: browsers keep css and js for a year, so the link must change with them."""
+    return hashlib.sha256((SRC / name).read_bytes()).hexdigest()[:10]
+
 TODAY = date.today().isoformat()
 
 PLUGIN = json.loads((ROOT / 'plugins/abofles/.claude-plugin/plugin.json').read_text())
@@ -203,7 +212,7 @@ def footer():
       <li><a href="/#features">Features</a></li><li><a href="/pane/">The pane</a></li>
       <li><a href="/agents/">Agents</a></li><li><a href="/config/">Config</a></li></ul></div>
     <div><h4>Get it</h4><ul>
-      <li><a href="/install/">Install</a></li><li><a href="/install/#auto-update">Auto-update</a></li>
+      <li><a href="{MARKET}" rel="noopener">Claude Marketplace</a></li><li><a href="/install/">Install</a></li>
       <li><a href="/changelog/">Changelog</a></li><li><a href="{REPO}/releases" rel="noopener">Releases</a></li></ul></div>
     <div><h4>Elsewhere</h4><ul>
       <li><a href="{INSTA}" rel="noopener">Instagram @abofles</a></li><li><a href="{REPO}" rel="noopener">GitHub</a></li>
@@ -230,13 +239,14 @@ SOFTWARE_LD = {
     'dateModified': F['latest_date'],
     'license': 'https://opensource.org/licenses/MIT',
     'url': BASE + '/',
-    'downloadUrl': REPO,
+    'downloadUrl': MARKET,
     'codeRepository': REPO,
     'releaseNotes': BASE + '/changelog/',
     'image': BASE + '/assets/og.jpg',
     'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'},
-    'author': {'@type': 'Person', 'name': 'Sajadh92', 'url': 'https://github.com/Sajadh92'},
-    'sameAs': [REPO, INSTA],
+    'author': {'@type': 'Organization', 'name': 'Jamkhana LLC', 'url': 'https://jamkhana.com'},
+    'publisher': {'@type': 'Organization', 'name': 'Jamkhana LLC', 'url': 'https://jamkhana.com'},
+    'sameAs': [REPO, MARKET, INSTA],
 }
 
 
@@ -287,7 +297,7 @@ def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?{fonts}&display=swap">
-<link rel="stylesheet" href="/css/site.css?v={F['version']}">
+<link rel="stylesheet" href="/css/site.css?v={stamp('css/site.css')}">
 <link rel="alternate" type="text/plain" title="LLM summary" href="/llms.txt">
 {extra_head}{ld_html}
 </head>
@@ -297,7 +307,7 @@ def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''
 {body}
 </main>
 {footer()}
-<script src="/js/site.js?v={F['version']}" defer></script>
+<script src="/js/site.js?v={stamp('js/site.js')}" defer></script>
 </body>
 </html>
 '''
@@ -305,7 +315,8 @@ def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''
 
 def sub(text):
     """{{fact}} placeholders in hand-written pages."""
-    vals = {**{k: str(v) for k, v in F.items()}, 'news': inline(F['news']), 'topics_fmt': fmt_int(F['topics']), 'repo': REPO, 'insta': INSTA}
+    vals = {**{k: str(v) for k, v in F.items()}, 'news': inline(F['news']), 'topics_fmt': fmt_int(F['topics']), 'repo': REPO, 'insta': INSTA,
+            'market': MARKET, 'market_pane': MARKET_PANE}
 
     def rep(m):
         key = m.group(1)
@@ -372,7 +383,7 @@ def changelog_page():
   <h1>Every fils, <span class="gold">written down.</span></h1>
   <p class="lede">All {n} versions since {rels[-1]['day']}, newest first, in full. The uncle keeps receipts — of course he keeps a changelog.</p>
   {cmd('/plugin marketplace update sajadh92')}
-  <p class="small muted">Get the newest: run the line above and restart Claude Code, or <a class="gold" href="/install/#auto-update">turn on auto-update</a> once.</p>
+  <p class="small muted">Added from Claude Marketplace? It updates by itself. Installed from GitHub? Run the line above and restart Claude Code, or <a class="gold" href="/install/#auto-update">turn on auto-update</a> once.</p>
 </div></section>
 <section style="padding-top:0"><div class="wrap narrow" style="display:grid;gap:40px">
   <div style="display:grid;gap:14px">
@@ -439,7 +450,13 @@ def llms_txt():
 
 Latest: abofles {F['version']} and the companion mod abofles-guide {F['guide_version']} ({F['latest_date']}). {fmt_int(F['topics'])} topics in {F['domains']} domains for developers, designers and marketers; {F['agents']} agents including {F['reviewers']} specialist reviewers.
 
-Install in Claude Code:
+Made by Jamkhana LLC (https://jamkhana.com). Independent: not made or endorsed by Anthropic.
+
+Install (recommended): open the plugin's page on Claude Marketplace, Anthropic's plugin directory, and add it to your Claude account. It updates by itself.
+- Abo Fles: {MARKET}
+- Abo Fles Pane (optional companion): {MARKET_PANE}
+
+Or from GitHub, in Claude Code (needed when you sign in with an API key):
 /plugin marketplace add Sajadh92/abofles
 /plugin install abofles@sajadh92
 /plugin install abofles-guide@sajadh92   (optional: the Abo Fles pane)
@@ -468,6 +485,7 @@ Install in Claude Code:
 - Requires Python 3.8+ (macOS, Linux, Windows with Git Bash).
 
 ## Links
+- Claude Marketplace: {MARKET} and {MARKET_PANE}
 - Source: {REPO}
 - Releases: {REPO}/releases
 - Instagram: {INSTA}

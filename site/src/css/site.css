@@ -342,7 +342,7 @@ section { padding: clamp(72px, 10vw, 128px) 0; position: relative; }
 .prose p, .prose li { color: var(--muted); }
 .prose strong { color: var(--text); }
 .prose ul, .prose ol { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
-.prose a { color: var(--gold); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.prose a:not(.btn) { color: var(--gold); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .callout { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 12px; padding: 18px 20px; display: grid; gap: 8px; }
 .callout p { color: var(--muted); }
 .steps-v { list-style: none; padding: 0 !important; counter-reset: s; display: grid; gap: 18px !important; }

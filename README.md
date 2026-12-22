@@ -4,12 +4,9 @@
 
 A free plugin for Claude Code that picks the model and effort for every subagent: Haiku reads, Sonnet checks, Opus builds. Every task ends with a receipt in real tokens and dollars. Before a question reaches you, a Judge agent tries to answer it from the repo. After Verify passes, 13 specialist reviewers check the work. It covers 1,317 topics in 31 domains, for developers, designers and marketers.
 
-**Website: [abofles.com](https://abofles.com)** · [Install](https://abofles.com/install/) · [The pane](https://abofles.com/pane/) · [Changelog](https://abofles.com/changelog/) · Instagram [@abofles](https://www.instagram.com/abofles/)
+**Get it on [Claude Marketplace](https://claude.com/marketplace/plugins/abo-fles)** · Website: [abofles.com](https://abofles.com) · [Install](https://abofles.com/install/) · [The pane](https://abofles.com/pane/) · [Changelog](https://abofles.com/changelog/) · Instagram [@abofles](https://www.instagram.com/abofles/)
 
-```
-/plugin marketplace add Sajadh92/abofles
-/plugin install abofles@sajadh92
-```
+Made by [Jamkhana LLC](https://jamkhana.com). Independent: not made or endorsed by Anthropic.
 
 <p align="center"><img src="site/src/assets/pane/pane-spawns.webp" width="360" alt="The Abo Fles pane, Agents page: 24% saved, $3.27 instead of $4.30 on Opus 5.5, split by model, with one row per agent"></p>
 
@@ -24,6 +21,10 @@ Today the plugin runs on **Haiku 5.5, Sonnet 5.6, Opus 5.6 and Fable 5.2**, and 
 
 ## Install
 
+**From Claude Marketplace (recommended).** Open [Abo Fles](https://claude.com/marketplace/plugins/abo-fles) and [Abo Fles Pane](https://claude.com/marketplace/plugins/abo-fles-pane) (optional) and add them to your Claude account. Anthropic checks and scans every version there, and updates arrive by themselves. Then start a new session; in the terminal, sign in with the same Claude account. Already installed from GitHub? Uninstall those copies after, so only one runs: `claude plugin uninstall abofles@sajadh92` and `claude plugin uninstall abofles-guide@sajadh92`.
+
+**From GitHub.** Use this when you sign in with an API key or a cloud provider. In Claude Code:
+
 ```
 /plugin marketplace add Sajadh92/abofles
 /plugin install abofles@sajadh92
@@ -36,7 +37,7 @@ Requirements: Python 3.8+, and Claude Code 2.1.354 or later for Sonnet 5.6 and O
 
 ## Updates
 
-Auto-update is off by default for third-party marketplaces. Turn it on once: run `/plugin`, open **Marketplaces**, pick `sajadh92`, choose **Enable auto-update**. Claude Code then installs each new version at startup.
+From Claude Marketplace, both plugins update by themselves. For a GitHub install, auto-update is off by default for third-party marketplaces. Turn it on once: run `/plugin`, open **Marketplaces**, pick `sajadh92`, choose **Enable auto-update**. Claude Code then installs each new version at startup.
 
 To update by hand instead:
 

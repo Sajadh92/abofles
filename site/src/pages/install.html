@@ -1,7 +1,7 @@
 <!-- {
   "path": "/install/",
-  "title": "Install Abo Fles in Claude Code — and turn on auto-update",
-  "description": "Install the free Abo Fles plugin for Claude Code in two commands, add the pane and turn on auto-update. Plus manual updates, checks and uninstall.",
+  "title": "Install Abo Fles from Claude Marketplace or GitHub",
+  "description": "Add the free Abo Fles plugin to Claude Code from Claude Marketplace, Anthropic's plugin directory, or from GitHub with two commands. Plus the pane, updates, checks and uninstall.",
   "crumbs": [["Home", "/"], ["Install", "/install/"]],
   "ld": [{
     "@context": "https://schema.org",
@@ -10,24 +10,23 @@
     "totalTime": "PT2M",
     "tool": [{"@type": "HowToTool", "name": "Claude Code"}, {"@type": "HowToTool", "name": "Python 3.8 or newer"}],
     "step": [
-      {"@type": "HowToStep", "name": "Add the marketplace", "text": "In Claude Code run: /plugin marketplace add Sajadh92/abofles"},
-      {"@type": "HowToStep", "name": "Install the plugin", "text": "Run: /plugin install abofles@sajadh92"},
-      {"@type": "HowToStep", "name": "Add the pane (optional)", "text": "Run: /plugin install abofles-guide@sajadh92"},
-      {"@type": "HowToStep", "name": "Add one line to CLAUDE.md", "text": "Add to ~/.claude/CLAUDE.md: - Use the abofles skill once per session, before the first coding, design or marketing task or subagent (never re-invoke it per task: it stays in context), and tier every task with it."},
-      {"@type": "HowToStep", "name": "Turn on auto-update", "text": "Run /plugin, open Marketplaces, pick sajadh92, choose Enable auto-update."}
+      {"@type": "HowToStep", "name": "Add Abo Fles", "text": "Open Abo Fles on Claude Marketplace and add it to your Claude account.", "url": "https://claude.com/marketplace/plugins/abo-fles"},
+      {"@type": "HowToStep", "name": "Add the pane (optional)", "text": "Open Abo Fles Pane on Claude Marketplace and add it too.", "url": "https://claude.com/marketplace/plugins/abo-fles-pane"},
+      {"@type": "HowToStep", "name": "Start a new session", "text": "Start a new Claude Code session signed in to the same Claude account."},
+      {"@type": "HowToStep", "name": "Add one line to CLAUDE.md", "text": "Add to ~/.claude/CLAUDE.md: - Use the abofles skill once per session, before the first coding, design or marketing task or subagent (never re-invoke it per task: it stays in context), and tier every task with it."}
     ]
   }]
 } -->
 <section class="page-hero"><div class="wrap narrow">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Install</span></nav>
-  <h1>Two lines. <span class="gold">Zero fils.</span></h1>
-  <p class="lede">Everything happens inside Claude Code. It takes about a minute — less time than the uncle spends checking a restaurant bill.</p>
+  <h1>Two clicks. <span class="gold">Zero fils.</span></h1>
+  <p class="lede">Add it to your Claude account and it's in Claude Code. It takes about a minute — less time than the uncle spends checking a restaurant bill.</p>
 </div></section>
 
 <div class="wrap doc">
   <nav class="toc" aria-label="On this page">
-    <a href="#install">Install</a>
-    <a href="#pane">Add the pane</a>
+    <a href="#install">From Claude Marketplace</a>
+    <a href="#github">From GitHub</a>
     <a href="#claude-md">One line in CLAUDE.md</a>
     <a href="#auto-update">Auto-update</a>
     <a href="#update">Update by hand</a>
@@ -37,21 +36,25 @@
     <a href="#trouble">Troubleshooting</a>
   </nav>
   <div class="prose">
-    <h2 id="install">Install</h2>
+    <h2 id="install">From Claude Marketplace <span class="muted" style="font-size:.6em">(recommended)</span></h2>
+    <p>Both plugins are listed on Claude Marketplace, Anthropic's plugin directory. Anthropic checks and scans every version there, and new versions reach you by themselves.</p>
     <ol class="steps-v">
-      <li><b>Add the marketplace</b><span>Type this in the Claude Code prompt box.</span>{{cmd:/plugin marketplace add Sajadh92/abofles}}</li>
-      <li><b>Install the plugin</b><span>The router, the hooks, the {{agents}} agents and the commands.</span>{{cmd:/plugin install abofles@sajadh92}}</li>
+      <li><b>Add Abo Fles</b><span>The router, the hooks, the {{agents}} agents and the commands. Open its page, continue in Claude, then choose <strong>Add</strong>.</span><div class="ctas"><a class="btn btn-gold" href="{{market}}" rel="noopener">Abo Fles on Claude Marketplace {{icon:arrow}}</a></div></li>
+      <li id="pane"><b>Add the pane <span class="muted">(optional)</span></b><span>It draws Home, Running, Guide, Resume, Decisions, Agents and an Overrides editor on the right of the Claude desktop app. <a href="/pane/">See every screen</a>.</span><div class="ctas"><a class="btn btn-ghost" href="{{market_pane}}" rel="noopener">Abo Fles Pane on Claude Marketplace {{icon:arrow}}</a></div></li>
+      <li><b>Start a new session</b><span>In the terminal, sign in with the same Claude account. If Claude Code says the plugins changed, run <code>/reload-plugins</code>. <code>/abofles-pane</code> opens or closes the pane.</span></li>
+    </ol>
+    <p class="small muted">Both plugins are made by <a href="https://jamkhana.com" rel="noopener">Jamkhana LLC</a>. The listing may still show the author as Sajadh92, our GitHub account.</p>
+    <div class="callout"><p><strong>Already installed from GitHub?</strong> Add both from Claude Marketplace, then <a href="#uninstall">uninstall the GitHub copies</a>, so only one copy runs. Your settings, ledgers and memo stay.</p></div>
+
+    <h2 id="github">From GitHub</h2>
+    <p>Use this when you sign in with an API key or a cloud provider, or when your organization hides the directory. Type these in the Claude Code prompt box:</p>
+    <ol class="steps-v">
+      <li><b>Add the marketplace</b>{{cmd:/plugin marketplace add Sajadh92/abofles}}</li>
+      <li><b>Install the plugin</b>{{cmd:/plugin install abofles@sajadh92}}</li>
+      <li><b>Add the pane <span class="muted">(optional)</span></b>{{cmd:/plugin install abofles-guide@sajadh92}}</li>
       <li><b>Restart Claude Code</b><span>Or run <code>/reload-plugins</code> in an open session.</span></li>
     </ol>
-    <div class="callout"><p><strong>From the terminal instead?</strong> The same works with the CLI:</p>
-      {{cmd:claude plugin marketplace add Sajadh92/abofles}}
-      {{cmd:claude plugin install abofles@sajadh92}}
-    </div>
-
-    <h2 id="pane">Add the pane <span class="muted" style="font-size:.6em">(optional, recommended)</span></h2>
-    <p>The <strong>abofles-guide</strong> mod draws the Abo Fles pane on the right of the Claude desktop app: Home, Running, Guide, Resume, Decisions, Agents and an Overrides editor. <a href="/pane/">See every screen</a>.</p>
-    {{cmd:/plugin install abofles-guide@sajadh92}}
-    <p><code>/abofles-pane</code> opens or closes it. It also opens by itself once per session when it has something to show. Add it from the same place as Abo Fles: both from this marketplace, or both to your Claude account.</p>
+    <p>In a terminal, the same commands start with <code>claude plugin</code> instead of <code>/plugin</code>. Take both plugins from the same place: both from Claude Marketplace, or both from GitHub.</p>
 
     <h2 id="claude-md">One line in CLAUDE.md</h2>
     <p>Add this to <code>~/.claude/CLAUDE.md</code> so every session routes before it starts agents:</p>
@@ -59,16 +62,16 @@
     <p>Want different settings for one project? Add an <code>## abofles overrides</code> block to that project's <code>CLAUDE.md</code> — or run <code>/abofles:init</code> and let it suggest one. <a href="/config/">All keys</a>.</p>
 
     <h2 id="auto-update">Turn on auto-update</h2>
-    <p>Claude Code keeps auto-update <strong>off</strong> for marketplaces that aren't Anthropic's own. Turn it on once and every new version installs itself when Claude Code starts:</p>
+    <p>From Claude Marketplace there is nothing to do: updates arrive by themselves. For a GitHub install, Claude Code keeps auto-update <strong>off</strong> for marketplaces that aren't Anthropic's own. Turn it on once and every new version installs itself when Claude Code starts:</p>
     <ol class="steps-v">
       <li><b>Open the plugin manager</b>{{cmd:/plugin}}</li>
       <li><b>Open Marketplaces</b><span>Pick <code>sajadh92</code>.</span></li>
       <li><b>Choose Enable auto-update</b><span>Done. New versions arrive at startup — the uncle delivers, free of charge.</span></li>
     </ol>
-    <div class="callout"><p><strong>The pane tells you too.</strong> With the pane installed, Home shows the version you run. When a newer one is installed but not loaded it offers <strong>Reload</strong>; when GitHub has a newer release it offers <strong>Update</strong> and a <strong>What's new</strong> link. <code>Update check = off</code> stops the GitHub check. Added both plugins to your Claude account instead? The app updates them by itself, so there is no Update button.</p></div>
+    <div class="callout"><p><strong>The pane tells you too.</strong> With the pane installed, Home shows the version you run. When a newer one is installed but not loaded it offers <strong>Reload</strong>; when GitHub has a newer release it offers <strong>Update</strong> and a <strong>What's new</strong> link. <code>Update check = off</code> stops the GitHub check. From Claude Marketplace there is no Update button: the app updates both by itself.</p></div>
 
     <h2 id="update">Update by hand</h2>
-    <p>Prefer to choose when? Refresh the marketplace, then restart Claude Code:</p>
+    <p>For a GitHub install: refresh the marketplace, then restart Claude Code.</p>
     {{cmd:/plugin marketplace update sajadh92}}
     <p>Open sessions keep the old version until they reload: <code>/reload-plugins</code>. What changed is always in the <a href="/changelog/">changelog</a>.</p>
 
@@ -92,7 +95,7 @@
     </ul>
 
     <h2 id="uninstall">Uninstall</h2>
-    <p>No hard feelings. He'll only ask who's paying now.</p>
+    <p>No hard feelings. He'll only ask who's paying now. Added from Claude Marketplace? Remove both in <a href="https://claude.ai/customize/plugins/yours" rel="noopener">your plugins</a> on Claude. Installed from GitHub? Run:</p>
     {{cmd:claude plugin uninstall abofles@sajadh92}}
     {{cmd:claude plugin uninstall abofles-guide@sajadh92}}
     <p>Your ledgers live in <code>~/.abofles/</code> and the memo in each project's <code>.claude/abofles-memo*</code>; delete them if you want a clean slate.</p>
