@@ -980,32 +980,108 @@ def claude_home():
 
 
 _PANE_ON = {}
+PLUGIN_ROOT = Path(__file__).resolve().parents[1]  # the abofles copy these hooks run from
 
 
-def pane_enabled():
-    """pane_enabled_uncached, read once per hook process for the same claude home and plugin dirs: place() asks it for three things per refresh."""
-    key = (str(claude_home()), os.environ.get("CLAUDE_CODE_PLUGIN_DIRS", ""))
+STARTED = {}  # {the project a session's edits moved its memo to: the folder the session began in} (load_state fills it)
+
+
+def start_dir(cwd=None):
+    """The folder whose settings files Claude Code loaded for this session: CLAUDE_PROJECT_DIR (set for hooks), else the one the session of the moved
+    project `cwd` began in (a script run from Bash has no such variable), else `cwd`."""
+    return os.environ.get("CLAUDE_PROJECT_DIR") or STARTED.get(str(cwd)) or cwd
+
+
+def pane_enabled(cwd=None):
+    """pane_enabled_uncached, read once per hook process for the same claude home, plugin dirs and project: place() asks it for three things per refresh."""
+    cwd = start_dir(cwd)
+    key = (str(claude_home()), os.environ.get("CLAUDE_CODE_PLUGIN_DIRS", ""), str(cwd or ""))
     if key not in _PANE_ON:
-        _PANE_ON[key] = pane_enabled_uncached()
+        _PANE_ON[key] = pane_enabled_uncached(cwd)
     return _PANE_ON[key]
 
 
-def pane_enabled_uncached():
-    """Is the abofles-guide mod (the Abo Fles pane) on? On when ANY of: the first `abofles-guide@…` key of ~/.claude/settings.json `enabledPlugins`
-    is true (false = off, final); else an `abofles-guide` folder in ~/.claude/plugins/cache/*/; else CLAUDE_CODE_PLUGIN_DIRS (env, os.pathsep list) names a folder that is, or holds, `abofles-guide`."""
+def guide_keys(cwd=None):
+    """{key: on} of every `abofles-guide@…` key in `enabledPlugins`, merged as Claude Code does, key by key: the user's settings.json, then the
+    project's settings.json, then its settings.local.json (the later file wins). A file that cannot be read adds nothing."""
+    out = {}
+    for f in [claude_home() / "settings.json", *([Path(cwd) / ".claude" / n for n in ("settings.json", "settings.local.json")] if cwd else [])]:
+        try:
+            out.update({str(k): bool(v) for k, v in (json.loads(f.read_text(encoding="utf-8")).get("enabledPlugins") or {}).items() if str(k).startswith("abofles-guide@")})
+        except Exception:
+            pass
+    return out
+
+
+def plugin_name(d):
+    """The `name` in a plugin folder's manifest, or None."""
     try:
-        ep = json.loads((claude_home() / "settings.json").read_text()).get("enabledPlugins") or {}
-        for k, v in ep.items():
-            if str(k).startswith("abofles-guide@"):
-                return bool(v)
+        return json.loads((Path(d) / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("name")
     except Exception:
-        pass
+        return None
+
+
+def account_kind():
+    """How these hooks were loaded when they come from the user's claude.ai account, not from a marketplace installed here: `inline` (the desktop
+    app's own folder, `…/rpm/plugin_…`, passed as --plugin-dir), `synced` (a terminal's `plugins/synced/<account>/…`), else None."""
+    up = PLUGIN_ROOT.parent
+    if up.name == "rpm" and (up / "manifest.json").is_file():
+        return "inline"
+    return "synced" if up.parent.name == "synced" and up.parent.parent.name == "plugins" else None
+
+
+def guide_folder(cwd=None):
+    """The folder of an abofles-guide that loads with no marketplace key: the account's copy beside this one (account_kind), or one that
+    CLAUDE_CODE_PLUGIN_DIRS names. None when there is none, or when its own key (`abofles-guide@inline`, `abofles-guide@synced`) is false."""
+    keys = guide_keys(cwd)
+    kind = account_kind()
+    if kind and keys.get(f"abofles-guide@{kind}") is not False:
+        try:
+            for d in sorted(PLUGIN_ROOT.parent.iterdir()):
+                if d.is_dir() and plugin_name(d) == "abofles-guide":
+                    return d
+        except Exception:
+            pass
+    if keys.get("abofles-guide@inline") is not False:
+        for d in os.environ.get("CLAUDE_CODE_PLUGIN_DIRS", "").split(os.pathsep):
+            for p in (Path(d), Path(d) / "abofles-guide") if d else ():
+                try:
+                    if "abofles-guide" in p.name and p.is_dir():
+                        return p
+                except OSError:  # a folder this user may not search
+                    pass
+    return None
+
+
+def guide_installed(key):
+    """Can the marketplace copy `key` (abofles-guide@<marketplace>) load here: an install record, its cache folder, or a marketplace added from a local
+    folder (its plugins load with no install). A project's settings may enable a plugin nobody installed on this machine."""
+    home, market = claude_home() / "plugins", key.partition("@")[2]
+    def read(name):
+        try:
+            d = json.loads((home / name).read_text(encoding="utf-8"))
+            return d if isinstance(d, dict) else {}
+        except Exception:
+            return {}
+    rec, mk = read("installed_plugins.json").get("plugins"), read("known_marketplaces.json").get(market)
+    src = mk.get("source") if isinstance(mk, dict) else None
     try:
-        if any(p.is_dir() for p in (claude_home() / "plugins" / "cache").glob("*/abofles-guide")):
-            return True
+        return bool(isinstance(rec, dict) and rec.get(key) or isinstance(src, dict) and src.get("source") == "directory" or (home / "cache" / market / "abofles-guide").is_dir())
+    except OSError:
+        return False
+
+
+def pane_enabled_uncached(cwd=None):
+    """Is the abofles-guide mod (the Abo Fles pane) on, from any source? On when ANY copy loads: a marketplace key (`abofles-guide@…`, guide_keys) that is
+    true (one that only the project's files set needs the plugin installed here: guide_installed), or a copy that needs no key (guide_folder). A false key
+    turns off its own copy only. With no `abofles-guide@…` key in any settings file, an `abofles-guide` folder in ~/.claude/plugins/cache/*/ counts as on."""
+    keys, user = guide_keys(cwd), guide_keys()
+    if any(v and k.partition("@")[2] not in ("inline", "synced") and (user.get(k) or guide_installed(k)) for k, v in keys.items()) or guide_folder(cwd):
+        return True
+    try:
+        return not keys and any(p.is_dir() for p in (claude_home() / "plugins" / "cache").glob("*/abofles-guide"))
     except Exception:
-        pass
-    return any("abofles-guide" in Path(d).name or (Path(d) / "abofles-guide").is_dir() for d in os.environ.get("CLAUDE_CODE_PLUGIN_DIRS", "").split(os.pathsep) if d)
+        return False
 
 
 PLACE_KEYS = {"spawns": "Agents place"}  # the payload still says `spawns`: state files and the mod's older builds read that name
@@ -1017,7 +1093,7 @@ def place(cwd, what):
     `close` -> pane | chat | off (`- Guide place = …` in the override block; default and any unknown value: pane). Without the abofles-guide mod
     there is no pane: guide -> band, running and tasks -> off, close -> chat (off when the line says off), the rest -> output."""
     v = first_word(override_value(cwd, PLACE_KEYS.get(what) or f"{what.capitalize()} place")) or "pane"
-    if not pane_enabled():
+    if not pane_enabled(cwd):
         if what == "close":
             return "off" if v == "off" else "chat"
         return "band" if what == "guide" else "off" if what in ("running", "tasks") else "output"
@@ -1278,7 +1354,7 @@ def clear_hint_place(cwd):
     v = select_override(cwd, "Clear hint")
     if v == "off":
         return "off"
-    return "pane" if v == "pane" and pane_enabled() and guide_on(cwd) else "chat"
+    return "pane" if v == "pane" and pane_enabled(cwd) and guide_on(cwd) else "chat"
 
 
 def context_stops(cwd, mark):
@@ -1289,17 +1365,15 @@ def context_stops(cwd, mark):
 GUIDE_WARNED_FROM = (0, 19, 0)  # the first abofles-guide that shows a passed context mark (guide data ctx.warned)
 
 
-def guide_mod_warns(st):
+def guide_mod_warns(st, cwd=None):
     """True when the abofles-guide mod this session loaded shows a passed context mark: Claude Code's install record names GUIDE_WARNED_FROM or newer,
     installed before this session's process started (st agents_at: a session open during an update keeps the older mod until a restart). A mod that
-    runs from CLAUDE_CODE_PLUGIN_DIRS has no record: its own plugin.json says. Anything unknown is False: the chat warns, as before."""
+    loads with no marketplace (guide_folder) has no record: its own plugin.json says. Anything unknown is False: the chat warns, as before."""
     new = lambda v: bool(v) and tuple(int(n) for n in re.findall(r"\d+", str(v))[:3]) >= GUIDE_WARNED_FROM
     try:
-        for d in os.environ.get("CLAUDE_CODE_PLUGIN_DIRS", "").split(os.pathsep):
-            for p in (Path(d), Path(d) / "abofles-guide") if d else ():
-                f = p / ".claude-plugin" / "plugin.json"
-                if p.name == "abofles-guide" and f.exists():
-                    return new(json.loads(f.read_text()).get("version"))
+        own = guide_folder(start_dir(cwd))
+        if own and (own / ".claude-plugin" / "plugin.json").exists():
+            return new(json.loads((own / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("version"))
         rows = [r for k, v in (json.loads(INSTALLED_PLUGINS.read_text()).get("plugins") or {}).items() if k.startswith("abofles-guide@") for r in v]
         return bool(rows and st.get("agents_at")) and all(new(r.get("version")) and entry_ts({"timestamp": r.get("lastUpdated") or r.get("installedAt")}) <= st["agents_at"] for r in rows)
     except Exception:
@@ -1309,7 +1383,7 @@ def guide_mod_warns(st):
 def context_warn(cwd, st):
     """Where a warn-only context mark shows: `pane` (a line in the Abo Fles pane and its band, no Stop block) or `chat` (the block). `chat` too when
     nothing would show it: the abofles-guide mod is off, unknown or too old (guide_mod_warns), or `Guide = off` (the line is part of the guide's data)."""
-    return select_override(cwd, "Context warn") if pane_enabled() and guide_on(cwd) and guide_mod_warns(st) else "chat"
+    return select_override(cwd, "Context warn") if pane_enabled(cwd) and guide_on(cwd) and guide_mod_warns(st, cwd) else "chat"
 
 
 def context_warned(cwd, st, tokens):
@@ -1924,7 +1998,9 @@ INSTALLED_PLUGINS = Path.home() / ".claude" / "plugins" / "installed_plugins.jso
 def plugin_versions(root):
     """The versions the pane compares: `running` — the abofles code these hooks run from (its own plugin.json: a session keeps the plugin
     folder it started with until a reload); `installed` — what Claude Code installed for abofles and abofles-guide (installed_plugins.json, user
-    scope first), with the marketplace name; `check` — the Update check override. Never raises: an unknown value is None."""
+    scope first), with the marketplace name; `check` — the Update check override. A copy from the claude.ai account (account_kind) has no install
+    record, and the app updates it itself: `installed` is then its own folders' versions and `check` is off (the Update button's commands are a
+    marketplace's). Never raises: an unknown value is None."""
     def ver(p):
         try:
             return str(json.loads(Path(p).read_text()).get("version") or "") or None
@@ -1932,6 +2008,10 @@ def plugin_versions(root):
             return None
     out = {"running": {"abofles": ver(Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json")}, "installed": {}, "market": None,
            "check": select_override(root, "Update check")}
+    if account_kind():
+        guide = guide_folder(start_dir(root))
+        vs = {"abofles": out["running"]["abofles"], "abofles-guide": ver(guide / ".claude-plugin" / "plugin.json") if guide else None}
+        return {**out, "installed": {k: v for k, v in vs.items() if v}, "check": "off"}
     try:
         plugins = json.loads(INSTALLED_PLUGINS.read_text()).get("plugins") or {}
     except Exception:

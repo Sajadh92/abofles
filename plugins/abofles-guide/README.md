@@ -166,9 +166,12 @@ item>`, with an `Open pane` button that opens it at any width. `/abofles-pane` (
 it when it is up. `/abofles:pane` is the abofles plugin's entry that points to it (the mod answers it too when the app routes it here);
 without this mod it prints the resume block and the agent history as text.
 
-How the abofles hook knows this mod is on (it then places the cards in the pane, else in the band/chat): the first `abofles-guide@…` key of
-`~/.claude/settings.json` `enabledPlugins` decides (`false` = off); with no such key, a `abofles-guide` folder in
-`~/.claude/plugins/cache/*/` or in a folder of `CLAUDE_CODE_PLUGIN_DIRS` (env) turns it on.
+How the abofles hook knows this mod is on (it then places the cards in the pane, else in the band/chat): any copy that loads counts. A copy
+installed from a marketplace is on when its `abofles-guide@…` key in `enabledPlugins` is `true` (your settings, then the project's `settings.json`
+and `settings.local.json`; the later file wins); a key only the project's files set counts when the plugin is installed on your machine. A copy added
+to your Claude account needs no key when abofles comes from your account too: add both plugins from the same place. Nor does one in a folder of
+`CLAUDE_CODE_PLUGIN_DIRS` (env). A `false` key turns off only its own copy, so an old copy left disabled does not hide the pane of a newer one. With no `abofles-guide@…` key at all, an `abofles-guide` folder in
+`~/.claude/plugins/cache/*/` turns it on.
 
 ### The overrides editor
 

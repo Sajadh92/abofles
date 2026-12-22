@@ -57,13 +57,17 @@ def plan_task_id(resp, s):
 def plan_apply(prev, tool, ti, resp=None):
     """The list ({content, status} per step; a Task* step carries its `id` too) after one call, as far as the hook can tell. A TaskCreate
     adds an open step under the id its result names; a TaskUpdate sets the status of the step with its `taskId` (`deleted` takes it out) and
-    its `subject` renames it. The app's wrap_up changes no status (it only hides the list: plan_wrapped says so), and a later advance, done or
+    its `subject` renames it. The app's wrap_up "also checks off the task list": the last step in work is done when nothing waits behind it, unless
+    the call says `blocked`; with steps still pending it changes no status (it only hides the list: plan_wrapped says so), and a later advance, done or
     start applies to the same list again ("step 2 of 5 is in progress" after a wrap-up with 4 open); a start keeps any other step in progress
     ("steps 1, 3 of 4 are in progress"). Mirrors applyPlan in the pane's tasks.tsx."""
     s = [dict(x) for x in prev or []]
     closed = bool(s) and all(x["status"] == "completed" for x in s)
     if tool == "mcp__ccd_turn__wrap_up":
-        return s  # the app hides the list and keeps every status, open steps too
+        if not plan_true(ti.get("blocked")) and not any(x["status"] == "pending" for x in s):
+            for x in s:
+                x["status"] = "completed"
+        return s  # with a step still pending, every status is kept
     if tool == "TodoWrite":
         if not isinstance(ti.get("todos"), list):
             return s  # no list in the call: nothing to set (never a clear)
@@ -107,8 +111,19 @@ def plan_apply(prev, tool, ti, resp=None):
 
 def plan_wrapped(tool, items):
     """The display flag after one list call: the app's wrap_up hides a list (closed for display, its statuses kept); any other list call
-    shows it again (an advance, done or start resumes it; a new list replaces it). An empty list is never wrapped."""
-    return bool(items) and tool == "mcp__ccd_turn__wrap_up"
+    shows it again (an advance, done or start resumes it; a new list replaces it). An empty or finished list is never wrapped."""
+    return tool == "mcp__ccd_turn__wrap_up" and any(x.get("status") != "completed" for x in items or [])
+
+
+def plan_call(items, wrapped, tool, ti, resp=None):
+    """(items, wrapped) after one list call. A second wrap_up on a wrapped list changes nothing: a step the first one left open (blocked, or pending)
+    is ticked only by a list call that names it, never by the end of a later turn."""
+    if wrapped and tool == "mcp__ccd_turn__wrap_up":
+        return items, True
+    if wrapped and tool == "TaskUpdate" and str(ti.get("taskId") or ti.get("id") or "") not in {x.get("id") for x in items or []}:
+        return items, True  # it names no step of this list: nothing changed, so the list stays closed
+    items = plan_apply(items, tool, ti, resp)
+    return items, plan_wrapped(tool, items)
 
 
 def plan_texts(st):
@@ -164,27 +179,33 @@ def plan_live(plan):
 
 def plan_replay(path):
     """(items, wrapped) of the session's newest task list rebuilt from its transcript (the main session's own list calls, in order, each once), or
-    None when it made none. Lines that do not name a list tool are skipped unparsed."""
+    None when it made none. A call the app refused (an error result) changed nothing and is left out. Other lines are skipped unparsed."""
     try:
         f = open(path, encoding="utf-8", errors="replace")
     except Exception:
         return None
-    items, wrapped, seen, any_ = [], False, set(), False
+    calls, refused = {}, set()
     with f:
         for l in f:
-            if not any(t in l for t in PLAN_TOOLS):
+            if not any(t in l for t in PLAN_TOOLS) and not ("is_error" in l and "tool_result" in l):
                 continue
             try:
                 d = json.loads(l)
             except Exception:
                 continue
-            m = d.get("message") if d.get("type") == "assistant" and not d.get("isSidechain") else None
+            m = d.get("message") if isinstance(d, dict) and d.get("type") in ("assistant", "user") and not d.get("isSidechain") else None
             for c in (m.get("content") if isinstance(m, dict) else None) or []:
-                if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") in PLAN_TOOLS and c.get("id") not in seen:
-                    seen.add(c.get("id"))
-                    items = plan_apply(items, c["name"], c.get("input") or {})
-                    wrapped = plan_wrapped(c["name"], items)
-                    any_ = True
+                if not isinstance(c, dict):
+                    continue
+                if d["type"] == "assistant" and c.get("type") == "tool_use" and c.get("name") in PLAN_TOOLS:
+                    calls.setdefault(c.get("id"), (c["name"], c.get("input") or {}))
+                elif c.get("type") == "tool_result" and c.get("is_error") is True:
+                    refused.add(c.get("tool_use_id"))
+    items, wrapped, any_ = [], False, False
+    for i, (name, ti) in calls.items():
+        if i not in refused:
+            items, wrapped = plan_call(items, wrapped, name, ti)
+            any_ = True
     return (items, wrapped) if any_ else None
 
 
@@ -233,8 +254,8 @@ def plan(data):
                 st["next_proposed"] = [t for t in nowf.get("Next", []) if t in next_proposals(st, sess["Now"], sess["Journal"])][:20]
         except Exception:
             before, nowf = [], {}
-        items = plan_apply(prev.get("items"), data.get("tool_name"), data.get("tool_input") or {}, data.get("tool_response"))
-        plan_set(st, items, plan_wrapped(data.get("tool_name"), items))
+        items, wrapped = plan_call(prev.get("items") or [], bool(prev.get("wrapped")), data.get("tool_name"), data.get("tool_input") or {}, data.get("tool_response"))
+        plan_set(st, items, wrapped)
         prev_c = {x.get("content") for x in prev.get("items") or [] if isinstance(x, dict)}
         status = {x.get("content"): x.get("status") for x in items if isinstance(x, dict)}
         own = now_own(st) | {t for _, t in before if t in status and t not in prev_c}  # before plan_absorb: a closing list drops its record

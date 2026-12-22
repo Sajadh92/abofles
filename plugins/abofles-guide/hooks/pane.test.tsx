@@ -2683,7 +2683,7 @@ test('the task list follows update_plan: items, advance, done/start, wrap_up; To
   p = applyPlan(p, UP, { done: [2], start: 3 }, {}, 3)
   expect(p?.items.map(x => x.status)).toEqual(['completed', 'completed', 'in_progress'])
   expect(p?.closed).toBe(false)
-  // the app's wrap-up hides its list and changes no status (1070/1070 app results); a later advance resumes it
+  // a wrap-up with steps still pending hides the list and changes no status; a later advance resumes it
   const mid = applyPlan(null, UP, { items: [{ content: 'a', status: 'in_progress' }, { content: 'b', status: 'pending' }] }, {}, 3)
   const wrapped = applyPlan(mid, 'mcp__ccd_turn__wrap_up', { recap: 'x' }, {}, 4)
   expect(wrapped?.items.map(x => x.status)).toEqual(['in_progress', 'pending'])
@@ -2703,9 +2703,20 @@ test('the task list follows update_plan: items, advance, done/start, wrap_up; To
   expect(applyPlan(s3, UP, { done: ['1'], start: '3' }, {}, 8)?.items.map(x => x.status)).toEqual(['completed', 'pending', 'in_progress'])
   // start without done: the app keeps the step already in progress ("steps 1, 2 of 3 are in progress")
   expect(applyPlan(s3, UP, { start: 2 }, {}, 9)?.items.map(x => x.status)).toEqual(['in_progress', 'in_progress', 'pending'])
+  // the last step in work, nothing behind it: the wrap-up checks it off, unless it says the work is blocked
+  for (const blocked of [true, 'true', ' True ']) {
+    const b = applyPlan(p, 'mcp__ccd_turn__wrap_up', { recap: 'x', blocked }, {}, 4)
+    expect(b?.items.map(x => x.status)).toEqual(['completed', 'completed', 'in_progress'])
+    expect(b).toMatchObject({ closed: true, wrapped: true })
+    expect(applyPlan(b, 'mcp__ccd_turn__wrap_up', { recap: 'later' }, {}, 5)).toBeNull() // a later wrap-up does not tick the blocked step
+  }
+  // two steps in work, none pending: both are checked off
+  const both = { items: [{ content: 'a', status: 'in_progress' as const }, { content: 'b', status: 'in_progress' as const }], ts: 1, closed: false }
+  expect(applyPlan(both, 'mcp__ccd_turn__wrap_up', { recap: 'x' }, {}, 4)?.items.map(x => x.status)).toEqual(['completed', 'completed'])
   p = applyPlan(p, 'mcp__ccd_turn__wrap_up', { recap: 'x' }, {}, 4)
-  expect(p?.items.map(x => x.status)).toEqual(['completed', 'completed', 'in_progress'])
-  expect(p?.closed).toBe(true)
+  expect(p?.items.map(x => x.status)).toEqual(['completed', 'completed', 'completed'])
+  expect(p).toEqual({ items: p!.items, ts: 4, closed: true })
+  expect(planState(p!, false, 0)).toMatchObject({ word: 'Done', line: 'All 3 steps done' })
   expect(applyPlan(null, UP, { advance: true }, {}, 5)).toBeNull()
   expect(applyPlan(p, 'Read', { file_path: '/a' }, {}, 5)).toBeNull()
   const t = applyPlan(null, 'TodoWrite', { todos: [{ content: 'a', status: 'completed', activeForm: 'A' }, { content: 'b', status: 'in_progress', activeForm: 'B' }] }, {}, 6)
@@ -2728,11 +2739,11 @@ test('Tasks replay: each call gives the same "step N of M" the app answered', ()
   const inProg = (p: any) => p.items.flatMap((x: any, i: number) => (x.status === 'in_progress' ? [i + 1] : []))
   const calls: [string, object, number[]][] = [
     [UP, { items: [1, 2, 3, 4, 5].map(i => ({ content: `s${i}`, status: i === 1 ? 'in_progress' : 'pending' })) }, [1]], // "Plan shown (5 steps)."
-    ['mcp__ccd_turn__wrap_up', { recap: 'r' }, [1]], // the app hides its list; nothing changes
+    ['mcp__ccd_turn__wrap_up', { recap: 'r' }, [1]], // steps still pending: the app hides its list; nothing changes
     [UP, { advance: true }, [2]], // "Plan updated: step 2 of 5 is in progress."
     [UP, { start: 4 }, [2, 4]], // "Plan updated: steps 2, 4 of 5 are in progress."
     [UP, { done: [2, 4], start: 5 }, [5]], // "Plan updated: step 5 of 5 is in progress."
-    ['mcp__ccd_turn__wrap_up', { recap: 'r' }, [5]],
+    ['mcp__ccd_turn__wrap_up', { recap: 'r' }, [5]], // steps 1 and 3 were never started: nothing is ticked
   ]
   let p: any = null
   calls.forEach(([tool, a, want], i) => {
@@ -2856,6 +2867,65 @@ test('Tasks hide = next keeps a finished list through its turn end and hides it 
   expect(await altLines(home)).not.toContain('Tasks')
   await home.unmount()
 })
+
+// A restart: the mod holds no list and reads the hook's copy of one that finished in an earlier turn.
+for (const [hide, shown] of [['auto', false], ['next', false], ['manual', true]] as const) {
+  test(`after a restart a finished list ${shown ? 'shows' : 'stays away'} with Tasks hide = ${hide}; an open one shows, and a new list shows`, async ($, on) => {
+    workOn(on, { value: [] })
+    const old = { items: [{ content: 'old', status: 'completed' }], ts: 1, wrapped: false }
+    await harness($, on, { guide: guideOf([item()]), pane: panePayload({ tasks_hide: hide, plan: old }) })
+    const home = await mountDesk($, 'home')
+    expect((await altLines(home)).includes('Tasks')).toBe(shown)
+    await $.turn.start({ text: 'go', turnId: 't1' } as never)
+    await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'new', status: 'in_progress' }] } as never)
+    expect(await altLines(home)).toContain('Now: new')
+    await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'r' } as never)
+    expect(await altLines(home)).toContain('Done') // the wrap-up checked the last step off
+    await $.turn.complete({ turnId: 't1', answer: 'ok' } as never)
+    expect((await altLines(home)).includes('Tasks')).toBe(hide !== 'auto')
+    await home.unmount()
+  })
+}
+
+test('after a restart a wrapped list with a step left open stays away with auto, as it did at its turn end', async ($, on) => {
+  workOn(on, { value: [] })
+  await harness($, on, { guide: guideOf([item()]), pane: panePayload({ tasks_hide: 'auto', plan: { items: [{ content: 'half', status: 'in_progress' }], ts: 1, wrapped: true } }) })
+  const home = await mountDesk($, 'home')
+  expect(await altLines(home)).not.toContain('Tasks')
+  await home.unmount()
+})
+
+test('after a restart an open list shows, whatever Tasks hide says', async ($, on) => {
+  workOn(on, { value: [] })
+  await harness($, on, { guide: guideOf([item()]), pane: panePayload({ tasks_hide: 'auto', plan: { items: [{ content: 'half', status: 'in_progress' }], ts: 1, wrapped: false } }) })
+  const home = await mountDesk($, 'home')
+  expect(await altLines(home)).toContain('Now: half')
+  await home.unmount()
+})
+
+// The hook's copy, newer than the mod's list, reads finished: it saw a call the mod missed.
+for (const [hide, live, idle] of [['auto', true, false], ['next', true, true], ['manual', true, true]] as const) {
+  test(`a finished copy adopted from the hook with Tasks hide = ${hide}: shown while the turn runs${idle ? ', and after it' : ', gone when it comes after the turn'}`, async ($, on) => {
+    workOn(on, { value: [] })
+    const st = (plan: object | null) => ({ guide: guideOf([item()]), pane: panePayload({ tasks_hide: hide, plan }) })
+    const done = (name: string, after: number) => ({ items: [{ content: name, status: 'completed' }], ts: NOW * 1000 + after, wrapped: false })
+    on('classic.PostCompact', () => ({}))
+    const w = await harness($, on, st(null))
+    const reread = async (s: object) => { w.state = s as never; await $.classic.PostCompact({ trigger: 'manual', compact_summary: 'x' } as never) }
+    const home = await mountDesk($, 'home')
+    await $.turn.start({ text: 'go', turnId: 't1' } as never)
+    await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'a', status: 'in_progress' }] } as never)
+    await reread(st(done('a', 5000)))
+    expect((await altLines(home)).includes('Done')).toBe(live) // mid-turn: the turn is not over
+    w.state = st(null) as never
+    await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'b', status: 'in_progress' }] } as never)
+    await $.turn.complete({ turnId: 't1', answer: 'ok' } as never)
+    expect(await altLines(home)).toContain('Now: b') // open: stays
+    await reread(st(done('b', 9000)))
+    expect((await altLines(home)).includes('Done')).toBe(idle)
+    await home.unmount()
+  })
+}
 
 test('Tasks place = off draws no Tasks card', async ($, on) => {
   workOn(on, { value: [] })

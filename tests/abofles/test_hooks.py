@@ -2721,8 +2721,19 @@ def verifier_lock_plan_tests(check):
         s = HM.plan_apply(None, UP, its)
         s = HM.plan_apply(s, UP, {"advance": True})
         w = HM.plan_apply(s, WR, {"recap": "r"})
-        check("P1: wrap_up keeps every status (the app only hides the list) and only the display flag says wrapped",
+        check("P1: wrap_up with steps pending keeps every status (the list is only hidden) and only the display flag says wrapped",
               sts(w) == ["in_progress", "pending", "pending"] and HM.plan_wrapped(WR, w) is True and HM.plan_wrapped(UP, w) is False and HM.plan_wrapped(WR, []) is False)
+        last_ = HM.plan_apply(HM.plan_apply(s, UP, {"done": [1, 2]}), UP, {"start": 3})
+        lw_ = HM.plan_apply(last_, WR, {"recap": "r"})
+        check("P1: wrap_up checks off the last step in work when nothing is pending behind it (then the list is finished, not wrapped); `blocked` keeps it open",
+              sts(lw_) == ["completed"] * 3 and HM.plan_wrapped(WR, lw_) is False and sts(last_) == ["completed", "completed", "in_progress"]
+              and all(sts(HM.plan_apply(last_, WR, {"recap": "r", "blocked": b})) == ["completed", "completed", "in_progress"] for b in (True, "true")) and HM.plan_wrapped(WR, last_) is True)
+        bl_ = HM.plan_call(last_, False, WR, {"recap": "r", "blocked": True})
+        check("P1: a later wrap_up never ticks the step a blocked one left open; done or advance does",
+              HM.plan_call(*bl_, WR, {"recap": "r"}) == bl_ and bl_[1] is True and sts(bl_[0])[2] == "in_progress" and sts(HM.plan_call(*bl_, UP, {"advance": True})[0]) == ["completed"] * 3)
+        tk_ = ([{"content": "a", "status": "in_progress", "id": "1"}], True)
+        check("P1: a TaskUpdate that names no step leaves a wrapped list closed; one that names its step resumes it",
+              HM.plan_call(*tk_, "TaskUpdate", {"taskId": "9", "status": "completed"}) == tk_ and HM.plan_call(*tk_, "TaskUpdate", {"taskId": "1", "status": "in_progress"}) == (tk_[0], False))
         check("P1: a wrapped list is not live (no nudges), its open steps stay open; the same list shown again is live",
               not HM.plan_live({"items": w, "wrapped": True}) and HM.plan_live({"items": w, "wrapped": False}) and not HM.plan_live({"items": [dict(x, status="completed") for x in w]}))
         check("P2: advance, done and start after the wrap-up resume the list (no closed guard)",
@@ -2754,6 +2765,14 @@ def verifier_lock_plan_tests(check):
         check("P6: ... the transcript rebuild of the same calls ends on the same list", HM.plan_replay(str(p6)) == (mir, False))
         p6.write_text("\n".join(tr6[:4]) + "\n")
         check("P6: ... a transcript that ends on the wrap-up rebuilds a wrapped list with its open steps", HM.plan_replay(str(p6)) == (HM.plan_apply([], UP, five), True))
+        one_ = {"items": [{"content": "only", "status": "in_progress"}]}
+        rl_ = lambda i, name, inp, err: [json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": name, "input": inp}]}}),
+                                         json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": "x", "is_error": err}]}})]
+        p6.write_text("\n".join(rl_("a", UP, one_, False) + rl_("b", WR, {"recap": "r"}, True)) + "\n"); ref_ = HM.plan_replay(str(p6))
+        p6.write_text("\n".join(rl_("a", UP, one_, False) + rl_("b", WR, {"recap": "r"}, False)) + "\n"); acc_ = HM.plan_replay(str(p6))
+        p6.write_text("\n".join(rl_("a", UP, one_, False) + rl_("b", WR, {"recap": "r", "blocked": True}, False) + rl_("c", WR, {"recap": "r"}, False)) + "\n"); blk_ = HM.plan_replay(str(p6))
+        check("P6: ... a wrap-up the app refused changes nothing in the rebuild; an accepted one finishes the last step; one after a blocked one leaves it open",
+              (sts(ref_[0]), ref_[1]) == (["in_progress"], False) and (sts(acc_[0]), acc_[1]) == (["completed"], False) and (sts(blk_[0]), blk_[1]) == (["in_progress"], True))
         done_ = HM.plan_apply(s, UP, {"done": [1, 2, 3]})
         s = HM.plan_apply(done_, "TaskCreate", {"subject": "next task"})
         check("plan parity: TaskCreate on a finished list starts a fresh list (numbered from 1)", s == [{"content": "next task", "status": "pending", "id": "1"}])
@@ -2781,6 +2800,15 @@ def verifier_lock_plan_tests(check):
         check("M1: an unreadable session file refuses the write, the file keeps its Now", not r1 and r1.code == "write-failed" and sp1.read_text() == st1)
         mp1.write_bytes(t1.encode() + b"\n\xff\xfe stray bytes\n")
         check("M1/M2: bytes that are not UTF-8 read with replacement, never as an empty memo", "keep A?" in HM.memo_read(str(RM))["Needs you"])
+        # memo.py move, run from Bash (no CLAUDE_PROJECT_DIR): the cards stay where the folder the session began in puts them
+        PA, PB = F.mkroot(), F.mkroot(); PS = "mvplace1-aaaa"; F.mkstate(PS, PA); F.put_sess(PA, PS, now="Task      cap\nLeft      FE")
+        ph_ = Path(F.hh, "chome-move"); (ph_ / "plugins" / "cache" / "m" / "abofles-guide").mkdir(parents=True); (ph_ / "settings.json").write_text(json.dumps({"enabledPlugins": {"abofles-guide@m": False}}))
+        Path(PA, ".claude").mkdir(exist_ok=True); Path(PA, ".claude", "settings.local.json").write_text(json.dumps({"enabledPlugins": {"abofles-guide@m": True}}))
+        env_mv = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "CLAUDE_CODE_PLUGIN_DIRS")}; env_mv["ABOFLES_CLAUDE_HOME"] = str(ph_)
+        rmv = subprocess.run([sys.executable, F.memopy, "move", str(PB), "--session", PS], cwd=str(PA), capture_output=True, text=True, env=env_mv)
+        smv = HM.load_state(PS)
+        check("memo.py move: the pane's cards keep the places of the folder the session began in", rmv.returncode == 0 and smv.get("project") == str(PB) and smv.get("project_pinned") == str(PB)
+              and set(((smv.get("pane") or {}).get("places") or {"-": "none"}).values()) == {"pane"})
         # M3 / M16 / M12 / M13 / M17: a move deletes nothing until the destination is written; a clashing id moves under a new one
         MA, MB = F.mkroot(), F.mkroot(); SV = "mvfail11-aaaa"
         F.mkstate(SV, MA); F.put_sess(MA, SV, now="Task      cap\nLeft      FE"); HM.memo_needs(str(MA), SV, "owner decision: mine?", str(MA))
@@ -10163,8 +10191,80 @@ def main():
         os.environ["CLAUDE_CODE_PLUGIN_DIRS"] = str(pd_ / "y")
         check("pane_enabled: CLAUDE_CODE_PLUGIN_DIRS without abofles-guide -> off", HG.pane_enabled() is False)
         os.environ["CLAUDE_CODE_PLUGIN_DIRS"] = str(pd_ / "x"); mod(False)
-        check("pane_enabled: the enabledPlugins key false wins over CLAUDE_CODE_PLUGIN_DIRS -> off", HG.pane_enabled() is False)
+        check("pane_enabled: a disabled marketplace copy does not turn off the one CLAUDE_CODE_PLUGIN_DIRS loads -> on", HG.pane_enabled() is True)
+        keys_ = lambda f, **kw: (f.parent.mkdir(parents=True, exist_ok=True), f.write_text(json.dumps({"enabledPlugins": {f"abofles-guide@{k}": v for k, v in kw.items()}})))
+        keys_(chome / "settings.json", old=False, inline=False)
+        check("pane_enabled: ... but its own key `@inline` false does -> off", HG.pane_enabled() is False)
         os.environ.pop("CLAUDE_CODE_PLUGIN_DIRS")
+        keys_(chome / "settings.json", old=False, new=True)
+        check("pane_enabled: an old copy disabled first and a newer one enabled -> on", HG.pane_enabled() is True)
+        (chome / "plugins").mkdir(exist_ok=True); (chome / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"abofles-guide@m": [{"version": "1.0.0"}]}}))
+        prj_ = Path(tempfile.mkdtemp()); keys_(chome / "settings.json", m=False); keys_(prj_ / ".claude" / "settings.json", m=True); a_ = HG.pane_enabled(prj_)
+        keys_(prj_ / ".claude" / "settings.local.json", m=False); b_ = HG.pane_enabled(prj_); keys_(prj_ / ".claude" / "settings.local.json", m=True); keys_(prj_ / ".claude" / "settings.json", m=False)
+        check("pane_enabled: the project's settings win over the user's, and settings.local.json over both; another project is untouched", (a_, b_, HG.pane_enabled(prj_), HG.pane_enabled()) == (True, False, True, False))
+        HG._PANE_ON.clear()
+        check("pane_enabled: the per-process copy is kept per project", (cached_(prj_), cached_(pc), cached_(prj_)) == (True, False, True))
+        moved_ = tempfile.mkdtemp(); sp_f = HG.state_path("movedpane1"); sp_f.parent.mkdir(parents=True, exist_ok=True); sp_f.write_text(json.dumps({"root": str(prj_), "project": moved_}))
+        before_ = HG.pane_enabled_uncached(HG.start_dir(moved_)); HG.load_state("movedpane1"); HG._PANE_ON.clear()
+        check("pane_enabled: a session whose memo moved to another project reads the settings of the folder it began in", before_ is False and cached_(moved_) is True and HG.start_dir(pc) == pc)
+        HG.STARTED.clear(); HG._PANE_ON.clear(); os.environ["CLAUDE_PROJECT_DIR"] = str(prj_)
+        check("pane_enabled: CLAUDE_PROJECT_DIR names the folder the session began in", cached_(pc) is True and HG.start_dir(pc) == str(prj_))
+        os.environ.pop("CLAUDE_PROJECT_DIR"); HG._PANE_ON.clear()
+        (chome / "plugins" / "installed_plugins.json").unlink(); g1_ = HG.pane_enabled(prj_)
+        (chome / "plugins" / "known_marketplaces.json").write_text(json.dumps({"m": {"source": {"source": "github"}}})); g2_ = HG.pane_enabled(prj_)
+        (chome / "plugins" / "known_marketplaces.json").write_text(json.dumps({"m": {"source": {"source": "directory"}}})); g3_ = HG.pane_enabled(prj_)
+        (chome / "plugins" / "known_marketplaces.json").unlink(); (chome / "plugins" / "cache" / "m" / "abofles-guide").mkdir(parents=True); g4_ = HG.pane_enabled(prj_)
+        check("pane_enabled: a project's key for a plugin nobody installed here is off; a local-folder marketplace or its cache folder makes it on", (g1_, g2_, g3_, g4_) == (False, False, True, True))
+        shutil.rmtree(chome / "plugins"); (chome / "plugins" / "cache" / "mk" / "abofles-guide").mkdir(parents=True)
+        ks_ = []
+        for kw_ in ({"inline": False}, {"synced": False}, {"inline": True}):
+            keys_(chome / "settings.json", **kw_); ks_.append(HG.pane_enabled())
+        (chome / "settings.json").unlink(); off_p = Path(tempfile.mkdtemp()); keys_(off_p / ".claude" / "settings.json", mk=False)
+        check("pane_enabled: a key only the project sets to false beats a leftover cache folder", (HG.pane_enabled(off_p), HG.pane_enabled(pc)) == (False, True))
+        check("pane_enabled: a leftover cache folder counts only with no abofles-guide key at all; an account key without its copy is off", ks_ == [False] * 3)
+        bad_ = []
+        for raw_ in ('{"enabledPlugins": []}', '{"enabledPlugins": null}', '[]', '{"enabledPlugins": "x"}'):
+            (chome / "settings.json").write_text(raw_); bad_.append(HG.pane_enabled())
+        (chome / "settings.json").write_bytes(b"\xff\xfe{"); bad_.append(HG.pane_enabled())
+        check("pane_enabled: malformed settings never raise and count as no key", bad_ == [True] * 5)
+        shutil.rmtree(chome / "plugins"); keys_(chome / "settings.json", old=False)
+        lock_ = Path(tempfile.mkdtemp()); (lock_ / "abofles-guide").mkdir(); os.environ["CLAUDE_CODE_PLUGIN_DIRS"] = str(lock_ / "abofles-guide"); lock_.chmod(0)
+        try:
+            nr_ = HG.pane_enabled()
+        except OSError:
+            nr_ = "raised"
+        finally:
+            lock_.chmod(0o700); os.environ.pop("CLAUDE_CODE_PLUGIN_DIRS")
+        check("pane_enabled: a plugin folder this user may not search never raises", nr_ in (True, False))
+        root_, inst_ = HG.PLUGIN_ROOT, HG.INSTALLED_PLUGINS
+        try:
+            HG.INSTALLED_PLUGINS = chome / "installed_plugins.json"
+            for kind_, up_ in (("inline", Path(state, "app", "rpm")), ("synced", Path(state, "home2", "plugins", "synced", "acct"))):
+                for d_, n_, v_ in (("plugin_01A", "abofles", "2.22.0"), ("plugin_01B", "abofles-guide", "0.24.0")):
+                    (up_ / d_ / ".claude-plugin").mkdir(parents=True); (up_ / d_ / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": n_, "version": v_}))
+                HG.PLUGIN_ROOT = up_ / "plugin_01A"; keys_(chome / "settings.json", old=False)
+                if kind_ == "inline":
+                    check("pane_enabled: a folder named rpm with no manifest.json is not the app's", HG.pane_enabled() is False and HG.account_kind() is None)
+                (up_ / "manifest.json").write_text("{}")
+                keys_(chome / "settings.json", old=False); (chome / "installed_plugins.json").write_text(json.dumps({"plugins": {"abofles-guide@old": [{"scope": "user", "version": "0.12.0"}]}}))
+                on_, warns_, ver_ = HG.pane_enabled(), HG.guide_mod_warns({}), HG.plugin_versions(pc)
+                (chome / "settings.json").unlink(); none_ = HG.pane_enabled(); keys_(chome / "settings.json", **{kind_: False}); off_ = HG.pane_enabled()
+                keys_(chome / "settings.json", old=False); own_ = Path(tempfile.mkdtemp()); keys_(own_ / ".claude" / "settings.json", **{kind_: False})
+                see_ = lambda: ("abofles-guide" in HG.plugin_versions(pc)["installed"], HG.guide_mod_warns({}, pc))
+                plain_ = see_(); os.environ["CLAUDE_PROJECT_DIR"] = str(own_); env_ = see_(); os.environ.pop("CLAUDE_PROJECT_DIR")
+                HG.STARTED[str(pc)] = str(own_); went_ = see_(); HG.STARTED.clear()
+                check(f"versions and guide_mod_warns ({kind_}) read the keys of the folder the session began in: CLAUDE_PROJECT_DIR, or the moved memo's start", (plain_, env_, went_) == ((True, True), (False, False), (False, False)))
+                shutil.rmtree(up_ / "plugin_01B"); keys_(chome / "settings.json", old=False); gone_ = HG.pane_enabled()
+                check(f"pane_enabled: the account's copy ({kind_}) is on beside a disabled old copy and with no settings at all; off by its own key, or when it is not there", (on_, none_, off_, gone_) == (True, True, False, False))
+                check(f"versions: the account's copy ({kind_}) names its own folders, never the old record, and asks for no update; its pane shows the context warning",
+                      ver_["installed"]["abofles-guide"] == "0.24.0" and ver_["market"] is None and ver_["check"] == "off" and warns_ is True)
+            HG.PLUGIN_ROOT = root_; keys_(chome / "settings.json", m=False); (chome / "plugins").mkdir(exist_ok=True); HG.INSTALLED_PLUGINS = chome / "plugins" / "installed_plugins.json"
+            HG.INSTALLED_PLUGINS.write_text(json.dumps({"plugins": {"abofles-guide@m": [{"version": "0.23.7", "lastUpdated": "2026-01-01T00:00:00Z"}]}}))
+            sw_ = {"agents_at": int(time.time())}
+            check("context_warn and clear_hint_place: a key only the project's files set puts them in the pane there, in the chat elsewhere",
+                  (HG.context_warn(prj_, sw_), HG.context_warn(pc, sw_)) == ("pane", "chat") and HG.clear_hint_place(pc) == "chat")
+        finally:
+            HG.PLUGIN_ROOT, HG.INSTALLED_PLUGINS = root_, inst_
         mod(True)
         put_md(pc, None)
         check("place: default is pane for guide, resume and agents", [HG.place(pc, w) for w in ("guide", "resume", "spawns")] == ["pane"] * 3)
@@ -10285,11 +10385,20 @@ def main():
         run("plan", {"session_id": "planmemo1", "cwd": pm_, "tool_name": UP, "tool_input": {"items": its_}}, led)
         check("tasks: the next update_plan with items opens a new list", gstate("planmemo1").get("plan_open") is True and "step 2 of 4" in HG.sess_read(pm_, "planmemo1")["Now"])
         run("plan", {"session_id": "planmemo1", "cwd": pm_, "tool_name": UP, "tool_input": {"done": [2, 3], "start": 4}}, led)
-        run("plan", {"session_id": "planmemo1", "cwd": pm_, "tool_name": "mcp__ccd_turn__wrap_up", "tool_input": {"recap": "r"}}, led)
-        check("memo Now: wrap_up with one step open hides the list and takes its step lines out of Now, naming the open step", gstate("planmemo1").get("plan_open") is False
+        run("plan", {"session_id": "planmemo1", "cwd": pm_, "tool_name": "mcp__ccd_turn__wrap_up", "tool_input": {"recap": "r", "blocked": True}}, led)
+        check("memo Now: a blocked wrap_up with one step open hides the list and takes its step lines out of Now, naming the open step", gstate("planmemo1").get("plan_open") is False
               and "step 4 of 4" not in HG.sess_read(pm_, "planmemo1")["Now"] and "Task      none — task list wrapped, 1 step open" in HG.sess_read(pm_, "planmemo1")["Now"])
         run("plan", {"session_id": "planmemo1", "cwd": pm_, "tool_name": UP, "tool_input": {"done": [4]}}, led)
         check("memo Now: the list finished after a wrap-up: between tasks", gstate("planmemo1").get("plan_open") is False and "none — between tasks" in HG.sess_read(pm_, "planmemo1")["Now"])
+        run("plan", {"session_id": "planmemo1", "cwd": pm_, "tool_name": UP, "tool_input": {"items": [{"content": "E", "status": "completed"}, {"content": "F", "status": "in_progress"}]}}, led)
+        run("plan", {"session_id": "planmemo1", "cwd": pm_, "tool_name": "mcp__ccd_turn__wrap_up", "tool_input": {"recap": "r"}}, led)
+        ef_ = HG.sess_read(pm_, "planmemo1")["Now"]
+        check("memo Now: a wrap_up on the last step finishes the list: between tasks, and the step is no Left line", gstate("planmemo1")["plan"]["wrapped"] is False
+              and gstate("planmemo1").get("plan_open") is False and "none — between tasks" in ef_ and not re.search(r"^Left\s+F$", ef_, re.M))
+        run("plan", {"session_id": "planmemo1", "cwd": pm_, "tool_name": UP, "tool_input": {"items": [{"content": "E", "status": "completed"}, {"content": "Deploy it", "status": "in_progress"}]}}, led)
+        for bl2_ in (True, False):
+            run("plan", {"session_id": "planmemo1", "cwd": pm_, "tool_name": "mcp__ccd_turn__wrap_up", "tool_input": {"recap": "r", "blocked": bl2_}}, led)
+        check("memo Now: a blocked step stays a Left line through a later wrap_up", re.search(r"^Left\s+Deploy it$", HG.sess_read(pm_, "planmemo1")["Now"], re.M) and gstate("planmemo1")["plan"]["wrapped"] is True)
         lone_ = [{"content": "A", "status": "completed"}, {"content": "B", "status": "pending"}]
         check("tasks: a lone pending step is ticked by nothing but advance (a wrap_up keeps it pending)", all(HG.plan_apply(lone_, t, i)[1]["status"] == "pending" for t, i in (
               ("TaskUpdate", {"taskId": "1", "status": "completed"}), (UP, {"done": [1]}), (UP, {}), (UP, {"start": 9}), (UP, {"advance": False}), ("mcp__ccd_turn__wrap_up", {})))

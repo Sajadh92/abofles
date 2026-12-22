@@ -1235,15 +1235,20 @@ async function getPlan($: EngineInterface): Promise<Plan | null> {
 async function seedPlan($: EngineInterface) {
   try {
     const cur = await read($, plan)
-    const from = (await getPane($))?.plan
+    const pane = await getPane($)
+    const from = pane?.plan
     if (!from || from.items.length === 0) return
     const copy = (): Plan => ({ items: from.items.map(x => ({ ...x })), ts: from.ts, closed: from.closed, ...(from.wrapped ? { wrapped: true } : {}) })
+    // a finished list read back while no turn is on (a restart, or a copy that came after the turn's end): the turn that would have hidden it
+    // is over, so `Tasks hide` counts here too. After a restart `next` has no earlier turn to compare with: an old finished list stays away
+    const mode = pane?.tasks_hide ?? 'manual'
+    const away = from.closed && (mode === 'auto' || (mode === 'next' && cur === null)) && !(await getMainRunning($))
     if (cur === null) {
-      await update($, plan, c => c ?? copy())
+      await update($, plan, c => c ?? { ...copy(), ...(away ? { hidden: true } : {}) })
       return
     }
     // the hook rebuilds its copy from the transcript: one 2 s or more newer that reads differently saw calls the mod missed
-    if (adoptMirror(cur, from)) await update($, plan, c => (c && adoptMirror(c, from) ? { ...copy(), hidden: c.hidden && from.closed } : c))
+    if (adoptMirror(cur, from)) await update($, plan, c => (c && adoptMirror(c, from) ? { ...copy(), hidden: away || (c.hidden && from.closed) } : c))
   } catch {
     // no card yet
   }

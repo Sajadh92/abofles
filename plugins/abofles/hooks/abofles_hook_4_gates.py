@@ -1215,9 +1215,12 @@ def state_path(session_id):
 
 def load_state(session_id):
     try:
-        return json.loads(state_path(session_id).read_text())
+        st = json.loads(state_path(session_id).read_text())
     except Exception:
         return {}
+    if isinstance(st, dict) and st.get("project") and st.get("root") and st["project"] != st["root"]:
+        STARTED[str(st["project"])] = st["root"]  # start_dir: the settings that count are the ones of the folder the session began in
+    return st
 
 
 def private_dir(d):

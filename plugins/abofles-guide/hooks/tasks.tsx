@@ -58,9 +58,12 @@ export function applyPlan(p: Plan | null, tool: string, a: Record<string, unknow
       return { items: next, ts: at, closed: next.length > 0 && next.every(x => x.status === 'completed') }
     }
     case 'mcp__ccd_turn__wrap_up':
-      // The app's wrap-up hides its list and changes no status (1070 of 1070 app results in 93 transcripts): a step left open stays
-      // open, and a later advance resumes the list. The card shows it wrapped, with what was done and what was left.
+      // The app's wrap-up ends the turn and hides its list; its own words: "it also checks off the task list; no closing update_plan is
+      // needed". So the last step in work is done when nothing waits behind it, unless the call says the work is `blocked`. With steps
+      // still pending nothing is ticked: they stay open, a later advance resumes the list, and the card shows it wrapped.
       if (!p || items.length === 0 || p.closed) return null
+      if (String(a.blocked).trim().toLowerCase() !== 'true' && !items.some(x => x.status === 'pending')) for (const x of items) x.status = 'completed'
+      if (items.every(x => x.status === 'completed')) return { items, ts: at, closed: true }
       return { items, ts: at, closed: true, wrapped: true }
     case 'TodoWrite': {
       if (!Array.isArray(a.todos)) return null

@@ -2,6 +2,14 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.21.5 · abofles-guide 0.23.8 — 2026-12-22
+
+- abofles: **the pane shows its cards when both plugins come from your Claude account.** Before, with no other copy ever installed, the cards went to the chat and some did not show at all. Now any copy of the pane that loads counts, and an old copy you turned off turns off only itself.
+- abofles: the pane's switch is also read from the project's settings files, and a session whose memo moved to another project keeps its cards where they were.
+- abofles: a copy from your Claude account shows its own version and no Update button: the app updates it by itself.
+- abofles, abofles-guide: **a finished task list no longer stays on its last step.** The turn's wrap-up checks that step off, as the app does, so `Tasks hide = auto` hides the card. A turn that ends waiting for your answer keeps its step open.
+- abofles-guide: a list that closed before a restart no longer comes back with `Tasks hide = auto` or `next`.
+
 ## abofles 2.21.4 · abofles-guide 0.23.7 — 2026-12-22
 
 - abofles, abofles-guide: **published by Jamkhana LLC.** Both plugins now name the company that makes them as their author. Nothing changes in how they work.

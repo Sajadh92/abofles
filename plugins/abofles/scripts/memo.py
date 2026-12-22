@@ -1473,6 +1473,8 @@ def main():
                 st2.pop("project", None)
             else:
                 st2["project"] = dest
+            if st2.get("root"):
+                H.STARTED[dest] = st2["root"]  # start_dir: the pane's keys are those of the folder the session began in
             refresh_guide(dest, st2, sid)
             save_state(sid, st2)
         print(f"moved: session {sid[:8]} → {memo_path(dest)}")
