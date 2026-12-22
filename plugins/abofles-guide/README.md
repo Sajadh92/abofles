@@ -217,6 +217,6 @@ Commands the pane runs (Undo, Save) come from the state file and run only in the
 `bash`, the abofles plugin's `scripts/py` launcher, then `memo.py`, `status.py` or `overrides.py` from that same folder;
 anything else is dropped. They need `bash` on PATH (Git Bash on Windows), as the abofles hooks do.
 
-Install: `/plugin install abofles-guide@sajadh92` (after `/plugin marketplace add <this repo>`), or
+Install: add [Abo Fles Pane](https://claude.com/marketplace/plugins/abo-fles-pane) and [Abo Fles](https://claude.com/marketplace/plugins/abo-fles) from Claude Marketplace, or `/plugin install abofles-guide@sajadh92` (after `/plugin marketplace add <this repo>`), or
 `claude --plugin-dir plugins/abofles-guide`. Validate: `claude plugin validate plugins/abofles-guide`.
 Turn the line off everywhere with `- Guide = off` in the project's `## abofles overrides`.

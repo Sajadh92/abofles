@@ -125,7 +125,9 @@ What the slash commands approve in advance, and nothing else: commands that only
 
 ## Install
 
-In Claude Code:
+**From Claude Marketplace (recommended).** Open [Abo Fles](https://claude.com/marketplace/plugins/abo-fles) and [Abo Fles Pane](https://claude.com/marketplace/plugins/abo-fles-pane) (optional) and add them to your Claude account. Anthropic checks and scans every version there, and updates arrive by themselves. Then start a new session; in the terminal, sign in with the same Claude account. Already installed from GitHub? Uninstall those copies after, so only one runs: `claude plugin uninstall abofles@sajadh92` and `claude plugin uninstall abofles-guide@sajadh92`.
+
+**From GitHub.** Use this when you sign in with an API key or a cloud provider. In Claude Code:
 
 ```
 /plugin marketplace add Sajadh92/abofles
@@ -151,7 +153,7 @@ Then add one line to `~/.claude/CLAUDE.md` so every session routes before it sta
 
 ### Updates
 
-Auto-update is off by default for third-party marketplaces. Turn it on once: run `/plugin`, open **Marketplaces**, pick `sajadh92`, choose **Enable auto-update**. Claude Code then installs each new version at startup.
+From Claude Marketplace, both plugins update by themselves. For a GitHub install, auto-update is off by default for third-party marketplaces. Turn it on once: run `/plugin`, open **Marketplaces**, pick `sajadh92`, choose **Enable auto-update**. Claude Code then installs each new version at startup.
 
 To update by hand instead:
 
