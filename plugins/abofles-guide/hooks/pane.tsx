@@ -246,10 +246,10 @@ export function group(ui: Ui, head: JSX.Element, rows: (JSX.Element | null)[]) {
 export const NO_MEMO = 'No memo yet — it starts at the first receipt'
 
 // What the memo's last tidy-up moved, as one fact; nothing moved lately: no fact.
-export function healthFact(h: Pane['memo_health']): Fact | null {
-  if (!h) return null
-  const moved = h.archived_items + h.archived_sessions + h.trimmed
-  const parts = [moved ? `${moved} archived` : '', h.deduped ? `${h.deduped} duplicate${h.deduped === 1 ? '' : 's'} removed` : ''].filter(Boolean)
+export function healthFact(health: Pane['memo_health']): Fact | null {
+  if (!health) return null
+  const moved = health.archived_items + health.archived_sessions + health.trimmed
+  const parts = [moved ? `${moved} archived` : '', health.deduped ? `${health.deduped} duplicate${health.deduped === 1 ? '' : 's'} removed` : ''].filter(Boolean)
   return parts.length > 0 ? { label: 'Tidied', value: parts.join(' · ') } : null
 }
 

@@ -2,6 +2,10 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles-guide 0.23.6 — 2026-12-22
+
+- abofles-guide: **two variables renamed for the plugin directory's check.** They were called `h`, the name every drawn element compiles to. Nothing changes in how the pane looks or works.
+
 ## abofles-guide 0.23.5 — 2026-12-22
 
 - abofles-guide: **the plugin directory can now read every call the pane makes to Claude Code.** One variable shared its name with a function, which hid that function's calls from the directory's check. Nothing changes in how the pane looks or works.

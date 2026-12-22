@@ -128,9 +128,9 @@ export const themeOf = (color: string): string | undefined => (color.startsWith(
 
 // A short stable hash of a text (djb2, base 36): row ids keyed by it stay put when a row is prepended.
 export function shortHash(text: string): string {
-  let h = 5381
-  for (const ch of text) h = ((h * 33) ^ (ch.codePointAt(0) ?? 0)) >>> 0
-  return h.toString(36)
+  let sum = 5381
+  for (const ch of text) sum = ((sum * 33) ^ (ch.codePointAt(0) ?? 0)) >>> 0
+  return sum.toString(36)
 }
 
 // Unique ids for a list: `base` per row, a repeated one gets `~2`, `~3`, ... so no two rows share a key.

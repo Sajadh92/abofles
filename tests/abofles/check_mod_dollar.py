@@ -182,6 +182,9 @@ def check(path):
     code = code_only(src)
     hits = []  # (position, reason)
     imps = imports(src, code)
+    if path.suffix in {".jsx", ".tsx"}:  # an element compiles to a call of `h`: nothing of ours may have that name (0.23.5 was refused over it)
+        for m in re.finditer(r"(?<![\w$.])(h|Fragment|(?:jsx|jsxs|jsxDEV|Fragment)_\w*)(?![\w$])", code):
+            hits.append((m.start(), f"`{m.group(1)}` is a name JSX compiles to: use another"))
     if path.name != MAIN:
         hits += [(m.start(), f"`$` outside {MAIN}") for m in DOLLAR.finditer(code)]
         for at, types, names, module in imps:

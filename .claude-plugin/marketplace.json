@@ -16,7 +16,7 @@
       "name": "abofles-guide",
       "source": "./plugins/abofles-guide",
       "description": "A pane beside your chat for Abo Fles: what to do next, what is running, where you left off, what every agent cost, your part of the weekly limit, and an editor for every setting. Companion of the Abo Fles plugin, which it needs.",
-      "version": "0.23.5"
+      "version": "0.23.6"
     }
   ]
 }
