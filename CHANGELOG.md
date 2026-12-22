@@ -2,6 +2,14 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.21.3 · abofles-guide 0.23.3 — 2026-12-22
+
+- abofles: **the slash commands pre-approve reading only.** `/abofles:bill`, `history`, `status`, `guide`, `resume` and `pane` still show their answer with no question. Anything that writes now asks you first: `/abofles:memo`, `close` and `init`, the writing options of `resume` and `status`, and a new value for `agents`.
+- abofles: **the script launcher runs only this plugin's own files.** Before, it ran any Python file it was given.
+- abofles: **no hook approves anything any more.** When a question needs a longer explanation, the hook sends it back once with the text to add, and you still see the question box.
+- abofles: **no spare copy of the hooks.** They no longer run a saved copy from `~/.abofles` when a file is broken: the gates pause and one line tells you.
+- abofles-guide: **all code that talks to Claude Code is in one file,** so it is easier to check. Nothing changes in how the pane looks or works.
+
 ## abofles 2.21.2 · abofles-guide 0.23.2 — 2026-12-22
 
 - abofles, abofles-guide: **three examples to try** near the top of each README, so a new user has something to type right after installing. Nothing else changes.

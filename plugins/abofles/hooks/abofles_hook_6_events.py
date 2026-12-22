@@ -724,7 +724,7 @@ def verify_match(cmd, verify):
     `python3 scripts/t.py`), appear in order in the command."""
     norm = lambda s: " ".join(os.path.basename(w.rstrip("/")) if "/" in w else w for w in posix(s).replace('"', " ").replace("'", " ").split())
     c = " " + norm(cmd) + " "
-    parts = {norm(p) for p in re.split(r"&&|\|\||[;|]", cmd or "")}  # a short Verify (`make`, `npm t`) counts only as a whole command part
+    parts = {norm(p) for p in re.split(r"&&|\|\||[;|]", cmd or "")}  # a short Verify (`make`, `tox`) counts only as a whole command part
     return any(((" " + v + " ") in c) if len(v) >= 6 else (v and v in parts) for v in (norm(x) for x in verify or ()))
 
 
@@ -1044,7 +1044,7 @@ def prompt(data):
                 bn = instruction
         if not notification and memo_agent_due(cwd, st) and not memo_agent_running(sid):
             rows = ledger_rows(sid)
-            open_q = st.get("judge_ok", 0) > 0 or st.get("explain_md") or any(r.get("status") == "pending" and row_gate(r) for r in rows)  # a judged question is open
+            open_q = st.get("judge_ok", 0) > 0 or st.get("explain_md") or st.get("explain_wait") or any(r.get("status") == "pending" and row_gate(r) for r in rows)  # a judged question is open
             if not open_q and not st.get("receipt_owed") and memo_offer_claim(cwd):  # nor a Stop-hook demand; the claim records the offer first:
                 mn = memo_agent_note(cwd, sid)  # ignored or not, the line is printed once per window per project, however many sessions prompt at once
         save_state(sid, st)
@@ -1283,6 +1283,10 @@ def unasked_text(md):
             + "Never \"reply in chat\" instead of the box.")
 
 
+EXPLAIN_WAIT_TEXT = ("abofles: the question you asked again was refused once because its explanation was missing, and it is still unasked. Ask it now with AskUserQuestion, "
+                     "with the exact text that refusal gave (no new Judge). Never \"reply in chat\" instead of the box. Asked for once only.")
+
+
 def receipt_key(rc):
     """What makes two receipts the same one: the sha1 (16 hex) of their done, check and open (the header's numbers and the guide line move; a missing `open` is a none)."""
     words = ["" if k == "open" and re.match(r"none\b", rc.get(k) or "", re.I) and not none_rest(rc[k]) else " ".join((rc.get(k) or "").split()) for k in ("done", "check", "open")]
@@ -1504,6 +1508,8 @@ def receipt(data):
                  and (time.time() - st.get("gate_wait_ts", 0)) > GATE_WAIT)  # this turn's first Stop demanded the question and the model ended the turn without asking (it answered instead): one demand per unlock, never a second turn
         ok_before = st.get("judge_ok", 0)  # reset_task below zeroes it
         unasked_md = bool(st.get("explain_md"))
+        waiting = (bool(st.get("explain_wait")) and not unasked and not data.get("stop_hook_active") and not st.get("explain_wait_told") and not background_running(sid)
+                   and (st.get("explain_wait_ts") or 0) >= (st.get("turn_ts") or 0))  # a re-ask qgate refused in this turn for its missing explanation: it holds no unlock, so `unasked` never sees it
         ex_keep = {k: st[k] for k in EXPLAIN_KEYS if k in st}  # reset_task clears the explain state; an unlock that survives it keeps its own
         unread = bool((own or foreign) and rc is None and pending)  # a printed receipt the memo cannot read: closing on it would drop it silently
         if unread and not data.get("stop_hook_active"):
@@ -1547,6 +1553,13 @@ def receipt(data):
             st.update(ex_keep)
             st["explain_md"] = unasked_md
             reasons.append(unasked_text(unasked_md))
+        elif waiting:
+            st.update(ex_keep)
+            st["explain_wait_told"] = True
+            reasons.append(EXPLAIN_WAIT_TEXT)
+        elif st.get("explain_wait") and not background_running(sid):  # demanded once and not asked, or left from an earlier turn: nothing waits on it any more
+            for k in ("explain_wait", "explain_wait_ts", "explain_wait_told"):
+                st.pop(k, None)
         if keep_unlock:
             st["judge_ok"] = max(st.get("judge_ok", 0), keep_unlock)
             st.update(ex_keep)
@@ -1716,7 +1729,7 @@ def clear_safe(root, st, sid, data, text):
         subs = open_sub_sessions(sid, st)
         if (subs and subs[0]) or st.get("plan_open"):
             return False
-        if st.get("judge_ok", 0) > 0 or gate_remaining(st) or st.get("explain_md"):
+        if st.get("judge_ok", 0) > 0 or gate_remaining(st) or st.get("explain_md") or st.get("explain_wait"):
             return False
         if ends_with_question(text) or (st.get("turn_ts") and st.get("turn_ask") == st["turn_ts"]):
             return False
@@ -2247,7 +2260,7 @@ def main():
         raise
     except Exception as e:  # trust model: the hooks steer a cooperative model, they are no sandbox — a hook crash fails open so it never locks the user out
         global RUN_ERROR
-        RUN_ERROR = f"{mode}: {type(e).__name__}: {e}"  # hooks/run.py keeps no last-good copy of a run that failed here, and says so
+        RUN_ERROR = f"{mode}: {type(e).__name__}: {e}"  # hooks/run.py names it on stderr
     sys.exit(0)
 
 

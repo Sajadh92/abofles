@@ -1,6 +1,6 @@
 ---
 description: "The Abo Fles pane (resume, agents, overrides) — toggled by /abofles-pane (abofles-guide mod); without the mod, prints the resume block and the agent history as text"
-allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/memo.py" show *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/bill.py" --history *)
 ---
 
 The Abo Fles pane is toggled by the `abofles-guide` mod's own command, `/abofles-pane`: it shows the resume block, the session's agents and the override table on the right side of the window, and opens by itself when there is something to show. The hooks keep its data fresh.

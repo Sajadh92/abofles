@@ -1,7 +1,6 @@
 ---
 description: "Add an Abo Fles override block to this project's CLAUDE.md, with tier suggestions based on what the code does"
 argument-hint: "[--dry-run]"
-allowed-tools: Read, Glob, Grep, Edit, Write
 ---
 
 Set up Abo Fles for this project. Arguments: $ARGUMENTS
@@ -19,7 +18,7 @@ Set up Abo Fles for this project. Arguments: $ARGUMENTS
 
 4. Show the proposed block and one line per entry explaining why. If `--dry-run` was passed, stop here.
 
-5. Otherwise append the block to the project's `CLAUDE.md` (create the file if missing) in this exact form:
+5. Otherwise append the block to the project's `CLAUDE.md` (create the file if missing; the edit asks the user as usual) in this exact form:
 
 ```
 ## abofles overrides

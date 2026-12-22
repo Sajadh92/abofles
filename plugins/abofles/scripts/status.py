@@ -3,6 +3,7 @@
 
     status.py                       newest session ledger
     status.py --all                 every ledger
+    status.py show [--all] …        the same summary, and never more: --resolve and --unresolve are refused (what /abofles:status may run without asking)
     status.py --resolve review --trace <why>           the guide's "review missing" item: the reviewers are skipped, for this reason (--unresolve review undoes it)
     status.py --resolve <agent_id | ts<stamp>> --trace <evidence>   (a row with no agent id is named by `ts` and its stamp, as the list shows it)  mark one follow-up resolved (the whole id, or a prefix of 6+ characters)
     status.py --unresolve <agent_id>  reopen a follow-up marked resolved
@@ -286,6 +287,11 @@ def main():
     args = sys.argv[1:]
     if args[-2:] == ["--session", ""]:  # a command whose ${CLAUDE_SESSION_ID} expanded to nothing
         del args[-2:]
+    if args[:1] == ["show"]:
+        del args[0]
+        if any(a.startswith(("--resolve", "--unresolve")) for a in args):
+            print("abofles: `status.py show` only reads — run status.py --resolve / --unresolve without `show`")
+            sys.exit(2)
     sess = session_arg(args, keep=True)  # --session stays in args: --resolve / --unresolve read it themselves
     all_sessions = "--all" in args
     baseline = "opus·high"

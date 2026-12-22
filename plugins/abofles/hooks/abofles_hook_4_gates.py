@@ -222,7 +222,7 @@ ASK_MD = (f"question judged — its EXPLAIN needs markdown (table / diagram / ex
           "No tool call between the text and the question; never \"reply in chat\" instead of the box.")
 
 
-EXPLAIN_KEYS = ("explain_md", "explain_text", "explain_offset", "explain_denies", "explain_prev")
+EXPLAIN_KEYS = ("explain_md", "explain_text", "explain_offset", "explain_denied", "explain_wait", "explain_wait_ts", "explain_wait_told", "explain_prev")
 
 
 def explain_cut(ex, limit=6000):
@@ -263,7 +263,7 @@ def ask_md_text(ex):
     if not ex:
         return ASK_MD
     return (ASK_MD + " Print this block **verbatim, as reply text** (not in your thinking), then the AskUserQuestion call — "
-            "if the block is missing, the hook puts the explanation inside the question box as plain lines:\n\n" + explain_print_block(ex))
+            "if the block is missing, the question is refused once and handed back with the explanation in its text as plain lines:\n\n" + explain_print_block(ex))
 
 
 def explain_printed(transcript_path, offset, tries=4, wait=0.15):
@@ -280,8 +280,8 @@ def explain_printed(transcript_path, offset, tries=4, wait=0.15):
 
 
 EXPLAIN_ABOVE_RE = re.compile(r"[ \t]*" + EXPLAIN_MARK + r"[^\n]*\b(printed|table|diagram)\b[^\n]*", re.M)  # the `📖 the full table/diagram is printed above this question` line
-EXPLAIN_INLINE_NOTE = ("abofles: the explanation was still not printed above the question — the hook put it inside the question box as plain lines "
-                       "and dropped the `📖 … printed above` line, so the user is not sent to a table that is not there. Next time print the block as reply text first.")
+EXPLAIN_REFUSED = ("abofles: the question's explanation was not printed above it. Ask again now with AskUserQuestion: same headers and options, the question text "
+                   "exactly as below (the explanation is in it as plain lines), no new Judge. Refused once only: the next ask goes through.")
 
 
 def explain_flat(ex, limit=2500):
@@ -301,16 +301,31 @@ def explain_flat(ex, limit=2500):
     return explain_cut("\n".join(out), limit)
 
 
-def explain_inline(ti, ex):
-    """The AskUserQuestion input with the explanation inside the first question's text and the `📖 … printed above` line
-    removed from every question: the hook's fallback when the model asked twice without printing the block above."""
-    qs = [dict(q or {}) for q in ti.get("questions") or []]
+def explain_carried(qitems, ex):
+    """True when the question texts already say what the explanation says (most of its words): nothing is missing from the box."""
+    want = words_of(explain_flat(ex))
+    return bool(want) and len(want & words_of(" ".join(q["question"] for q in qitems))) >= 0.8 * len(want)
+
+
+def explain_refusal(old, new):
+    """EXPLAIN_REFUSED and the exact text of every question that must change (`old`: as asked, `new`: explain_inline's)."""
+    out = [EXPLAIN_REFUSED]
+    for i, (a, b) in enumerate(zip(old, new)):
+        if a["question"] != b["question"]:
+            out.append((f"Question {i + 1} text:\n" if len(new) > 1 else "Question text:\n") + b["question"])
+    return "\n\n".join(out)
+
+
+def explain_inline(qitems, ex):
+    """The questions (question_items) with the explanation inside the first one's text and the `📖 … printed above` line
+    removed from every one: the text the model is told to ask when it printed no block above."""
+    qs = [dict(q) for q in qitems]
     for i, q in enumerate(qs):
         t = EXPLAIN_ABOVE_RE.sub("", q.get("question") or "").rstrip()
         if i == 0 and ex:
             t += f"\n\n{EXPLAIN_MARK} Explanation:\n{explain_flat(ex)}"
         q["question"] = t
-    return dict(ti, questions=qs)
+    return qs
 
 
 REASK_WINDOW = 900  # seconds after an allowed question in which the same round may be asked again (reworded, translated) with no judge
@@ -560,7 +575,7 @@ def question_items(raw):
 
 
 def qgate(data):
-    """PreToolUse on AskUserQuestion: allow only after a judge (ASK) or an explainer reply unlocked it."""
+    """PreToolUse on AskUserQuestion: refused until a judge (ASK) or an explainer reply unlocked it; then no decision, the box opens as usual."""
     if in_subagent(data):
         return
     ti = data.get("tool_input") or {}
@@ -600,29 +615,42 @@ def qgate(data):
         short = 0 < ok < len(qlist)  # an unlock covers one question each: a box with more questions than unlocks is no judged round
         covers, ok = ok, 0 if short else ok
         asked_full = st.get("asked_full") or []
-        reask = bool(qlist) and all(any(same_ask(question_full(q), a) for a in asked_full) for q in qitems)  # the same round again, reworded: already judged (the whole box compared, nothing new in it)
+        reask = bool(qlist) and all(any(same_ask(question_full(q), a) for a in asked_full + (st.get("explain_wait") or [])) for q in qitems)  # the same round again, reworded: already judged (the whole box compared, nothing new in it)
         qh = question_hash(qlist)
         reask = reask or ((time.time() - st.get("last_ask_ts", 0)) < REASK_WINDOW and qh == st.get("denied_qhash")
                           and (st.get("judge_ok_ts", 0) or 0) > (st.get("denied_ts", 0) or 0))  # or, right after an ask, exactly the set that was denied and judged since (a denied set never passes unjudged)
         tp = data.get("transcript_path") or st.get("transcript_path") or ""
-        # an explanation not printed above the question is no refusal any more (the app shows each refusal as a red "Failed",
-        # DRP/DCMP 2026-11-05: 7 of 11 failed asks): the box below carries it as plain lines instead (inline_ex)
+        # an explanation neither printed above the question nor in its text: refused once, with the exact text to ask (explain_refusal). One refusal
+        # per explanation, whatever the next ask looks like (the app shows each as a red "Failed", DRP/DCMP 2026-11-05: 7 of 11 failed asks).
+        # The hook never approves or rewrites the call itself: it denies with a reason or says nothing
         # a re-ask of a question whose explanation needed markdown (the user said "no table here, print it, then ask"):
         # it must carry the explanation again, printed after the previous ask (DCMP 2026-10-14, twice in a row)
         if ok > 0 and not st.get("explain_md") and st.get("explain_offset") is not None:
             st.pop("explain_prev", None)  # a new judged question with a plain EXPLAIN: the previous round's table is not owed again
         prev = st.get("explain_prev") or {}
         if ok > 0 or reask:
+            ex, printed_from = "", 0  # the explanation this ask owes, and the transcript size after which a print of it counts
+            if st.get("explain_md") and st.get("explain_text"):
+                ex, printed_from = st["explain_text"], st.get("explain_offset", 0)
+            elif reask and prev.get("text") and (time.time() - prev.get("ts", 0)) < REASK_WINDOW:
+                ex, printed_from = prev["text"], prev.get("offset", 0)
+            ex_id = hashlib.sha1(ex.encode("utf-8", "replace")).hexdigest()[:16] if ex else None
+            if ex and st.get("explain_denied") != ex_id and not explain_carried(qitems, ex) and not explain_printed(tp, printed_from):
+                st["explain_denied"] = ex_id  # before the deny: the unlock, the loop counts and the armed explanation all stay for the next ask
+                fixed = explain_inline(qitems, ex)
+                if ok <= 0:
+                    st["explain_wait"] = [question_full(q) for q in fixed]  # a re-ask has no unlock in hand: its corrected text needs no Judge either
+                    st["explain_wait_ts"] = time.time()  # receipt() demands that ask once when the turn ends without it
+                    st.pop("explain_wait_told", None)
+                save_state(sid, st)
+                deny(explain_refusal(qitems, fixed))
+            for k in ("explain_wait", "explain_wait_ts", "explain_wait_told"):
+                st.pop(k, None)
             if ok > 0:
                 st["judge_ok"] = max(0, held - max(1, len(qlist)))  # one unlock per question the box carries: two judged questions merged into one ask spend both
                 st["round_asked"] = (st.get("round_asked") or 0) + max(1, len(qlist))  # gate_remaining: these are asked
                 st.pop("denied_qhash", None)  # a Judge unlock spent: the denied set is judged or replaced, never exempt on its own
                 st.pop("denied_ts", None)
-            inline_ex = ""  # not printed above the question: the explanation goes inside the box
-            if st.get("explain_md") and st.get("explain_text") and not explain_printed(tp, st.get("explain_offset", 0)):
-                inline_ex = st["explain_text"]
-            elif reask and prev.get("text") and (time.time() - prev.get("ts", 0)) < REASK_WINDOW and not explain_printed(tp, prev.get("offset", 0)):
-                inline_ex = prev["text"]
             if st.get("explain_md") and st.get("explain_text"):  # kept for a re-ask of this round (see above)
                 st["explain_prev"] = {"text": st["explain_text"], "ts": int(time.time()), "offset": transcript_size(tp)}
             elif st.get("explain_prev"):
@@ -633,8 +661,6 @@ def qgate(data):
             st["asked"] = (asked + [question_line(q) for q in qlist])[-12:]
             st["asked_full"] = (asked_full + [question_full(q) for q in qitems])[-12:]
             save_state(sid, st)
-            if inline_ex:
-                allow_updated(explain_inline(ti, inline_ex), EXPLAIN_INLINE_NOTE)
             return
         st["denied_qhash"] = qh  # the text that was refused: asking exactly it again after the Judge is no new question
         st["denied_ts"] = int(time.time())
@@ -1377,19 +1403,6 @@ def deny(reason):
     sys.exit(0)
 
 
-def allow_updated(tool_input, reason):
-    """Allow the call with its input replaced (`updatedInput` replaces the whole object; AskUserQuestion needs `allow` with it)."""
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "allow",  # the only allow in the plugin: the question box is the user's own prompt, and updatedInput needs allow
-            "permissionDecisionReason": reason,
-            "updatedInput": tool_input,
-        }
-    }, ensure_ascii=False))
-    sys.exit(0)
-
-
 MAIN_SUGGEST = {1: ("sonnet", "medium"), 2: ("sonnet", "medium"), 3: ("opus", "medium"), 4: ("opus", "high")}  # Step 0 table by tier
 TIERS_VERIFY = {1: ("haiku", "low"), 2: ("sonnet", "low"), 3: ("sonnet", "high"), 4: ("opus", "high")}  # the Review cell per tier (specialist reviewers): the fallback when workflow.json has none
 
@@ -1690,7 +1703,7 @@ def pre(data):
         deny(
             "Abo Fles (ابو فليس) blocked this agent: " + "; ".join(problems)
             + ". Route it first with the abofles skill (topic -> tier -> side), then pass both "
-            "`model` and `effort` on the Agent call. To bypass once, start the prompt with `abofles:skip`."
+            "`model` and `effort` on the Agent call. An agent outside this work: start its prompt with `abofles:skip` (it is exempt from this plugin's agent rules; permission prompts are unchanged)."
         )
     pc_note = None
     try:  # the prompt checkup is advice: any error in it is swallowed, never a blocked agent

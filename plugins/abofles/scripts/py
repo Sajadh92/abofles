@@ -1,10 +1,41 @@
 #!/usr/bin/env bash
-# abofles launcher: run a plugin Python file with the first Python 3.8+ found, in UTF-8 mode.
+# abofles launcher: run one of this plugin's own Python files with the first Python 3.8+ found, in UTF-8 mode.
+# The first argument must name a .py file in this plugin's scripts/ or hooks/ folder. Anything else is refused (exit 2): `-c`, `-m`, `-`,
+# an option before the file, a file elsewhere (by path, by `..`, by a link to one of ours).
 # macOS/Linux: python3. Windows (Git Bash): python3 is often the Microsoft Store stub (exit 9009), so each
 # candidate is probed once and the winner cached in ~/.abofles/py-path. Hooks and slash commands all go through here.
 # `--hook` first: run (not exec) and always exit 0, so a missing file or an old Python can never block a tool call.
+# `-E`: no PYTHON* variable of the caller's shell (PYTHONPATH, PYTHONHOME, …) can put other code into the run.
 hook=""
 if [ "${1:-}" = "--hook" ]; then hook=1; shift; fi
+# Own file or not: the folder the caller names is one of ours (`-ef`: same device and inode, a shell builtin, so no extra process per hook call)
+# and holds that name. The run then takes our own path, never the caller's. A file that is a symlink in our folder is ours (Nix, stow).
+f="${1:-}"; f="${f//\\//}"  # Windows: C:\x\memo.py reads as C:/x/memo.py
+here="${BASH_SOURCE[0]//\\//}"
+case "$here" in */*) here="${here%/*}" ;; *) here="." ;; esac
+case "$here" in */scripts) hooks="${here%/*}/hooks" ;; *) hooks="$here/../hooks" ;; esac
+case "$f" in */*) dir="${f%/*}/" ;; *) dir="./" ;; esac
+own=""
+case "$f" in
+  -*) ;;
+  *.py)
+    for d in "$here" "$hooks"; do
+      if [[ "$dir" -ef "$d" && -f "$d/${f##*/}" ]]; then own=1; f="$d/${f##*/}"; break; fi
+    done ;;
+esac
+if [ -z "$own" ]; then
+  echo "abofles: scripts/py runs only this plugin's own Python files, not '${1:-}'" >&2
+  if [ -n "$hook" ]; then  # stderr of a hook that exits 0 is shown to nobody: `systemMessage` is the field Claude Code shows the user
+    case "${!#}" in start|prompt|receipt) ;; *) exit 0 ;; esac  # the hook's mode: said once a turn, not on every tool call (as in run.py)
+    echo '{"systemMessage": "abofles: a hook did not run: scripts/py found no such file in its own plugin folder. Reinstall or update the abofles plugin."}'
+    exit 0
+  fi
+  exit 2
+fi
+shift
+case "${OSTYPE:-}" in  # Git Bash: a Windows Python cannot open /c/x/memo.py, and the line below turns path rewriting off
+  msys*) case "$f" in /[A-Za-z]/*) f="${f:1:1}:${f:2}" ;; esac ;;
+esac
 export MSYS2_ARG_CONV_EXCL='*'  # Git Bash: never rewrite arguments that start with `/`
 case "${OSTYPE:-}" in
   msys*|cygwin*|win32*) probe=1 ;;
@@ -17,13 +48,14 @@ cache="${ABOFLES_PY_CACHE:-}"; [ -z "$cache" ] && [ -n "$home" ] && cache="$home
 pick=""
 if [ -n "$probe" ] && [ -n "$cache" ] && [ -f "$cache" ]; then
   read -r pick < "$cache" 2>/dev/null
+  case "$pick" in python3|python|"py -3") ;; *) pick="" ;; esac  # only a name this launcher probes, never another command from the file
   [ -n "$pick" ] && ! command -v ${pick%% *} >/dev/null 2>&1 && pick=""
 fi
 if [ -z "$pick" ]; then
   for c in python3 python "py -3"; do
     command -v ${c%% *} >/dev/null 2>&1 || continue
     if [ "$c" = "python3" ] && [ -z "$probe" ]; then pick="$c"; break; fi  # Unix: python3 is real, no probe cost
-    if $c -c "$ok" >/dev/null 2>&1; then pick="$c"; break; fi
+    if $c -E -c "$ok" >/dev/null 2>&1; then pick="$c"; break; fi
   done
   if [ -n "$pick" ] && [ -n "$probe" ] && [ -n "$cache" ]; then
     [ -d "${cache%/*}" ] || mkdir -p "${cache%/*}" 2>/dev/null
@@ -34,8 +66,12 @@ if [ -z "$pick" ]; then
   echo "abofles: Python 3.8+ not found (tried python3, python, py -3); install it from python.org" >&2
   exit 0
 fi
+flags=(-E -X utf8)
+case "${OSTYPE:-}" in  # Apple's python3 forgets its own bytecode folder under -E and compiles its library again on every start (+60 ms): name it
+  darwin*) [ -n "$home" ] && [ "$(command -v python3)" = /usr/bin/python3 ] && flags+=(-X "pycache_prefix=$home/Library/Caches/com.apple.python") ;;
+esac
 if [ -n "$hook" ]; then
-  $pick -X utf8 "$@"
+  $pick "${flags[@]}" "$f" "$@"
   exit 0
 fi
-exec $pick -X utf8 "$@"
+exec $pick "${flags[@]}" "$f" "$@"

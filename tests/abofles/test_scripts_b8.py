@@ -3,7 +3,7 @@
 
     python3 tests/abofles/test_scripts_b8.py      prints one line per failed check, then ALL PASS (exit 0) or N FAILED (exit 1)
 
-Temp folders only: HOME, the ledgers, the states and the last-good copy all point into a fresh temp dir, never the real ~/.abofles.
+Temp folders only: HOME, the ledgers and the states all point into a fresh temp dir, never the real ~/.abofles.
 """
 import json
 import os
@@ -21,8 +21,7 @@ HERE = SCRIPTS  # the scripts under test
 HOOKS = PLUGIN / "hooks"
 TMP = tempfile.mkdtemp(prefix="abofles-b8-")
 ENV = {k: v for k, v in os.environ.items() if k != "ABOFLES_SESSION"}  # a ghost session of the shell must not pick the ledger
-ENV.update(HOME=TMP, USERPROFILE=TMP, ABOFLES_LEDGER_DIR=str(Path(TMP, "led")), ABOFLES_STATE_DIR=str(Path(TMP, "st")),
-           ABOFLES_LAST_GOOD=str(Path(TMP, "lg")))
+ENV.update(HOME=TMP, USERPROFILE=TMP, ABOFLES_LEDGER_DIR=str(Path(TMP, "led")), ABOFLES_STATE_DIR=str(Path(TMP, "st")))
 os.environ.clear()
 os.environ.update(ENV)  # the in-process imports below (claims, gen_matrix, abofles_hook) read the temp dirs too
 Path(TMP, "led").mkdir()
@@ -181,27 +180,18 @@ for bad in ("opsu·high", "opus-high", "opus·hihg", "opus", "·high"):
         check(f"5 gen_matrix: ov Work={bad} is refused with the cell named", "bad cell" in str(e))
 check("5 gen_matrix: a good cell parses", GM.parse_line("Some Topic | T2 | sig | ov Work=fable·medium, Read=haiku·low")[2] == {"Work": "fable·medium", "Read": "haiku·low"})
 
-# 5. hooks/run.py: keep_good never copies a save that is broken (a save landing during the run)
+# 5. hooks/run.py: runs the hook beside it and nothing else; one that does not load is said and never blocks
 hd = Path(TMP, "hooks")
 hd.mkdir()
 shutil.copy2(HOOKS / "run.py", hd / "run.py")
-lg = Path(TMP, "lg", "abofles_hook.py")
-GOOD_SRC = "def main():\n    pass\n"
-(hd / "abofles_hook.py").write_text(GOOD_SRC)
-r = subprocess.run([sys.executable, str(hd / "run.py")], capture_output=True, text=True, env=ENV)
-check("5 run.py: a whole run keeps the last-good copy", r.returncode == 0 and lg.exists() and lg.read_text() == GOOD_SRC
-      and int(lg.stat().st_mtime) == int((hd / "abofles_hook.py").stat().st_mtime))
-BROKEN_SAVE = ("import os\n\ndef main():\n    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'abofles_hook.py')\n"
-               "    open(p, 'w').write('def main(:\\n    pass\\n')  # a half-written save lands while the hook runs\n")
-(hd / "abofles_hook.py").write_text(BROKEN_SAVE)
-r = subprocess.run([sys.executable, str(hd / "run.py")], capture_output=True, text=True, env=ENV)
-check("5 run.py: a broken save during the run is never copied (last-good unchanged)", r.returncode == 0 and lg.read_text() == GOOD_SRC)
-r = subprocess.run([sys.executable, str(hd / "run.py")], capture_output=True, text=True, env=ENV)
-check("5 run.py: the next run loads the last-good copy, which still works", r.returncode == 0 and "running the last good copy" in r.stderr and lg.read_text() == GOOD_SRC)
-shutil.rmtree(Path(TMP, "lg"))
-(hd / "abofles_hook.py").write_text(BROKEN_SAVE)
-subprocess.run([sys.executable, str(hd / "run.py")], capture_output=True, text=True, env=ENV)
-check("5 run.py: with no last-good yet, a broken save during the run creates none", not lg.exists())
+(hd / "abofles_hook.py").write_text("def main():\n    print('whole')\n")
+go5 = lambda *a: subprocess.run([sys.executable, str(hd / "run.py"), *a], capture_output=True, text=True, env=ENV)
+r = go5("pre")
+check("5 run.py: a whole run prints what the hook prints and leaves no copy of it under ~/.abofles", r.returncode == 0 and r.stdout == "whole\n" and not r.stderr and not list(Path(TMP, ".abofles").rglob("*.py")))
+(hd / "abofles_hook.py").write_text("def main(:\n    pass\n")
+r, s = go5("pre"), go5("start")
+check("5 run.py: a half-written save -> exit 0, one stderr line, no decision", r.returncode == 0 and r.stdout == "" and r.stderr.count("\n") == 1 and "do not load (SyntaxError" in r.stderr)
+check("5 run.py: ... and at session start the user sees it", s.returncode == 0 and "do not load" in json.loads(s.stdout)["systemMessage"])
 
 # E4. memo.py receipt: a receipt in a near form is put in the arrow form and recorded; prose is refused, the missing fields named
 sys.path.insert(0, str(HOOKS))

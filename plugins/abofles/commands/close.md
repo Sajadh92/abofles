@@ -1,11 +1,11 @@
 ---
 description: "Close check before an archive: write Now and memory, run the evidence inventory (memo.py close-check), let the close agent judge the Close: rules and the chat's decisions, record its lines, show the stored verdict"
-allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *), Bash(git *), Agent, Read, Write, Edit
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/memo.py" path mine *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/memo.py" close-digest *)
 ---
 
 Check whether this session can be archived. The verdict is the one the script stores, never a sentence of yours: call the session ready to archive only when the stored verdict is ✅ and not stale (the Stop hook refuses such a sentence once when no fresh ✅ backs it).
 
-Append `--session "${CLAUDE_SESSION_ID}"` to every `memo.py` call below. `memo.py` is `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/memo.py"`. Run steps 2 and 3 in one turn: the hook lets the close agent judge only a check stored in this turn.
+Append `--session "${CLAUDE_SESSION_ID}"` to every `memo.py` call below. `memo.py` is `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/memo.py"`. Only `path mine` and `close-digest`, which read, are approved in advance; the calls that write ask the user as usual, and a refused one ends the check: say which step did not run, state no verdict. Run steps 2 and 3 in one turn: the hook lets the close agent judge only a check stored in this turn.
 
 1. **Now and memory first.** Write this session's Now (`memo.py now`, the labels of `/abofles:memo` step 2) and update the auto-memory (`/abofles:memo` step 3). Both must be on disk before the check: the check reads them.
 

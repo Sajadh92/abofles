@@ -34,7 +34,7 @@ Three to try:
 - **Slash commands.** It runs one, `/reload-plugins`, when you press Reload now.
 - **Prompts.** It submits one fixed prompt by itself: after your own `/compact`, "continue the work from the summary above". The text never changes and holds nothing from your files. `- Continue after compact = off` stops it. Other buttons (Use, Re-check, Update) only fill the prompt box; you send.
 - **Hooks.** It watches turns, tool calls and the end of a compact to refresh the pane. It passes every event on unchanged: it adds no tool call, changes no reply, setting or instruction, and never answers a permission question. The one command it answers itself is its own `/abofles-pane` (and `/abofles:pane`).
-- **What it reads.** The state file the `abofles` hooks keep on your machine, its own `plugin.json`, the size and, when you open one, the output of a background command, your weekly percent from Claude Code, and the draft in your prompt box, so a button never overwrites it.
+- **What it reads.** The state file the `abofles` hooks keep on your machine, the size and, when you open one, the output of a background command, your weekly percent from Claude Code, and the draft in your prompt box, so a button never overwrites it.
 
 ## The band above the prompt box
 

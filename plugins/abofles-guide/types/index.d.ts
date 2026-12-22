@@ -77,7 +77,7 @@ export type PaneModel = { model: string; label: string; spawns: number; tokens: 
 
 export type PaneTotals = { spawns: number; tokens: number; usd: number; base_usd: number; saved_pct: number; open_fail: number; base_label: string; by_model: PaneModel[]; sessions?: number; main?: PaneMain; session_usd?: number; week?: WeekShare } // main: the main session's own spend (newer hooks); session_usd: agents + main; sessions: Session rows (no agents), counted apart
 
-// This session's part of the account's weekly limit: `percent` used of it, and this week's local spend that stands for it (usd: every session's; main, agents, by_model: this session's). Set by the mod (week.ts), never by the hooks.
+// This session's part of the account's weekly limit: `percent` used of it, and this week's local spend that stands for it (usd: every session's; main, agents, by_model: this session's). Set by the mod (checkWeek in register.tsx), never by the hooks.
 export type WeekShare = { percent: number; resetsAt: string; usd: number; main: number; agents: number; by_model: Record<string, number>; at: number }
 
 export type WeekTry = { percent: number; reset: number; at: number } // the last run of week.py, good or not: what it was asked for, and when
@@ -126,12 +126,12 @@ export type PaneVersion = { running: { abofles: string | null }; installed: { ab
 // the newest releases on GitHub, per plugin, kept in the session and in $.store across sessions
 export type Release = { abofles: { version: string; url: string } | null; guide: { version: string; url: string } | null; checkedAt: number }
 
-// ---- the session's task list, kept by the mod from the main session's update_plan / TodoWrite / TaskCreate / TaskUpdate calls (tasks.tsx)
+// ---- the session's task list, kept by the mod from the main session's update_plan / TodoWrite / TaskCreate / TaskUpdate calls (register.tsx; the list's rules: tasks.tsx)
 export type PlanStatus = 'pending' | 'in_progress' | 'completed'
 export type PlanItem = { content: string; status: PlanStatus; id?: string } // id: a TaskCreate task's id, for TaskUpdate
 export type Plan = { items: PlanItem[]; ts: number; closed: boolean; hidden?: boolean; wrapped?: boolean } // ts: last change (ms); closed: every step done, or wrapped; wrapped: the wrap-up hid the list with its statuses as they were (the app keeps them, and a later advance resumes it); hidden: a finished list taken off Home (its Hide button or `Tasks hide`), until a new list
 
-// ---- what runs now, kept by the mod from the engine's events (running.tsx); no hook and no model call feeds it.
+// ---- what runs now, kept by the mod from the engine's events (register.tsx; the rows' rules: running.tsx); no hook and no model call feeds it.
 export type WorkLoop = { startedAt: number; now: string | null; uses: number; tokens: number; model: string | null; effort: string | null; recent?: { at: number; s: string }[]; endedAt?: number; doneAt?: number } // startedAt: ms; now: its last tool, in words; recent: its last tools, oldest first; endedAt: an agent's turn ended (its reply is in), while the engine may still hold it on background work it owns; doneAt: its last tool returned (ms)
 export type WorkTask = { id: string; kind: string; desc: string; detail: string | null; startedAt: number; out?: string | null; owner?: string | null; size?: number; outAt?: number } // size, outAt: the output file's size at the last look and when it last grew; a background command, monitor or workflow; out: its output file; owner: the agent whose loop started it (none: the main session)
 export type WorkCron = { id: string; schedule: string; recurring: boolean; prompt: string }

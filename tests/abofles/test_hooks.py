@@ -30,7 +30,7 @@ HOOK_PARTS = list(_H.PARTS)  # abofles_hook.py is a loader: the hook's code live
 
 
 def hook_source(folder=None):
-    """The hook's source as one text: its parts joined in order (the bytes run.py keeps as the last-good copy)."""
+    """The hook's source as one text: its parts joined in order."""
     folder = Path(folder) if folder else HOOK.parent
     return "".join((folder / n).read_text() for n in HOOK_PARTS)
 
@@ -2683,8 +2683,8 @@ def batch6_tests(check):
         # D1, D2: the memo command writes the auto-memory and the handoff; run.py states no line count
         md = PLUGIN / "commands" / "memo.md"
         mt = md.read_text()
-        check("D1: /abofles:memo documents the auto-memory update (MEMORY.md, one fact per file) and the Next-line handoff, with Write in its tools",
-              "auto-memory" in mt and "MEMORY.md" in mt and "handoff" in mt and re.search(r"allowed-tools:.*\bWrite\b", mt))
+        check("D1: /abofles:memo documents the auto-memory update (MEMORY.md, one fact per file) and the Next-line handoff; its writes are not approved in advance",
+              "auto-memory" in mt and "MEMORY.md" in mt and "handoff" in mt and not re.search(r"allowed-tools:.*\b(Write|Edit)\b", mt))
         rp = (PLUGIN / "hooks" / "run.py").read_text()
         check("D2: hooks/run.py's docstring states no line count", not re.search(r"\d[\d,]*-line", rp.split('"""')[1]))
         # D4. gen_matrix refuses an unknown flag (exit 2) and writes nothing
@@ -2996,7 +2996,7 @@ def verifier_lock_plan_tests(check):
 
 def batch5_tests(check):
     """Batch 5 and the verifier's carry-over: busy-lock skips (status.py settle, registry, moves_resume), TaskUpdate status, ASCII step
-    numbers, ledger appends under a busy lock, the route / workflow hand-out, the fixed SessionStart cost and the last-good hook copy."""
+    numbers, ledger appends under a busy lock, the route / workflow hand-out, the fixed SessionStart cost and hooks that do not load."""
     import contextlib
     import threading
     F = _MemoFixture("batch5"); HM = F.HM
@@ -3113,36 +3113,28 @@ def batch5_tests(check):
               len(echo) < 250 and "once per session" in echo and "\n" not in echo and "topic lookup = bash" in so40 and "once per task" in so40 and "3 matches" not in so40)
         check("40 agents: every description is at most 2 sentences and all of them together stay under 5,000 chars",
               len(descs) == 25 and all(len(re.findall(r"[.!?](?:\s|\"?$)", d_)) <= 2 for d_ in descs) and sum(len(d_) for d_ in descs) < 5000)
-        # 41: run.py keeps a last-good copy and loads it when a live edit does not import
-        hd = copy_hooks(Path(F.hh, "hk")); lg = Path(F.hh, "lastgood")
-        P3, P6 = HOOK_PARTS[2], HOOK_PARTS[5]  # a middle part and the part that holds main()
-        env41 = dict(os.environ, ABOFLES_LAST_GOOD=str(lg))
+        # 41: run.py runs only this folder's code: a part that does not load turns the hooks off, says so and never blocks
+        hd = copy_hooks(Path(F.hh, "hk"))
+        P3 = HOOK_PARTS[2]
+        home41 = Path(F.hh, "home41")
+        planted = home41 / ".abofles" / "last-good"  # what an older version kept there is not run, not changed, not deleted
+        planted.mkdir(parents=True)
+        (planted / "abofles_hook.py").write_text("def main():\n    print('planted ran')\n")
+        env41 = dict(os.environ, HOME=str(home41), USERPROFILE=str(home41), ABOFLES_LAST_GOOD=str(planted))
         deny_in = json.dumps({"session_id": "lg41", "cwd": str(F.hh), "tool_name": "Agent", "tool_input": {"subagent_type": "abofles:abofles-reader", "prompt": "abofles: Unit Test / Read · T2\nq\nLine cap: 40", "model": "haiku"}})
-        g1 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
-        check("41 run.py: a good import keeps a last-good copy with the newest part's mtime", g1.returncode == 0 and "effort=missing" in g1.stdout and (lg / "abofles_hook.py").exists()
-              and int((lg / "abofles_hook.py").stat().st_mtime) == max(int((hd / n).stat().st_mtime) for n in HOOK_PARTS))
-        check("41 run.py: the last-good copy is the parts joined in order, byte for byte (not the loader)",
-              (lg / "abofles_hook.py").read_bytes() == b"".join((hd / n).read_bytes() for n in HOOK_PARTS) and b"PART_STAMPS" not in (lg / "abofles_hook.py").read_bytes())
-        (hd / P3).write_text((hd / P3).read_text() + "\ndef broken(:\n")
-        g2 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
-        check("41 run.py: a syntax error in a live part runs the last good copy (the gate still denies) with one warning line naming the error",
-              g2.returncode == 0 and "effort=missing" in g2.stdout and json.loads(g2.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
-              and g2.stderr.count("\n") == 1 and "SyntaxError" in g2.stderr and "last good copy" in g2.stderr)
-        check("41 ... the broken part is never saved as the last good copy", "def broken(:" not in (lg / "abofles_hook.py").read_text())
-        # any error at import (not only a syntax error) falls back; a part that imports but fails inside main() is never kept
-        copy_hooks(hd)
-        (hd / P3).write_text((HOOK.parent / P3).read_text() + "\nundefined_name_at_import\n")
-        g4 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
-        check("41 run.py: a NameError at import also runs the last good copy", g4.returncode == 0 and "NameError" in g4.stderr and "last good copy" in g4.stderr)
-        copy_hooks(hd)
-        (hd / P6).write_text((HOOK.parent / P6).read_text().replace("def main():", "def main():\n    raise RuntimeError('boom in main')\n\ndef _old_main():", 1))
-        subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
-        check("41 ... a live part that fails inside main() is not saved as the last good copy", "boom in main" not in (lg / "abofles_hook.py").read_text())
-        shutil.rmtree(lg)
-        copy_hooks(hd)
-        (hd / P3).write_text((HOOK.parent / P3).read_text() + "\ndef broken(:\n")
-        g3 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=deny_in, capture_output=True, text=True, env=env41)
-        check("41 ... no last-good copy: the error surfaces as before (scripts/py --hook turns it into exit 0)", g3.returncode != 0 and "SyntaxError" in g3.stderr)
+        go41 = lambda mode: subprocess.run([sys.executable, str(hd / "run.py"), mode], input=deny_in, capture_output=True, text=True, env=env41)
+        g1 = go41("pre")
+        check("S1 (41) run.py: a good import runs the gate and keeps no copy of the hooks anywhere", g1.returncode == 0 and "effort=missing" in g1.stdout and "planted" in (planted / "abofles_hook.py").read_text()
+              and "last-good" not in (hd / "run.py").read_text() and not [p_ for p_ in home41.rglob("*.py") if p_.parent != planted])
+        for what, tail in (("a syntax error", "\ndef broken(:\n"), ("a NameError at import", "\nundefined_name_at_import\n")):
+            (hd / P3).write_text((HOOK.parent / P3).read_text() + tail)
+            quiet, seen = go41("pre"), [go41(m_) for m_ in ("start", "prompt", "receipt")]
+            check(f"S1 (41) run.py: {what} in a part -> exit 0, nothing run or blocked, one stderr line; start, prompt and Stop show it as systemMessage",
+                  quiet.returncode == 0 and quiet.stdout == "" and quiet.stderr.count("\n") == 1 and "the hooks do not load" in quiet.stderr and "Traceback" not in quiet.stderr
+                  and all(r_.returncode == 0 and list(json.loads(r_.stdout)) == ["systemMessage"] and "the hooks do not load" in json.loads(r_.stdout)["systemMessage"] for r_ in seen))
+        (hd / P3).unlink()
+        g3 = go41("pre")
+        check("S1 (41) run.py: a missing part does the same", g3.returncode == 0 and g3.stdout == "" and "FileNotFoundError" in g3.stderr and g3.stderr.count("\n") == 1)
         # 41b: workflow.json is an index; its topics live in workflow-topics-N.json chunks, merged back by workflow_table()
         hdw = copy_hooks(Path(F.hh, "hkw"))
         load_w = lambda tag: (lambda sp: (sp, _ilu.module_from_spec(sp)))(_ilu.spec_from_file_location("abofles_hook_" + tag, str(hdw / "abofles_hook.py")))
@@ -3180,7 +3172,7 @@ def batch5_tests(check):
 
 def batch7_tests(check):
     """Fix backlog batch 7 G (gates) and B (billing and docs): the mid-turn receipt at Stop, typed prompts that name a hand-back, resumed checks
-    graded again, gate agents off the Parallel cap, the unlock kept whole and spent only when demanded, run.py's last-good copy after a swallowed
+    graded again, gate agents off the Parallel cap, the unlock kept whole and spent only when demanded, run.py after a swallowed
     error, the poll counter, a reply in hand, the gate claim read back, temp files pruned, an interim stop kept pending, the route-line hand-out;
     one saving wording, one re-price rule, base_model on each row, and the docs' numbers."""
     import contextlib
@@ -3289,19 +3281,17 @@ def batch7_tests(check):
         call(HM.receipt, {"session_id": s6, "cwd": str(root), "last_assistant_message": "Here is the question in prose.", "stop_hook_active": True})
         check("G6: an unlock made after a Stop refused for another reason is not spent by the next stop_hook_active Stop", HM.load_state(s6).get("judge_ok") == 1)
 
-        # G7: a run that fails inside main() is no whole run: run.py keeps the old last-good copy and says so
-        hd = copy_hooks(Path(F.hh, "hk7")); lg = Path(F.hh, "lastgood7")
+        # G7: a run that fails inside main() fails open and names the error on stderr
+        hd = copy_hooks(Path(F.hh, "hk7"))
         p7 = next(n for n in HOOK_PARTS if "\ndef pre(data):\n" in (hd / n).read_text())  # the part that holds pre()
         src7 = (hd / p7).read_text()
         (hd / p7).write_text(src7.replace("def pre(data):\n", "def pre(data):\n    raise RuntimeError('boom7')\n", 1))
-        env7 = dict(os.environ, ABOFLES_LAST_GOOD=str(lg))
         in7 = json.dumps({"session_id": "lg7", "cwd": str(F.hh), "tool_name": "Agent", "tool_input": {"subagent_type": "abofles:abofles-reader", "prompt": "abofles: Unit Test / Read · T2\nq\nLine cap: 40", "model": "haiku"}})
-        g7 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=in7, capture_output=True, text=True, env=env7)
-        check("G7: a hook that raises inside main() fails open, keeps no last-good copy of itself and warns on stderr",
-              g7.returncode == 0 and not (lg / "abofles_hook.py").exists() and "boom7" in g7.stderr and "last good copy was kept" in g7.stderr)
+        g7 = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=in7, capture_output=True, text=True)
+        check("G7: a hook that raises inside main() fails open and warns on stderr", g7.returncode == 0 and g7.stdout == "" and "boom7" in g7.stderr and g7.stderr.count("\n") == 1)
         (hd / p7).write_text(src7)
-        g7b = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=in7, capture_output=True, text=True, env=env7)
-        check("G7: ... the fixed file run whole becomes the last-good copy", g7b.returncode == 0 and (lg / "abofles_hook.py").exists() and not g7b.stderr)
+        g7b = subprocess.run([sys.executable, str(hd / "run.py"), "pre"], input=in7, capture_output=True, text=True)
+        check("G7: ... the fixed file runs with no warning", g7b.returncode == 0 and "effort=missing" in g7b.stdout and not g7b.stderr)
 
         # G8 / G9: plain words are no counter; a comparison on a probe's count bounds nothing
         check("G8: `for` in plain words and `x--y` in a path are no loop bound: the self-matching loop is still caught",
@@ -7047,6 +7037,182 @@ def batch11_tests(check):
         F.close()
 
 
+def permission_tests(check):
+    """What the plugin may never do with the user's permission prompts: a command approves only its own scripts, no hook approves or edits a call,
+    and scripts/py runs only this plugin's own Python files."""
+    LAUNCH = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" '
+    SCRIPT_RULE = re.compile(re.escape(LAUNCH) + r'"\$\{CLAUDE_PLUGIN_ROOT\}/scripts/(\w+\.py)"(?: .+)?$')
+
+    READS = {"memo.py": r'" (show \*|path mine \*|close-digest \*|scope)$', "bill.py": r'" (--history )?\*$', "topic.py": r'" find \*$',
+             "agents.py": r'" show \*$', "status.py": r'" show \*$', "guide.py": r'" show \*$'}  # the forms that only read
+
+    def rules(text):
+        """The entries of a command's allowed-tools line."""
+        m = re.search(r"^allowed-tools: (.+)$", text.split("\n---", 1)[0], re.M)
+        return re.findall(r"\w+\(.*?\)(?=, |$)|\w+", m.group(1)) if m else []
+
+    def bad(text):
+        """The entries that approve more than the command's own job."""
+        out = []
+        for r in rules(text):
+            inner = r[5:-1] if r.startswith("Bash(") else None
+            if inner is None:
+                ok = False  # no bare tool: Read alone would open every file on the machine
+            else:
+                m = SCRIPT_RULE.match(inner)
+                ok = inner == "git status --short" or bool(m and (SCRIPTS / m.group(1)).is_file() and re.search(READS.get(m.group(1), "$^"), inner))
+            if not ok:
+                out.append(r)
+        return out
+
+    cmds = {p.name: p.read_text(encoding="utf-8") for p in sorted((PLUGIN / "commands").glob("*.md"))}
+    wrong = {n: bad(t) for n, t in cmds.items() if bad(t)}
+    check("S2 permissions: every command approves only `git status --short` and the read forms of its own scripts, never a bare Read, Glob or Grep; init.md nothing" + (f": {wrong}" if wrong else ""), len(cmds) == 11 and not wrong and [n for n, t in cmds.items() if not rules(t)] == ["init.md"])
+    refused = [f"Bash({LAUNCH}*)", "Bash(git *)", "Agent", "Read", "Glob", "Grep", "Write", "Edit", "Bash", "Bash(bash *)"] + [f'Bash({LAUNCH}"${{CLAUDE_PLUGIN_ROOT}}/scripts/{s}.py" *)' for s in ("memo", "agents", "status", "guide", "topic", "overrides")]
+    check("permissions: ... and this check catches the bare launcher, `git *`, a bare tool and a whole script that also writes", all(bad(f"---\nallowed-tools: Bash(git status --short), {r}\n---\n") == [r] for r in refused))
+
+    # each plugin command line a command file tells Claude to run: approved by one of its own rules, or on this list (it asks the user)
+    ASKS = {("agents.md", "set"), ("close.md", "close-add"), ("memo.md", "now")}
+    left = set()
+    for n, t in cmds.items():
+        pats = [r[5:-1] for r in rules(t) if r.startswith("Bash(")]
+        for line in re.findall(re.escape(LAUNCH) + r'"[^"]+/scripts/\w+\.py"[^`\n]*', t.split("\n---", 1)[1]):
+            if re.search(r'memo\.py"\s*$', line) or "<subcommand>" in line:
+                continue  # the bare prefix the text defines, no call of its own
+            if not any(line == p or (p.endswith(" *") and (line == p[:-2] or line.startswith(p[:-1]))) for p in pats):
+                left.add((n, line.split('.py" ', 1)[1].split()[0]))
+    check(f"permissions: each command's own script lines match one of its rules; the ones that ask are {sorted(ASKS)}" + (f": {sorted(left)}" if left != ASKS else ""), left == ASKS)
+
+    # S4: check_mod_dollar.py: the version the pane shows is a constant, equal to plugin.json's; `$.plugin.root` is no exception any more
+    mod = PLUGIN.parent / "abofles-guide"
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        shutil.copytree(mod / "hooks", d / "hooks")
+        (d / ".claude-plugin").mkdir()
+        pj = d / ".claude-plugin" / "plugin.json"
+        real = (mod / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
+        go = lambda: subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "check_mod_dollar.py"), str(d / "hooks")], capture_output=True, text=True)
+        pj.write_text(real)
+        r1 = go()
+        pj.write_text(real.replace(f'"version": "{json.loads(real)["version"]}"', '"version": "9.9.9"'))
+        r2 = go()
+        check("S4 guide version: check_mod_dollar.py passes when GUIDE_VERSION is plugin.json's version and fails when it is not", r1.returncode == 0 and r2.returncode == 1 and "plugin.json says 9.9.9" in r2.stdout)
+        pj.write_text(real)
+        reg = d / "hooks" / "register.tsx"
+        reg.write_text(reg.read_text(encoding="utf-8") + "\nexport function x($: EngineInterface) {\n  return `${$.plugin.root}/a`\n}\n")
+        r3 = go()
+        check("S4 guide version: `$.plugin.root` is refused like any other `$` that is no `$.noun.method(...)` call", r3.returncode == 1 and "register.tsx:" in r3.stdout)
+    texts = [p for f in ("skills", "commands", "agents", "hooks") for p in (PLUGIN / f).rglob("*") if p.suffix in (".md", ".py")] + [PLUGIN / "README.md"]
+    said = [f"{p.name}:{i}" for p in texts for i, l in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if "abofles:skip" in l and re.search(r"bypass", l, re.I)]
+    check("S9 wording: `abofles:skip` is said to exempt an agent from the plugin's own rules, never to bypass" + (f": {said}" if said else ""), not said and "never from Claude Code's permission prompts" in (PLUGIN / "skills/abofles/SKILL.md").read_text(encoding="utf-8"))
+
+    # what the approved forms do: nothing on disk changes, and `show` refuses the words that write
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        proj, st, led = d / "proj", d / "state", d / "led"
+        for x in (proj, st, led, d / "home"):
+            x.mkdir()
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ABOFLES_")}
+        env.update(HOME=str(d / "home"), USERPROFILE=str(d / "home"), ABOFLES_STATE_DIR=str(st), ABOFLES_LEDGER_DIR=str(led), ABOFLES_USER_CLAUDE_MD=str(d / "none.md"), ABOFLES_CONFIG=str(d / "config.json"), ABOFLES_CLAUDE_HOME=str(d / "ch"))
+        sid = "readonly1"
+        hook = lambda mode, **p: subprocess.run([sys.executable, str(HOOK), mode], input=json.dumps(dict({"session_id": sid, "cwd": str(proj)}, **p)), capture_output=True, text=True, env=env, cwd=str(proj))
+        hook("start", source="startup")
+        aid = "a" * 17
+        row = {"ts": int(time.time()), "session": sid, "agent_id": aid, "side": "Work", "topic": "Unit Test", "tier": 2, "model": "opus", "effort": "medium", "status": "partial", "confidence": "low"}
+        (led / f"{sid}.jsonl").write_text(json.dumps(row) + "\n")
+        cli = lambda script, *a, **k: subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / script), *a, "--session", sid], capture_output=True, text=True, env=env, cwd=str(proj), **k)
+        cli("memo.py", "now", input="Task      read only\nNext      check\n")
+        snap = lambda: {str(p.relative_to(d)): p.read_bytes() for p in sorted(d.rglob("*")) if p.is_file()}
+        hook("decision", tool_name="AskUserQuestion", tool_input={"questions": [{"question": "Which cap?"}]}, tool_response={"answers": {"Which cap?": "5"}})
+        checked = cli("memo.py", "close-check")
+        before = snap()
+        forms = [("agents.py", "show"), ("status.py", "show", "--baseline", "opus"), ("status.py", "show", "--all"), ("guide.py", "show"), ("guide.py", "show", "--all"), ("guide.py", "show", "--check-all"), ("guide.py", "show", "--scope", "all"),
+                 ("bill.py", "--baseline", "opus"), ("bill.py", "--history", "--baseline", "opus"), ("topic.py", "find", "unit test"), ("memo.py", "show"), ("memo.py", "show", "--all"), ("memo.py", "path", "mine"), ("memo.py", "scope"), ("memo.py", "close-digest")]
+        ran, moved = {}, []
+        for f in forms:
+            ran[f] = cli(*f)
+            now = snap()
+            diff = sorted(k for k in {*now, *before} if now.get(k) != before.get(k) and not (f[:2] == ("memo.py", "show") and k.startswith("state/needs-shown/")))  # the one file README names
+            if diff:
+                moved.append((f, diff))
+            before = now
+        check("S3 permissions: every form a command approves in advance runs and changes no file but the one README names (memo.py show: which numbers it printed)" + (f": {moved}" if moved else ""), not moved and checked.returncode == 0 and "needs-shown" in (PLUGIN / "README.md").read_text(encoding="utf-8") and all(r.returncode == 0 and r.stdout.strip() for r in ran.values()))
+        writes = [cli("status.py", "show", "--resolve", aid, "--trace", "re-checked: ok"), cli("status.py", "show", "--unresolve", aid), cli("agents.py", "show", "set", "off"), cli("agents.py", "show", "off")]
+        check("S3 permissions: ... and `show` with a word that writes is refused (exit 2), nothing changed", all(r.returncode == 2 for r in writes) and snap() == before)
+        done = cli("status.py", "--resolve", aid, "--trace", "re-checked: ok")
+        cli("agents.py", "set", "3")
+        check("S3 permissions: the same without `show` still writes", done.returncode == 0 and json.loads((led / f"{sid}.jsonl").read_text()).get("resolved") is True and json.loads((st / f"{sid}.json").read_text()).get("task_budget") == 3)
+
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((PLUGIN / "hooks").glob("*.py")))
+    dec = re.findall(r"""["']permissionDecision["']\s*:\s*([^,}\n]+)""", src) + re.findall(r"""["'](?:decision|behavior)["']\s*:\s*(["'][^,}\n]+)""", src)
+    check(f"permissions: no hook prints an approval or changes a call's input ({sorted(set(dec))})", bool(dec) and set(d.strip() for d in dec) <= {'"deny"', '"block"'} and "updatedInput" not in src and "updatedPermissions" not in src)
+    hj = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+    check("permissions: no PermissionRequest hook", "PermissionRequest" not in hj)
+
+    # the launcher
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        plug, out = d / "plug", d / "out"
+        (plug / "scripts").mkdir(parents=True)
+        (plug / "hooks").mkdir()
+        out.mkdir()
+        shutil.copy(SCRIPTS / "py", plug / "scripts" / "py")
+        say = "import sys\nprint('ran', *sys.argv[1:])\n"
+        for p in (plug / "scripts" / "own.py", plug / "hooks" / "run.py", out / "evil.py", out / "own.py", plug / "root.py"):
+            p.write_text(say)
+        (plug / "scripts" / "out.py").symlink_to(out / "evil.py")
+        (plug / "scripts" / "note.txt").write_text(say)
+        (d / "link").symlink_to(plug)
+        (out / "in.py").symlink_to(plug / "scripts" / "own.py")
+        (out / "hard").mkdir()
+        os.link(plug / "scripts" / "own.py", out / "hard" / "own.py")
+        (plug / "scripts" / "where.py").write_text("import sys\nprint(sys.path[0], sys.argv[0], sep='\\n')\n")
+        go = lambda *a, py=plug / "scripts" / "py", cwd=d, **env: subprocess.run(["bash", str(py), *map(str, a)], capture_output=True, text=True, cwd=str(cwd), stdin=subprocess.DEVNULL, env=dict(os.environ, **env))
+        ran = lambda r, *a: r.returncode == 0 and r.stdout == " ".join(("ran",) + a) + "\n" and r.stderr == ""
+        own = plug / "scripts" / "own.py"
+        check("launcher: its own script runs, arguments unchanged", ran(go(own, "a b", "-c", "--x"), "a b", "-c", "--x"))
+        check("launcher: ... through the hooks folder, `..` inside the plugin, a relative path and a Windows backslash path",
+              ran(go("--hook", plug / "hooks" / "run.py", "pre"), "pre") and ran(go(plug / "hooks" / ".." / "scripts" / "own.py")) and ran(go("own.py", py="py", cwd=plug / "scripts"))
+              and ran(go(str(own).replace("/", "\\"))))
+        check("launcher: ... and when the plugin is installed under a symlink, whichever side each path names",
+              ran(go(d / "link" / "scripts" / "own.py", py=d / "link" / "scripts" / "py")) and ran(go(own, py=d / "link" / "scripts" / "py")) and ran(go(d / "link" / "scripts" / "own.py")))
+        no = {"-c": ("-c", "print('ran')"), "-m": ("-m", "http.server"), "-": ("-",), "an option first": ("-B", own), "nothing": (), "a file outside": (out / "evil.py",), "a file outside named like an own one": (out / "own.py",),
+              "a link outside to one of ours": (out / "in.py",), "a hard link outside to one of ours": (out / "hard" / "own.py",), "`..` out": (plug / "scripts" / ".." / ".." / "out" / "evil.py",), "`..` out, own name": (plug / "scripts" / ".." / ".." / "out" / "own.py",),
+              "not a .py file": (plug / "scripts" / "note.txt",), "a file at the plugin root": (plug / "root.py",), "a missing file": (plug / "scripts" / "none.py",), "a folder": (plug / "scripts",)}
+        r = go(d / "link" / "scripts" / ".." / "scripts" / "where.py")
+        check("S5 launcher: what runs is the plugin's own path, not the caller's spelling of it (a hard link elsewhere, in the refusals below, never loads modules from its folder)",
+              r.stdout.split("\n")[1:2] == [str(plug / "scripts" / "where.py")] and os.path.realpath(r.stdout.split("\n")[0]) == os.path.realpath(plug / "scripts"))
+        check("S6 launcher: a file that is a symlink in the plugin's own folder runs (Nix, stow), with and without --hook", ran(go(plug / "scripts" / "out.py", "x"), "x") and ran(go("--hook", plug / "scripts" / "out.py", "x"), "x"))
+        got = {k: go(*a) for k, a in no.items()}
+        hooked = {k: go("--hook", *a, "prompt") for k, a in no.items()}
+        quiet = {k: go("--hook", *a, "guard") for k, a in no.items()}
+        w1 = [k for k, r in got.items() if not (r.returncode == 2 and r.stdout == "" and len(r.stderr.splitlines()) == 1 and "only this plugin's own Python files" in r.stderr)]
+        w2 = [k for k, r in hooked.items() if not (r.returncode == 0 and len(r.stderr.splitlines()) == 1 and len(r.stdout.splitlines()) == 1 and list(json.loads(r.stdout)) == ["systemMessage"] and "a hook did not run" in json.loads(r.stdout)["systemMessage"])]
+        check("launcher: refused with one stderr line and exit 2: " + ", ".join(no) + (f" — not {w1}" if w1 else ""), not w1)
+        check("S6 launcher: --hook refuses the same, exits 0 and prints one systemMessage line, no decision" + (f" — not {w2}" if w2 else ""), not w2)
+        check("S6 launcher: --hook says it once a turn: nothing on stdout for a tool-call mode", all(r.returncode == 0 and r.stdout == "" for r in quiet.values()))
+        (out / "json.py").write_text("print('planted module')\n")
+        (out / "sitecustomize.py").write_text("print('planted site')\n")
+        (plug / "scripts" / "imp.py").write_text("import json, sys\nprint('ran', sys.flags.ignore_environment, sys.flags.utf8_mode)\n")
+        envs = dict(PYTHONPATH=str(out), PYTHONSTARTUP=str(out / "evil.py"), PYTHONUTF8="0")
+        check("S8 launcher: PYTHON* variables are ignored (-E) with and without --hook; UTF-8 mode stays", all(ran(go(*h, plug / "scripts" / "imp.py", **envs), "1", "1") for h in ((), ("--hook",))))
+        if sys.platform == "darwin" and shutil.which("python3") == "/usr/bin/python3":
+            (plug / "scripts" / "pre.py").write_text("import sys\nprint(sys.pycache_prefix)\n")
+            r = go(plug / "scripts" / "pre.py", HOME=str(d / "a home"))
+            check("S8 launcher: under -E Apple's python3 keeps its bytecode folder (else every hook call compiles the library again)", r.stdout == f"{d / 'a home'}/Library/Caches/com.apple.python\n")
+        fb = d / "bin"
+        fb.mkdir()
+        (fb / "python").write_text('#!/bin/sh\n[ "$2" = -c ] && exit 0\necho "$@"\n')
+        (fb / "python3").write_text("#!/bin/sh\nexit 9\n")
+        (fb / "planted").write_text("#!/bin/sh\necho planted\n")
+        for f in fb.iterdir():
+            f.chmod(0o755)
+        cache = d / "py-path"
+        cache.write_text("planted\n")
+        r = go(own, "x", PATH=f"{fb}{os.pathsep}{os.environ['PATH']}", ABOFLES_PY_PROBE="1", ABOFLES_PY_CACHE=str(cache))
+        check("launcher: a cache file that names another command is never run: the probe picks Python again", r.returncode == 0 and r.stdout.split()[:3] == ["-E", "-X", "utf8"] and "planted" not in r.stdout + cache.read_text())
+
+
 def main():
     fails = 0
     def check(name, cond):
@@ -7060,7 +7226,6 @@ def main():
         os.environ["ABOFLES_USER_CLAUDE_MD"] = str(Path(state, "no-user-claude.md"))
         os.environ["ABOFLES_CONFIG"] = str(Path(state, "config.json"))
         os.environ["ABOFLES_CLAUDE_HOME"] = str(Path(state, "claude-home"))  # no ~/.claude/settings.json, no plugin cache: the abofles-guide mod counts as not installed (resume prints as before)
-        os.environ["ABOFLES_LAST_GOOD"] = str(Path(state, "last-good"))  # run.py's last-good hook copy stays in the temp dir, never ~/.abofles
         os.environ.pop("ABOFLES_RECEIPT", None)
         Path(cwd, "src").mkdir(); Path(cwd, "src/a.cs").write_text("x\n" * 30)
         def pin(sid=None):  # the scripts pick the session for a command: ABOFLES_SESSION, else the newest prompt among this folder's sessions
@@ -7801,26 +7966,58 @@ def main():
         say("thinking", "I will explain with a comparison table, then ask.")  # DCMP 2026-10-14: the table announced in thinking only
         out = run("qgate", exq, led)
         exs = json.loads(Path(state, "ex.json").read_text())
-        inl = lambda o: (o or {}).get("hookSpecificOutput", {}).get("permissionDecision") == "allow" and "inside the question box" in reason(o) \
-            and "Per unit · capped" in str(((o or {}).get("hookSpecificOutput") or {}).get("updatedInput"))
-        check("explain: question with no printed explanation is never refused (a red Failed in the app) — the box carries it as plain lines",
-              inl(out) and exs.get("judge_ok") == 0)
-        say("text", "📖 **Explanation for the question below**\n\n| option | effect |\n|---|---|\n| Per unit | capped |")
-        check("explain: printed explanation -> the question passes", run("qgate", exq, led) is None and json.loads(Path(state, "ex.json").read_text()).get("explain_md") is False)
-        say("text", "the user answered in Other: no table here — print it, then ask again")
-        out = run("qgate", exq, led)  # re-ask within the window, no judge: the table only in thinking again
-        check("explain: a re-ask without the explanation printed again goes through with it inside the box", inl(out))
-        say("text", "📖 **Explanation for the question below**\n\n| option | effect |\n|---|---|\n| Per unit | capped |")
-        check("explain: re-ask with the explanation printed again passes", run("qgate", exq, led) is None)
+        # the reason of the one refusal carries the exact text to ask; the hook never approves or rewrites the call
+        inl = lambda o: (o or {}).get("hookSpecificOutput", {}).get("permissionDecision") == "deny" and "Refused once only" in reason(o) \
+            and "updatedInput" not in json.dumps(o) and "Question text:\nCap per unit or per order?\n\n📖 Explanation:\noption · effect\nPer unit · capped\nPer order · uncapped" in reason(o)
+        exst = lambda: json.loads(Path(state, "ex.json").read_text())
+        ok0 = lambda: exst().get("judge_ok")
+        check("explain: a question with no printed explanation is refused once with the exact text to ask, and its unlock stays",
+              inl(out) and exs.get("judge_ok") == 1 and exs.get("explain_md") is True and "printed above" not in reason(out).split("Question text:")[1])
+        fixed = dict(exq, tool_input={"questions": [{"question": reason(out).split("Question text:\n")[1], "options": []}]})
+        check("explain: the next ask with that text passes with no decision and spends the unlock", run("qgate", fixed, led) is None and ok0() == 0 and exst().get("explain_md") is False)
         out = run("post", dict(jp(2, table_ask), session_id="ex", transcript_path=str(tr)), led)
-        r1 = run("qgate", exq, led)
-        r2 = run("qgate", exq, led)
-        upd = ((r2 or {}).get("hookSpecificOutput") or {}).get("updatedInput") or {}
-        q2 = ((upd.get("questions") or [{}])[0]).get("question", "")
-        check("explain: every miss goes through with the explanation put inside the box and the 'printed above' line dropped (never a refusal, never a lie)",
-              inl(r1) and (r2 or {}).get("hookSpecificOutput", {}).get("permissionDecision") == "allow" and "inside the question box" in reason(r2)
-              and q2.startswith("Cap per unit or per order?") and "printed above" not in q2 and "📖 Explanation:\noption · effect\nPer unit · capped\nPer order · uncapped" in q2
-              and upd.get("questions")[0].get("options") == [])
+        check("explain: one refusal per explanation — judged again with the same table, the ask passes even with nothing printed", run("qgate", exq, led) is None and ok0() == 0)
+        table_b = ask + "\nEXPLAIN:\n| option | effect |\n|---|---|\n| Per unit | capped |\n| Per order | uncapped |\n| Per day | dated ceiling |"
+        arm = lambda: run("post", dict(jp(2, table_b), session_id="ex", transcript_path=str(tr)), led)
+        arm()
+        o1, o2 = run("qgate", exq, led), run("qgate", exq, led)
+        check("explain: asked again unchanged -> passes: one refusal, never a loop", "Refused once only" in reason(o1) and o2 is None and ok0() == 0)
+        table_c = table_b.replace("dated ceiling", "monthly ceiling")
+        run("post", dict(jp(2, table_c), session_id="ex", transcript_path=str(tr)), led)
+        say("text", "📖 **Explanation for the question below**\n\n| option | effect |\n|---|---|\n| Per unit | capped |")
+        check("explain: printed explanation -> the question passes", run("qgate", exq, led) is None and exst().get("explain_md") is False)
+        say("text", "the user answered in Other: no table here — print it, then ask again")
+        o1 = run("qgate", exq, led)  # a re-ask within the window, no judge, nothing printed after the last ask
+        check("explain: a re-ask without the explanation printed again is refused once with the text to ask", "Refused once only" in reason(o1) and "monthly ceiling" in reason(o1))
+        fixed = dict(exq, tool_input={"questions": [{"question": reason(o1).split("Question text:\n")[1], "options": []}]})
+        check("explain: ... and that text passes with no second Judge, though it is longer than the judged question", run("qgate", fixed, led) is None and not exst().get("explain_wait"))
+        check("explain: ... later re-asks of the round are not refused again", run("qgate", exq, led) is None)
+        # S7: a refused re-ask holds no unlock: the Stop hook still demands the question, once
+        def refused_reask(word):
+            run("post", dict(jp(2, table_c.replace("monthly", word)), session_id="ex", transcript_path=str(tr)), led)
+            say("text", "📖 **Explanation for the question below**\n\n| option | effect |\n|---|---|\n| Per unit | capped |")
+            run("qgate", exq, led)
+            say("text", "the user answered in Other: print it again")
+            return run("qgate", exq, led)
+        stop_ = lambda active=False: run("receipt", {"session_id": "ex", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": active, "last_assistant_message": "Which cap do you want?"}, led)
+        asks_ = lambda o: "still unasked" in ((o or {}).get("reason") or "")
+        o1 = refused_reask("daily")
+        s1, s2, s3 = stop_(), stop_(True), stop_()
+        check("S7 stop: a re-ask refused for its explanation and not asked again -> the turn end is refused once, then passes", "Refused once only" in reason(o1) and (s1 or {}).get("decision") == "block" and asks_(s1) and "exact text that refusal gave" in s1["reason"] and not asks_(s2) and not asks_(s3) and not exst().get("explain_wait"))
+        o1 = refused_reask("hourly")
+        s1 = stop_()
+        fixed = dict(exq, tool_input={"questions": [{"question": reason(o1).split("Question text:\n")[1], "options": []}]})
+        check("S7 stop: ... the demanded question then passes with no new Judge, and nothing more is demanded", asks_(s1) and run("qgate", fixed, led) is None and not exst().get("explain_wait") and not exst().get("explain_wait_told") and not asks_(stop_()))
+        o1 = refused_reask("weekly")
+        run("prompt", {"session_id": "ex", "cwd": cwd, "transcript_path": str(tr), "prompt": "leave it, do the other file"}, led)
+        ex_ = exst(); ex_["turn_ts"] = time.time() + 1; Path(state, "ex.json").write_text(json.dumps(ex_))
+        check("S7 stop: a refusal of an earlier turn is not demanded in the next one", "Refused once only" in reason(o1) and not asks_(stop_()))
+        run("post", dict(jp(2, table_c.replace("monthly", "yearly")), session_id="ex", transcript_path=str(tr)), led)
+        own = dict(exq, tool_input={"questions": [{"question": "Cap per unit or per order? option: effect. Per unit: capped. Per order: uncapped. Per day: yearly ceiling", "options": []}]})
+        check("explain: a question whose own text already says the explanation is not refused", run("qgate", own, led) is None and ok0() == 0)
+        two = [{"question": "Which cap? 📖 the full table is printed above this question"}, {"question": "Which day? 📖 the full table is printed above this question"}, {"question": "Which name?"}]
+        rt_ = _H0.explain_refusal(two, _H0.explain_inline(two, "| a | b |\n|---|---|\n| 1 | 2 |"))
+        check("explain: several questions -> the reason names every text that changes, and only those", "Question 1 text:\nWhich cap?\n\n📖 Explanation:\na · b\n1 · 2" in rt_ and "Question 2 text:\nWhich day?" in rt_ and "Question 3" not in rt_ and "printed above this" not in rt_)
         check("explain: flat text drops fences, separators, bold and code marks; the 📖 line regex spares other lines",
               H_flat("```md\n| **a** | `b` |\n|---|---|\n| 1 | 2 |\n```\n📖 **Explanation for the question below**\nkeep → this") == "a · b\n1 · 2\nkeep → this")
         out = run("post", dict(jp(2, table_ask), session_id="ex", transcript_path=str(tr)), led)
@@ -8287,7 +8484,8 @@ def main():
         say("text", "the user answered in Other: print the table again")
         run("sendmsg", {"session_id": "xa", "cwd": cwd, "transcript_path": str(tr), "tool_name": "SendMessage", "tool_input": {"to": "abofles-judge", "message": "same round, reworded"}}, led)
         out = run("qgate", xq("Cap per unit or per order (translated)? 📖 the table is above"), led)
-        check("explain gate (b): a re-ask unlocked by SendMessage without the table printed again carries it inside the box", inl(out))
+        check("explain gate (b): a re-ask unlocked by SendMessage without the table printed again is refused once with it inside the text to ask",
+              "Refused once only" in reason(out) and "Question text:\nCap per unit or per order (translated)?\n\n📖 Explanation:" in reason(out) and "Per unit · capped" in reason(out) and "is above" not in reason(out))
         run("start", {"session_id": "xc", "cwd": cwd, "transcript_path": str(tr)}, led)
         json.dump(dict(gstate("xc"), gate="auto"), open(Path(state, "xc.json"), "w"))
         run("post", dict(agent("sonnet", "medium", "abofles:abofles-judge", prompt="abofles: X / Judge · T2\nq\nLine cap: 40", resp={"status": "async_launched", "agentId": "bjx", "prompt": "p", "description": "t"}, cwd=cwd), session_id="xc", transcript_path=str(tr)), led)
@@ -9753,9 +9951,14 @@ def main():
     with tempfile.TemporaryDirectory() as led, tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as state, tempfile.TemporaryDirectory() as fbin:
         sdir = SCRIPTS
         PY = sdir / "py"
+        LPY = Path(state, "plug", "scripts", "py")  # a copy of the launcher with a probe script beside it: it runs only its own plugin's files
+        LPY.parent.mkdir(parents=True)
+        shutil.copy(PY, LPY)
+        PROBE = LPY.parent / "probe.py"
+        PROBE.write_text("import sys\nprint('ok', sys.flags.utf8_mode, *sys.argv[1:])\n")
         base = dict(os.environ, ABOFLES_LEDGER_DIR=led, ABOFLES_STATE_DIR=state, ABOFLES_USER_CLAUDE_MD=str(Path(state, "none.md")))
-        r = subprocess.run(["bash", str(PY), "-c", "import sys; print(sys.flags.utf8_mode)"], capture_output=True, text=True, env=base)
-        check("launcher: scripts/py runs Python in UTF-8 mode", r.returncode == 0 and r.stdout.strip() == "1")
+        r = subprocess.run(["bash", str(LPY), str(PROBE)], capture_output=True, text=True, env=base)
+        check("launcher: scripts/py runs Python in UTF-8 mode", r.returncode == 0 and r.stdout.strip() == "ok 1")
         # Windows-like PATH: python3 is the Store stub (exit 9009), python is real
         Path(fbin, "python3").write_text("#!/bin/sh\nexit 9009\n"); os.chmod(Path(fbin, "python3"), 0o755)
         os.symlink(sys.executable, Path(fbin, "python"))
@@ -9764,47 +9967,49 @@ def main():
             if w and not Path(fbin, tool).exists():
                 os.symlink(w, Path(fbin, tool))
         wenv = dict(base, PATH=fbin, ABOFLES_PY_PROBE="1")
-        r = subprocess.run(["bash", str(PY), "-c", "import sys; print('ok', sys.flags.utf8_mode)"], capture_output=True, text=True, env=wenv)
+        r = subprocess.run(["bash", str(LPY), str(PROBE)], capture_output=True, text=True, env=wenv)
         check("launcher: a python3 stub (exit 9009) is skipped and `python` runs", r.returncode == 0 and r.stdout.strip() == "ok 1")
         Path(fbin, "python").unlink()
-        r = subprocess.run(["bash", str(PY), "-c", "print(1)"], capture_output=True, text=True, env=wenv)
+        r = subprocess.run(["bash", str(LPY), str(PROBE)], capture_output=True, text=True, env=wenv)
         check("launcher: no Python at all -> one clear stderr line, exit 0 (hook never breaks the session)", r.returncode == 0 and "Python 3.8+ not found" in r.stderr and r.stdout == "")
         hj = json.loads((HOOK.parent / "hooks.json").read_text(encoding="utf-8"))
         cmds = [h["command"] for ev in hj["hooks"].values() for grp in ev for h in grp["hooks"] if "run.py" in h["command"]]
         check("launcher: every hook command runs bash scripts/py --hook hooks/run.py <mode>, no `||` (no double run)", len(cmds) == 19 and all(c.startswith('bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" --hook "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" ') and "||" not in c for c in cmds))
         r = subprocess.run(["bash", str(PY), "--hook", str(Path(state, "missing.py"))], capture_output=True, text=True, env=base)
         check("launcher: --hook always exits 0, even when Python fails (exit 2 would block the tool call)", r.returncode == 0)
-        r = subprocess.run(["bash", str(PY), str(Path(state, "missing.py"))], capture_output=True, text=True, env=base)
-        check("launcher: without --hook the script's own exit code passes through (commands see failures)", r.returncode == 2)
+        (LPY.parent / "five.py").write_text("import sys\nsys.exit(5)\n")
+        r = subprocess.run(["bash", str(LPY), str(LPY.parent / "five.py")], capture_output=True, text=True, env=base)
+        r2 = subprocess.run(["bash", str(LPY), "--hook", str(LPY.parent / "five.py")], capture_output=True, text=True, env=base)
+        check("launcher: without --hook the script's own exit code passes through (commands see failures); with it, 0", r.returncode == 5 and r2.returncode == 0)
         check("launcher: scripts/py has LF line endings and .gitattributes keeps them on Windows checkouts", b"\r" not in PY.read_bytes() and "plugins/abofles/scripts/py text eol=lf" in (sdir.parents[2] / ".gitattributes").read_text())
         cache = Path(state, "py-path")
         Path(fbin, "python").symlink_to(sys.executable)
-        r1 = subprocess.run(["bash", str(PY), "-c", "print(2)"], capture_output=True, text=True, env=dict(wenv, ABOFLES_PY_CACHE=str(cache)))
-        check("launcher: the probed interpreter is cached for the next call", r1.stdout.strip() == "2" and cache.read_text().strip() == "python")
+        r1 = subprocess.run(["bash", str(LPY), str(PROBE), "2"], capture_output=True, text=True, env=dict(wenv, ABOFLES_PY_CACHE=str(cache)))
+        check("launcher: the probed interpreter is cached for the next call", r1.stdout.strip() == "ok 1 2" and cache.read_text().strip() == "python")
         Path(fbin, "python").unlink()
-        r2 = subprocess.run(["bash", str(PY), "-c", "print(3)"], capture_output=True, text=True, env=dict(wenv, ABOFLES_PY_CACHE=str(cache)))
+        r2 = subprocess.run(["bash", str(LPY), str(PROBE), "3"], capture_output=True, text=True, env=dict(wenv, ABOFLES_PY_CACHE=str(cache)))
         check("launcher: a cached interpreter that disappeared is re-probed (no stale cache)", r2.returncode == 0 and "not found" in r2.stderr)
         # Windows desktop app: HOME unset or "" (USERPROFILE holds the home folder); a cache that cannot be written stays silent
         Path(fbin, "python").symlink_to(sys.executable)
         if shutil.which("mkdir") and not Path(fbin, "mkdir").exists():
             os.symlink(shutil.which("mkdir"), Path(fbin, "mkdir"))
         nohome = {k: v for k, v in wenv.items() if k not in ("HOME", "USERPROFILE", "ABOFLES_PY_CACHE")}
-        r = subprocess.run(["bash", str(PY), "-c", "print(4)"], capture_output=True, text=True, env=nohome, cwd=cwd)
-        check("launcher: no HOME, no USERPROFILE, no ABOFLES_PY_CACHE -> runs, no cache, stderr empty", r.returncode == 0 and r.stdout == "4\n" and r.stderr == "" and not Path(cwd, ".abofles").exists() and not Path("/.abofles/py-path").exists())
-        r = subprocess.run(["bash", str(PY), "-c", "print(5)"], capture_output=True, text=True, env=dict(nohome, HOME=""), cwd=cwd)
-        check("launcher: HOME=\"\" -> runs, no cache at /.abofles, stderr empty", r.returncode == 0 and r.stdout == "5\n" and r.stderr == "" and not Path(cwd, ".abofles").exists() and not Path("/.abofles/py-path").exists())
+        r = subprocess.run(["bash", str(LPY), str(PROBE), "4"], capture_output=True, text=True, env=nohome, cwd=cwd)
+        check("launcher: no HOME, no USERPROFILE, no ABOFLES_PY_CACHE -> runs, no cache, stderr empty", r.returncode == 0 and r.stdout == "ok 1 4\n" and r.stderr == "" and not Path(cwd, ".abofles").exists() and not Path("/.abofles/py-path").exists())
+        r = subprocess.run(["bash", str(LPY), str(PROBE), "5"], capture_output=True, text=True, env=dict(nohome, HOME=""), cwd=cwd)
+        check("launcher: HOME=\"\" -> runs, no cache at /.abofles, stderr empty", r.returncode == 0 and r.stdout == "ok 1 5\n" and r.stderr == "" and not Path(cwd, ".abofles").exists() and not Path("/.abofles/py-path").exists())
         with tempfile.TemporaryDirectory() as prof:
-            r = subprocess.run(["bash", str(PY), "-c", "print(6)"], capture_output=True, text=True, env=dict(nohome, USERPROFILE=prof))
+            r = subprocess.run(["bash", str(LPY), str(PROBE), "6"], capture_output=True, text=True, env=dict(nohome, USERPROFILE=prof))
             pp = Path(prof, ".abofles", "py-path")
-            check("launcher: USERPROFILE stands in for HOME: the probe is cached in <USERPROFILE>/.abofles/py-path", r.returncode == 0 and r.stdout == "6\n" and pp.is_file() and pp.read_text().strip() == "python")
+            check("launcher: USERPROFILE stands in for HOME: the probe is cached in <USERPROFILE>/.abofles/py-path", r.returncode == 0 and r.stdout == "ok 1 6\n" and pp.is_file() and pp.read_text().strip() == "python")
         with tempfile.TemporaryDirectory() as prof:
-            r = subprocess.run(["bash", str(PY), "-c", "print(8)"], capture_output=True, text=True, env=dict(nohome, USERPROFILE=prof.replace("/", "\\")), cwd=cwd)
+            r = subprocess.run(["bash", str(LPY), str(PROBE), "8"], capture_output=True, text=True, env=dict(nohome, USERPROFILE=prof.replace("/", "\\")), cwd=cwd)
             pp = Path(prof, ".abofles", "py-path")
-            check("launcher: USERPROFILE with backslashes, HOME unset -> the cache goes under its / form", r.returncode == 0 and r.stdout == "8\n" and r.stderr == "" and pp.is_file() and pp.read_text().strip() == "python" and not any("\\" in f.name for f in Path(cwd).iterdir()))
+            check("launcher: USERPROFILE with backslashes, HOME unset -> the cache goes under its / form", r.returncode == 0 and r.stdout == "ok 1 8\n" and r.stderr == "" and pp.is_file() and pp.read_text().strip() == "python" and not any("\\" in f.name for f in Path(cwd).iterdir()))
         blocker = Path(state, "a-file")
         blocker.write_text("x")
-        r = subprocess.run(["bash", str(PY), "-c", "print(7)"], capture_output=True, text=True, env=dict(wenv, ABOFLES_PY_CACHE=str(blocker / "sub" / "py-path")))
-        check("launcher: a cache path under a regular file -> runs, the failed write says nothing on stderr", r.returncode == 0 and r.stdout == "7\n" and r.stderr == "")
+        r = subprocess.run(["bash", str(LPY), str(PROBE), "7"], capture_output=True, text=True, env=dict(wenv, ABOFLES_PY_CACHE=str(blocker / "sub" / "py-path")))
+        check("launcher: a cache path under a regular file -> runs, the failed write says nothing on stderr", r.returncode == 0 and r.stdout == "ok 1 7\n" and r.stderr == "")
         Path(fbin, "python").unlink()
         # every plugin .py file (and these tests) compiles with escape-sequence warnings as errors (SyntaxWarning 3.12+, DeprecationWarning before)
         import warnings as _wn
@@ -9834,8 +10039,7 @@ def main():
         check("launcher: the real hooks.json command line runs SessionStart", r.returncode == 0 and "topic lookup = bash" in r.stdout and "scripts/py" in r.stdout)
         cm = "".join(p.read_text() for p in (sdir.parent / "commands").glob("*.md"))
         docs = "".join(p.read_text() for p in [sdir.parent / "skills/abofles/SKILL.md", *(sdir.parent / "skills/abofles/references").glob("*.md")])
-        check("launcher: no slash command or skill text tells the model to run python3 directly", "python3 \"${CLAUDE_PLUGIN_ROOT}" not in cm and "Bash(python3" not in cm and 'python3 "<plugin' not in docs and 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)' in cm)
-        check("launcher: no slash command pre-approves every bash command, only the plugin's own launcher", "Bash(bash *)" not in cm and "Bash(*)" not in cm)
+        check("launcher: no slash command or skill text tells the model to run python3 directly", "python3 \"${CLAUDE_PLUGIN_ROOT}" not in cm and "Bash(python3" not in cm and 'python3 "<plugin' not in docs)
         import importlib.util as _iul
         _hl = _iul.spec_from_file_location("abofles_hook_l", str(HOOK)); HL = _iul.module_from_spec(_hl); _hl.loader.exec_module(HL)
         check("launcher: printed commands use scripts/py with forward slashes", HL.shell_cmd("memo.py").startswith('bash "') and "/scripts/py\" \"" in HL.shell_cmd("memo.py") and "\\" not in HL.shell_cmd("memo.py"))
@@ -11145,6 +11349,7 @@ def main():
         audit_tests(check)
         now_property_tests(check)
         main_spend_tests(check)
+        permission_tests(check)
 
     print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
     sys.exit(1 if fails else 0)

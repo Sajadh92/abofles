@@ -1,12 +1,12 @@
 ---
 description: "Where was I? Print the resume block from the work memo (now · next · needs you · last receipts) without re-reading anything; --resolve <#id> <note> ticks an item (the note is required: the evidence), --note <text> records something settled in chat"
 argument-hint: "[--scope session|project|all] [--default <scope>] [--move <folder>] [--repair [--dry-run] [--all] [--root <folder>]] [--all | --main] [--resolve <#id> <note>] [--reopen <#id>] [--note <text>]"
-allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/memo.py" show *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/memo.py" scope)
 ---
 
 Arguments: $ARGUMENTS
 
-Append `--session "${CLAUDE_SESSION_ID}"` to every `memo.py` call below (it picks this session's state when several are open; a `--session` the user typed comes first and wins; the script ignores a trailing `--session ""`).
+Append `--session "${CLAUDE_SESSION_ID}"` to every `memo.py` call below (it picks this session's state when several are open; a `--session` the user typed comes first and wins; the script ignores a trailing `--session ""`), except the `--default` ones. Only `show` and a bare `scope` are approved in advance: they read (`show` also notes, in the plugin's own state folder, which numbers it printed); a call that writes asks the user as usual.
 
 - No arguments: run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/memo.py" show --session "${CLAUDE_SESSION_ID}"` and print its output **verbatim** as the whole reply. Do not re-read the transcript, the ledger or any file to "improve" it — the point of the memo is that this costs nothing.
 - `--scope session|project|all`: run `… memo.py show --scope <value> --session "${CLAUDE_SESSION_ID}"` and print it verbatim. `session` = this session's file and its own Needs-you items only; `project` (the default) = every session of this project; `all` = this project, then one `elsewhere` line per other project that has a memo. A session with nothing of its own yet sees the other sessions as one hint line by default; `--scope project` shows them in full.

@@ -2,6 +2,7 @@
 """Abo Fles guide: what to do next, from the ledger, the memo, the state and the context size.
 
     guide.py          one line (the same the receipt and the resume block carry)
+    guide.py show …   the same line or list, and writes nothing (without `show` the one line is also stored for the pane)
     guide.py --all    every item of the ladder, one per line
     guide.py --check-all   one instruction that works through every open item (2+ items), numbered, each with its own Use text
     guide.py --scope session|project|all   open items of this session only / of this project (default) / other projects counted too
@@ -34,6 +35,9 @@ def scope_arg(argv):
 def main():
     if sys.argv[-2:] == ["--session", ""]:  # a command whose ${CLAUDE_SESSION_ID} expanded to nothing
         del sys.argv[-2:]
+    only_read = sys.argv[1:2] == ["show"]
+    if only_read:
+        del sys.argv[1]
     sess = session_arg(sys.argv)
     scope = scope_arg(sys.argv)
     sp = newest_state_path(os.getcwd(), sess)
@@ -53,6 +57,9 @@ def main():
     if "--all" in sys.argv or scope:
         for e, t in guide_items(root, st, sid, scope=scope):
             print(f"{e} {t}")
+        return
+    if only_read:
+        print(refresh_guide(root, st, sid) or "abofles: guide is off")  # in memory only: the hooks store it at every prompt and Stop
         return
     with state_lock(sid):
         st = load_state(sid)

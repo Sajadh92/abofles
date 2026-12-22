@@ -1,9 +1,5 @@
-import type { EngineInterface } from 'claude-code'
 import type { CloseLine, PaneClose, Plan } from '../types'
-import { closeCard } from './html'
 import type { CloseRowIn, Fact, Tone } from './html'
-import { GLYPH, buttonRow, fillPrompt, glyph, paneW, pic } from './shared'
-import type { Look, Ui } from './shared'
 
 // The close check on Home. The script's stored verdict is the only verdict: the card draws it from state and never from a chat
 // sentence. Unfinished task steps join it as ⚠ lines only, never ⛔: the Tasks card can lag behind the app's own list.
@@ -11,7 +7,6 @@ import type { Look, Ui } from './shared'
 export const CLOSE_CMD = '/abofles:close'
 const ROWS = 6 // lines drawn on Home; the rest are counted
 const FIX_BUTTONS = 2 // a fill button for the first open lines that carry a fix
-
 
 // What a fix button fills: a question about the line, never an order in the owner's voice. A git line (or any line whose fix names a git
 // command) asks for the owner's own words and sends no git command at all: the work goes through the abofles-git agent (Git guard).
@@ -115,45 +110,7 @@ export function closeFact(c: PaneClose | null): Fact | null {
 export const closeAlt = (v: CloseView): string[] => ['Ready to archive?', v.word, ...v.notes.map(n => n.text), ...v.rows.flatMap(r => [r.text, [r.word, r.sub].filter(Boolean).join(' · ')]), ...(v.more ? [v.more] : [])]
 
 // A fix button's label: the source, numbered when two buttons share it.
-const fixLabel = (l: CloseLine, all: CloseLine[]): string => {
+export const fixLabel = (l: CloseLine, all: CloseLine[]): string => {
   const same = all.filter(x => x.src === l.src)
   return same.length > 1 ? `Fix ${l.src || 'line'} ${same.indexOf(l) + 1}` : `Fix ${l.src || 'line'}`
-}
-
-export function closeHomeCard($: EngineInterface, ui: Ui, look: Look, v: CloseView | null, openDetails: (() => Promise<void>) | null = null) {
-  if (!v) return null
-  const { Box, Button } = ui
-  return (
-    <Box flexDirection="column" rowGap="sm">
-      {pic(ui, look, closeCard({ paneW: paneW(look), word: v.word, tone: v.tone, notes: v.notes, rows: v.rows, more: v.more }), closeAlt(v))}
-      {buttonRow(ui, [
-        <Button key="close-run" label={glyph(look, GLYPH.recheck, 'Run close check')} variant={v.blockers > 0 ? 'secondary' : 'primary'} onPress={() => fillPrompt($, null, CLOSE_CMD)} />,
-        ...v.fixes.map((l, n) => <Button key={`close-fix:${l.id}`} label={glyph(look, GLYPH.use, fixLabel(l, v.fixes))} variant={n === 0 && v.blockers > 0 ? 'primary' : 'secondary'} onPress={() => fillPrompt($, null, closeFill(l))} />),
-        openDetails && (v.more || v.lines > 0) ? <Button key="detail:close" label={glyph(look, GLYPH.detail, 'Full details')} variant="secondary" onPress={openDetails} /> : null,
-      ])}
-    </Box>
-  )
-}
-
-// The terminal has no Home: a folding card with the same words, while a check is stored.
-export function closeTerminal($: EngineInterface, ui: Ui, v: CloseView | null) {
-  if (!v) return null
-  const { Box, Button, Text } = ui
-  return (
-    <Box flexDirection="column" rowGap={1}>
-      <Text>{`Ready to archive? ${v.word}`}</Text>
-      {v.notes.map((n, i) => <Text key={`cn${i}`} dimColor>{n.text}</Text>)}
-      {v.rows.map((r, i) => (
-        <Box key={`cr${i}`} flexDirection="column">
-          <Text>{`${r.word} · ${r.text}`}</Text>
-          {r.sub ? <Text dimColor>{r.sub}</Text> : null}
-        </Box>
-      ))}
-      {v.more ? <Text dimColor>{v.more.replace(' on Full details', `: run ${CLOSE_CMD}`)}</Text> : null}
-      {buttonRow(ui, [
-        <Button key="close-run" label="Run close check" variant="secondary" onPress={() => fillPrompt($, null, CLOSE_CMD)} />,
-        ...v.fixes.map(l => <Button key={`close-fix:${l.id}`} label={fixLabel(l, v.fixes)} variant="secondary" onPress={() => fillPrompt($, null, closeFill(l))} />),
-      ])}
-    </Box>
-  )
 }

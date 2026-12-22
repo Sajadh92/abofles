@@ -1,14 +1,16 @@
 ---
 description: "Session summary from the ledger: agents per model as bars, confidence, and the open follow-ups (partial, blocked, low, ATTENTION, FAIL); --resolve <id> --trace <evidence> closes one"
 argument-hint: "[--all] [--resolve <agent id> --trace <evidence>] [--unresolve <agent id>] [--session <sid>] [--trace <text>]"
-allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" *)
+allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/status.py" show *)
 ---
 
 Run the status script and show its output to the user unchanged, inside a code block:
 
 ```
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/status.py" $ARGUMENTS --baseline <your current main-session model> --session "${CLAUDE_SESSION_ID}"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" "${CLAUDE_PLUGIN_ROOT}/scripts/status.py" show $ARGUMENTS --baseline <your current main-session model> --session "${CLAUDE_SESSION_ID}"
 ```
+
+With `--resolve` or `--unresolve` in the arguments leave the word `show` out: `show` only reads, and that call asks the user as usual.
 
 Use the alias of the model you are running on (`haiku`, `sonnet`, `opus`, `fable`). The script reads the session's effort from the state the hooks keep; add `·<effort>` only when the user stated a different one.
 

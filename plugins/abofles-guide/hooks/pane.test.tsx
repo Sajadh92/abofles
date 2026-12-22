@@ -2,7 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import { adoptMirror, applyPlan, planBlock, planState } from './tasks'
 import type { PlanStatus } from '../types'
 import type { OpEventResult } from 'claude-code'
-import { checkRelease, newer, releasesOf, updatePrompt, versionView } from './version'
+import { checkRelease } from './register'
+import { GUIDE_VERSION, newer, releasesOf, updatePrompt, versionView } from './version'
 
 import { clearTitle, fmtCost, fmtWhen, fmtTokens, headParts, modelName, receiptOf, spendOf } from './pane'
 import { spendCard } from './html'
@@ -1808,7 +1809,7 @@ test('desktop: a nav bar of icons shows one page at a time: each page its header
   const page = (await ui.findAll({ type: 'Svg' })).map((x: any) => String(x.props.alt))
   expect(page.some(a => a.startsWith('History'))).toBe(true)
   expect(page.some(a => a.startsWith('At a glance'))).toBe(false) // one page at a time
-  const moved = (await ui.findAll({ type: 'Svg' })).filter((x: any) => x.props.width !== 36 && !String(x.props.alt).startsWith('Abo Fles'))
+  const moved = (await ui.findAll({ type: 'Svg' })).filter((x: any) => x.props.width !== 36 && !/^(Abo Fles|guide )/.test(String(x.props.alt))) // `guide `: the version line
   expect(moved.every((x: any) => /class="root enter"/.test(x.props.source))).toBe(true) // the page's cards slide in; the nav bar and the brand footer stay still
   // the brand footer closes every page: the mascot inlined, the English and Arabic name, no card around it, drawn still
   const foot = (await ui.findAll({ type: 'Svg' })).filter((x: any) => String(x.props.alt) === 'Abo Fles · ابو فليس')
@@ -2943,10 +2944,22 @@ test('Home shows the Version card with Reload when a newer abofles is installed,
   await harness($, on, { guide: guideOf([item()]), pane: panePayload({ version: { running: { abofles: '2.10.0' }, installed: { abofles: '2.10.1' }, market: 'sajadh92', check: 'off' } }) })
   const home = await mountDesk($, 'home')
   const lines = await altLines(home)
-  for (const t of ['Version', 'Reload', 'Abo Fles 2.10.1 is installed', 'Abo Fles 2.10.0 · reload to update']) expect([t, lines.includes(t)]).toEqual([t, true])
+  for (const t of ['Version', 'Reload', 'Abo Fles 2.10.1 is installed', `Abo Fles 2.10.0 · guide ${GUIDE_VERSION} · reload to update`]) expect([t, lines.includes(t)]).toEqual([t, true])
   expect(await has(home, 'version:reload')).toBe(true)
   expect(await has(home, 'version:update')).toBe(false)
   await home.unmount()
+})
+
+test('the guide version is the loaded module\'s own: a newer installed guide says Reload, the same one is up to date, and no plugin.json is read', async ($, on) => {
+  workOn(on, { value: [] })
+  const w = await harness($, on, { guide: guideOf([item()]), pane: panePayload({ version: { running: { abofles: '2.10.0' }, installed: { abofles: '2.10.0', 'abofles-guide': '99.0.0' }, market: 'sajadh92', check: 'off' } }) })
+  const home = await mountDesk($, 'home')
+  const lines = await altLines(home)
+  for (const t of ['Reload', 'guide 99.0.0 is installed', `Abo Fles 2.10.0 · guide ${GUIDE_VERSION} · reload to update`]) expect([t, lines.includes(t)]).toEqual([t, true])
+  await home.unmount()
+  const same = panePayload({ version: { running: { abofles: '2.10.0' }, installed: { abofles: '2.10.0', 'abofles-guide': GUIDE_VERSION }, market: 'sajadh92', check: 'off' } })
+  expect(versionView(same as any, GUIDE_VERSION, null)).toMatchObject({ kind: 'ok', line: `Abo Fles 2.10.0 · guide ${GUIDE_VERSION} · up to date` })
+  expect(w.reads.some((p: string) => p.endsWith('plugin.json'))).toBe(false)
 })
 
 test('an open task list adds its step to Home Now and Next; the footer names abofles from the installed version when the hooks gave none yet', async ($, on) => {

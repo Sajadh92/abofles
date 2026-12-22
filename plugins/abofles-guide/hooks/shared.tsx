@@ -1,165 +1,16 @@
-import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { CloseLine, CloseState, Guide, GuideItem, Pane, PaneCheckup, PaneClose, PaneDecision, PaneDecisions, PaneHealth, PaneLive, PaneMain, PaneModel, PaneOverrideKey, PaneOverrides, PanePlaces, PaneResume, PaneRow, PaneSpawns, PaneTotals, PaneVersion, Plan, PlanStatus } from '../types'
-import { ICONS, emptyCard, headerBlock, headerWidth, paneWidth, svgOf, textOf, tileSvg } from './html'
+import { ICONS, emptyCard, headerBlock, headerWidth, paneWidth, svgOf, textOf } from './html'
 import type { Block, IconName, Tone } from './html'
 
-// What the band (register.tsx) and the pane (pane.tsx) share: the state atoms, the cleaning of the state file's
-// `guide` and `pane`, the refresh, and the guide's actions and buttons, so both places run the same code.
-const guide = atom({ plugin: 'abofles-guide', key: 'guide' } as const, null)
-// What Hide compares: the ids of the shown items (+ the memo mark when the memo is due), see hideKeyOf.
-const hiddenKey = atom({ plugin: 'abofles-guide', key: 'hiddenKey' } as const, null)
-
-// The `ts` of the last_resolved row the person hid: that row stays down, a newer resolve (other ts) draws again.
-const dismissedTs = atom({ plugin: 'abofles-guide', key: 'dismissedTs' } as const, null)
-// Set while Undo runs its command (up to 30 s): the button is gone, a second press is ignored.
-const running = atom({ plugin: 'abofles-guide', key: 'running' } as const, false)
-// The ids of the red items already toasted: a toast fires only for a red id not in it (kept across reloads).
-const toasted = atom({ plugin: 'abofles-guide', key: 'toasted' } as const, [] as string[])
-// The size `session.compact` resolved with; null before a compact is done or when the engine recorded none.
-const compactedTo = atom({ plugin: 'abofles-guide', key: 'compactedTo' } as const, null as number | null)
-
-// The pane payload of the state file (null: older hooks, or none yet), see cleanPane.
-const pane = atom({ plugin: 'abofles-guide', key: 'pane' } as const, null)
-// true after the person or a command opened the pane, false after it was closed; null while undecided. Also kept in $.store.
-const paneOpen = atom({ plugin: 'abofles-guide', key: 'paneOpen' } as const, null)
-// true once this session tried the unasked open: it is tried once.
-const paneAuto = atom({ plugin: 'abofles-guide', key: 'paneAuto' } as const, false)
-// The overrides editor's unsaved values by override key ('' = back to the default), plus its own entries: '@scope' (project | user),
-// '@raw' (the lines of the complex forms as typed) and '@custom:<key>' (the custom value input of Agents / Receipt is open).
-const paneDraft = atom({ plugin: 'abofles-guide', key: 'paneDraft' } as const, {} as Record<string, string>)
-// true while the editor's Save runs its command (up to 30 s): a second press is ignored.
-const paneSaving = atom({ plugin: 'abofles-guide', key: 'paneSaving' } as const, false)
-// Which page the pane shows: the cards, or the overrides editor ('overrides').
-const paneView = atom({ plugin: 'abofles-guide', key: 'paneView' } as const, 'main' as 'main' | 'overrides' | 'detail')
-// which card the detail page shows (see PluginState)
-const paneDetail = atom({ plugin: 'abofles-guide', key: 'paneDetail' } as const, null as string | null)
-// the desktop's page (the nav bar's tab), and when the person last moved (its cards slide in for a moment)
-const paneTab = atom({ plugin: 'abofles-guide', key: 'paneTab' } as const, 'home')
-const paneNavTs = atom({ plugin: 'abofles-guide', key: 'paneNavTs' } as const, 0)
-// Open (true) or folded (false) by id: a card ('guide'), an editor group ('g:Agents'), a long list ('more:needs'). Kept in $.store too.
-const paneFolds = atom({ plugin: 'abofles-guide', key: 'paneFolds' } as const, {} as Record<string, boolean>)
-
-// The atoms are read here alone: the state library's scan wants the reference and its read in one file.
-export function getGuide($: EngineInterface) {
-  return read($, guide)
-}
-export function getHiddenKey($: EngineInterface) {
-  return read($, hiddenKey)
-}
-export function getDismissedTs($: EngineInterface) {
-  return read($, dismissedTs)
-}
-export function getRunning($: EngineInterface) {
-  return read($, running)
-}
-export function getPane($: EngineInterface) {
-  return read($, pane)
-}
-export function getPaneOpen($: EngineInterface) {
-  return read($, paneOpen)
-}
-// The overrides editor's unsaved values: read, and change by a function of the current ones.
-export function getPaneDraft($: EngineInterface) {
-  return read($, paneDraft)
-}
-export function updatePaneDraft($: EngineInterface, fn: (cur: Record<string, string>) => Record<string, string>) {
-  return update($, paneDraft, cur => fn(cur ?? {}))
-}
-
-export function getPaneSaving($: EngineInterface) {
-  return read($, paneSaving)
-}
-
-export async function getPaneView($: EngineInterface): Promise<'main' | 'overrides' | 'detail'> {
-  const v = await read($, paneView)
-  return v === 'overrides' || v === 'detail' ? v : 'main'
-}
-export function setPaneView($: EngineInterface, view: 'main' | 'overrides' | 'detail') {
-  return update($, paneView, () => view)
-}
-export async function getPaneDetail($: EngineInterface): Promise<string | null> {
-  const v = await read($, paneDetail)
-  return typeof v === 'string' ? v : null
-}
-export async function getPaneTab($: EngineInterface): Promise<string> {
-  const v = await read($, paneTab)
-  return typeof v === 'string' && v ? v : 'home'
-}
-export async function getPaneNavTs($: EngineInterface): Promise<number> {
-  const v = await read($, paneNavTs)
-  return typeof v === 'number' ? v : 0
-}
-// Moves the desktop pane to a page of its nav bar: the cards there slide in, and the page starts at its top.
-export async function goTab($: EngineInterface, tab: string) {
-  const at = await $.clock.now()
-  await update($, paneNavTs, () => at)
-  await update($, paneTab, () => tab)
-  await setPaneView($, 'main')
-  try {
-    await $.ui.scroll({ in: PANE_ID, to: 'start' })
-  } catch {
-    // a surface or a test without scrolling
-  }
-}
-
-// Opens the detail page of one card (`id`: 'guide', 'resume', 'spawns', 'decisions', 'receipt:<n>'); its Back returns to the cards.
-export async function openDetail($: EngineInterface, id: string) {
-  await update($, paneDetail, () => id)
-  await setPaneView($, 'detail')
-  try {
-    await $.ui.scroll({ in: PANE_ID, to: 'start' }) // the button sat low in the pane: the page starts at its top
-  } catch {
-    // a surface or a test without scrolling: the page still opens
-  }
-}
+// What the band and the pane share and that needs no engine: the cleaning of the state file's `guide` and `pane`, the guide's texts
+// and the pieces both draw with. The state atoms, the refresh, and the guide's actions and buttons use `$`, so they live in register.tsx.
 
 export type Folds = Record<string, boolean>
 
-export async function getFolds($: EngineInterface): Promise<Folds> {
-  return (await read($, paneFolds)) ?? {}
-}
-
 // Is the card, group or list `id` open? Absent from the map: its default.
 export const isOpen = (folds: Folds, id: string, def = true): boolean => (typeof folds[id] === 'boolean' ? folds[id] : def)
-
-// Opens or folds one id, in the atom (the pane redraws) and in $.store (the next session finds it the same).
-export async function setFold($: EngineInterface, id: string, open: boolean) {
-  let next: Folds = {}
-  await update($, paneFolds, cur => (next = { ...(cur ?? {}), [id]: open }))
-  try {
-    await $.store.set('paneFolds', next)
-  } catch {
-    // no store: the session's atom is enough
-  }
-}
-
-// What an earlier session kept (booleans by id), loaded into the atom at the session start.
-export async function loadFolds($: EngineInterface) {
-  let stored: unknown
-  try {
-    stored = await $.store.get('paneFolds')
-  } catch {
-    stored = undefined
-  }
-  const folds: Folds = {}
-  if (isObj(stored)) for (const [k, v] of Object.entries(stored)) if (typeof v === 'boolean') folds[k] = v
-  await update($, paneFolds, () => folds)
-}
-
-// Takes the editor's "saving" flag; false when a Save already holds it. releaseSave gives it back.
-export async function claimSave($: EngineInterface): Promise<boolean> {
-  let was = false
-  await update($, paneSaving, cur => {
-    was = cur === true
-    return true
-  })
-  return !was
-}
-export function releaseSave($: EngineInterface) {
-  return update($, paneSaving, () => false)
-}
 
 export const PANE_ID = 'abofles'
 export const PANE_TITLE = 'Abo Fles'
@@ -187,32 +38,6 @@ export const caretOf = (open: boolean): string => (open ? CARET_OPEN : CARET_FOL
 // The gap in px between an icon and the Text after it: carried by the icon's own width, so the Box needs no column gap.
 // A Button after an icon needs none: the surface pads a Button by itself.
 const ICON_GAP = 4
-
-// A section in the look of the desktop app's own side panels (Context, Changes, Environment): flat, no box. The header row: a
-// 16 px line icon in the section's accent (desktop only), the title, and the small grey caret (▾ open, ▸ folded) — the title and the
-// caret are two plain Buttons that both fold the section (a desktop draws a Button's label alone, in one colour, so the caret is a
-// Button of its own to be grey) — and at the right a short summary, a Text: grey, or in `tone` (a theme key) where it carries
-// meaning. The body sits under the header only while the section is open. `id` names the fold (see isOpen). The pane draws a rule
-// between sections.
-export function card($: EngineInterface, ui: Ui, c: { id: string; title: string; summary?: string | null; tone?: string; folds: Folds; def?: boolean; icon?: IconName; neutral?: boolean; look?: Look }, body: JSX.Element | (JSX.Element | null)[]) {
-  const { Box, Button, Text } = ui
-  const open = isOpen(c.folds, c.id, c.def ?? true)
-  const toggle = () => setFold($, c.id, !open)
-  const mark = c.icon && c.look ? icon(ui, c.look, c.icon, c.neutral ? GREY : ACCENT[c.icon] ?? GREY, 16, `${c.title} icon`) : null
-  return (
-    <Box flexDirection="column">
-      <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1} paddingY="md">
-        <Box flexDirection="row" alignItems="center" columnGap={c.look?.svg === false ? 1 : 0} flexShrink={1}>
-          {mark}
-          <Button key={`fold:${c.id}`} label={c.title} plain onPress={toggle} />
-          <Button key={`fold-caret:${c.id}`} label={caretOf(open)} plain dimColor onPress={toggle} />
-        </Box>
-        {c.summary ? c.tone ? <Text color={c.tone} tabular>{c.summary}</Text> : <Text dimColor tabular>{c.summary}</Text> : null}
-      </Box>
-      {open ? <Box flexDirection="column" rowGap={1} paddingBottom="md">{body}</Box> : null}
-    </Box>
-  )
-}
 
 // Sections with a thin rule between each (not above the first, not below the last), as the app's panel divides its own.
 export function sections(ui: Ui, look: Look, items: (JSX.Element | null)[]) {
@@ -366,7 +191,7 @@ export function emptyLine(ui: Ui, look: Look, text: string, name: IconName = 'ch
 
 // Where a long text is cut: about `room` code points, never between a letter and its combining mark, back to the last space when
 // that is past the middle, trailing punctuation dropped, and "…" added.
-function cutAt(chars: string[], room: number): string {
+export function cutAt(chars: string[], room: number): string {
   let cut = Math.max(8, room)
   while (cut < chars.length && /\p{M}/u.test(chars[cut]!)) cut++ // never between a letter and its combining mark
   let head = chars.slice(0, cut).join('')
@@ -376,45 +201,17 @@ function cutAt(chars: string[], room: number): string {
 }
 
 // The room the "Read more" link takes at the end of the last row, in cells.
-const LINK_ROOM = 11
+export const LINK_ROOM = 11
 
-type TextLook = { dim?: boolean; caption?: boolean; weight?: 'regular' | 'medium' | 'semibold' | 'bold' }
+export type TextLook = { dim?: boolean; caption?: boolean; weight?: 'regular' | 'medium' | 'semibold' | 'bold' }
 
 // A text in one of the pane's styles (dim, caption, weight); `clip` cuts it at the edge with an ellipsis instead of wrapping.
-function styled(ui: Ui, t: string, o: TextLook, clip = false) {
+export function styled(ui: Ui, t: string, o: TextLook, clip = false) {
   const { Text } = ui
   return (
     <Text size={o.caption ? 'caption' : undefined} dimColor={o.dim ? true : undefined} weight={o.weight} wrap={clip ? 'truncate-end' : undefined}>
       {t}
     </Text>
-  )
-}
-
-// A description as the app's lists show one. It fits in `lines` rows of the card (`look.width` cells less `indent`, with 20% to
-// spare): shown whole, wrapping. Longer: the text fills the row and a small grey "Read more" link — a Button of its own, never the
-// text — sits at the row's right end; pressed, the full text with "Show less" there. One row is cut by the surface itself at the
-// row's real width (truncate-end, the whole text given), so the text uses every bit of room the pane has at any width; more rows
-// cannot be clipped by a surface, so their text is cut at a word with "…" to about that many rows. The text keeps its style (dim,
-// caption, weight) and stays plain text. The state is the fold `more:<id>`, kept with the other folds; `id` must be stable per text.
-export function longText($: EngineInterface, ui: Ui, look: Look, folds: Folds, id: string, text: string, o: TextLook & { indent?: number; lines?: number } = {}) {
-  const { Box, Button } = ui
-  const chars = Array.from(text)
-  const lines = Math.max(1, o.lines ?? 1)
-  const avail = Math.max(16, look.width - (o.indent ?? 0))
-  if (chars.length <= Math.ceil(avail * lines * 1.2)) return styled(ui, text, o) // at most ~20% over: a cut would save almost nothing
-  const key = `more:${id}`
-  const open = isOpen(folds, key, false)
-  // cells are the surface's code-font advance; a proportional face fits about a tenth more per row
-  const shown = open || lines === 1 ? text : cutAt(chars, Math.floor(avail * lines * 1.1) - LINK_ROOM)
-  return (
-    <Box flexDirection="row" alignItems="flex-end" columnGap={1}>
-      <Box flexGrow={1} flexShrink={1} minWidth={0}>
-        {styled(ui, shown, o, !open && lines === 1)}
-      </Box>
-      <Box flexShrink={0}>
-        <Button key={key} label={open ? 'Show less' : 'Read more'} plain dimColor onPress={() => setFold($, key, !open)} />
-      </Box>
-    </Box>
   )
 }
 
@@ -476,26 +273,6 @@ export function bar(ui: Ui, look: Look, parts: { pct: number; color: string }[],
   )
 }
 
-// The "Show all N" / "Show fewer" button of a list longer than `limit` (id `more:<id>`, folded by default), or null.
-// Items of other sessions and projects stay out of the way until asked for: this button shows them, or hides them again (a view choice, nothing is saved).
-export function othersToggle($: EngineInterface, ui: Ui, folds: Folds, id: string, n: number, look?: Look) {
-  const { Button } = ui
-  const open = isOpen(folds, `others:${id}`, false)
-  const label = open ? 'Hide others' : `Show others (${n})`
-  if (look && hasSvg(ui, look)) return <Button key={`others:${id}`} label={glyph(look, open ? GLYPH.less : GLYPH.more, label)} variant="secondary" onPress={() => setFold($, `others:${id}`, !open)} />
-  return <Button key={`others:${id}`} label={label} plain dimColor onPress={() => setFold($, `others:${id}`, !open)} />
-}
-
-// `have`: the rows the pane holds, when it holds fewer than `total` (the history keeps only the newest): the button names what it shows.
-export function moreButton($: EngineInterface, ui: Ui, folds: Folds, id: string, total: number, limit: number, look?: Look, have = total) {
-  const { Button } = ui
-  if (Math.min(total, have) <= limit) return null
-  const all = isOpen(folds, `more:${id}`, false)
-  const label = all ? 'Show fewer' : have < total ? `Show last ${have} of ${total}` : `Show all ${total}`
-  if (look && hasSvg(ui, look)) return <Button key={`more:${id}`} label={glyph(look, all ? GLYPH.less : GLYPH.more, label)} variant="secondary" onPress={() => setFold($, `more:${id}`, !all)} />
-  return <Button key={`more:${id}`} label={label} plain dimColor onPress={() => setFold($, `more:${id}`, !all)} />
-}
-
 // ---- the desktop's HTML sections (html.ts): a header strip, cards, and native buttons right under the card they act on
 
 // Whether this surface draws the HTML sections: it draws SVG (every one but the terminal).
@@ -542,31 +319,13 @@ export const NAV: readonly { id: string; icon: IconName; tone: Tone; label: stri
 // ways, its label one figure space (blank, never collapsed; wider labels are cut with "…"): with the button's own padding and
 // line it is about the 36 px tile, which is drawn 2 px low to sit on the button's centre — the press lands on the icon and the
 // desktop's ghost fill matches the tile under the pointer. The shown page's Button is the one not dimmed.
-const BLANK = '\u2007'
+export const BLANK = '\u2007'
 // Always one row: a full bar holds the row's two edges, the cards' own edges, with the free space between the tiles; a few tiles sit together in the middle.
 // A pane too narrow for full tiles gets smaller ones rather than a second row.
-const NAV_TILE = 36
-const NAV_MIN = 24
-const NAV_CELL = 9 // px per unit of a Box's width: a 36 px tile fills 4
-const NAV_SPREAD = 5
-export function navBar($: EngineInterface, ui: Ui, look: Look, tab: string, tabs: string[], busy = 0) {
-  const { Box, Button, Svg } = ui as SvgUi
-  const shown = NAV.filter(n => tabs.includes(n.id))
-  const size = Math.max(NAV_MIN, Math.min(NAV_TILE, Math.floor(paneW(look) / Math.max(1, shown.length))))
-  const spread = shown.length >= NAV_SPREAD
-  return (
-    <Box key="navbar" flexDirection="row" flexWrap="nowrap" justifyContent={spread ? 'space-between' : 'center'} alignItems="center" {...(spread ? {} : { gap: 'xs' as const })}>
-      {shown.map(n => (
-        <Box key={`navitem:${n.id}`} position="relative" width={size / NAV_CELL} height={2} alignItems="center" justifyContent="center">
-          <Svg source={tileSvg(n.icon, n.tone, size, n.id === tab, 2, n.id === 'running' && busy > 0)} alt={[n.label, n.id === 'running' && busy > 0 ? `${busy} running` : '', n.id === tab ? 'shown' : ''].filter(Boolean).join(', ')} width={size} />
-          <Box position="absolute" top={0} left={0} right={0} bottom={0} alignItems="center" justifyContent="center">
-            <Button key={`nav:${n.id}`} label={BLANK} plain dimColor={n.id !== tab} onPress={() => goTab($, n.id)} />
-          </Box>
-        </Box>
-      ))}
-    </Box>
-  )
-}
+export const NAV_TILE = 36
+export const NAV_MIN = 24
+export const NAV_CELL = 9 // px per unit of a Box's width: a 36 px tile fills 4
+export const NAV_SPREAD = 5
 
 // A section on the desktop: its header strip (the icon on a tile in `tone`, the title, the summary at the right in `summaryTone`
 // when it carries meaning) and its body, the cards and their buttons. Sections do not fold here: everything is in view.
@@ -817,7 +576,7 @@ function cleanOverrideKey(v: unknown): PaneOverrideKey | null {
   return { key: v.key, kind: strOr(v.kind, 'text'), options: strsOf(v.options), value, source, default: strOr(v.default, ''), project: own('project'), user: own('user'), ...(v.invalid === true ? { invalid: true } : {}) }
 }
 
-function cleanOverrides(raw: unknown): PaneOverrides | null {
+export function cleanOverrides(raw: unknown): PaneOverrides | null {
   if (!isObj(raw)) return null
   const f = isObj(raw.files) ? raw.files : {}
   const keys = Array.isArray(raw.keys) ? raw.keys.map(cleanOverrideKey).filter((k): k is PaneOverrideKey => k !== null) : []
@@ -883,229 +642,23 @@ export function cleanPane(raw: unknown): Pane | null {
   }
 }
 
-// The overrides the editor's script printed after a save: the pane's table follows at once, then the state file is read again (the script refreshed it).
-export async function applyOverrides($: EngineInterface, raw: unknown) {
-  const ov = cleanOverrides(raw)
-  if (ov) await update($, pane, cur => (cur ? { ...cur, overrides: ov } : cur))
-  await refresh($) // the script also rewrote the state file: a changed place (Guide place = band) shows at once
-  // the script may have skipped its state save (a busy lock): the table it printed is the newer one, so it stays drawn
-  if (ov) await update($, pane, cur => (cur ? { ...cur, overrides: ov } : cur))
-}
-
 // Does any of the three things show in the pane?
 export const anyPane = (p: Pane | null): p is Pane => p !== null && (p.places.guide === 'pane' || p.places.resume === 'pane' || p.places.spawns === 'pane')
 
-// Takes the "running" flag; false when an Undo already holds it (a second press does nothing).
-async function claim($: EngineInterface): Promise<boolean> {
-  let wasRunning = false
-  await update($, running, cur => {
-    wasRunning = cur === true
-    return true
-  })
-  return !wasRunning
-}
-
 // Reads the session's state file: the guide and the pane. Toasts a new red item.
 // Right after a compact the state file has no size: the engine writes it for the hooks only after they ran. Its own figure stands in.
-function withCompactSize(g: Guide | null, tokens: number | null): Guide | null {
+export function withCompactSize(g: Guide | null, tokens: number | null): Guide | null {
   if (!g || g.ctx || !g.ctx_wait || tokens == null) return g
   return { ...g, ctx: { tokens, mark: g.ctx_wait.marks.find(m => m * 1000 > tokens) ?? null, auto: g.ctx_wait.auto } }
 }
 
-// Keeps the size of a compact and redraws. Never throws: it runs around the compact itself, which a failure here must not touch.
-export async function noteCompact($: EngineInterface, tokens: number | null) {
-  try {
-    await update($, compactedTo, () => tokens)
-    if (tokens != null) await refresh($)
-  } catch {
-    // the pane keeps what it shows until the next refresh
-  }
-}
-
-// What the abofles hooks keep for this session (~/.abofles/state/<session>.json). Throws when there is none.
-let lastText = ''
-let lastPath = ''
-let lastParsed: unknown = null
-
 // A read that finds no file throws `NoState`; a file that is not JSON throws the parser's SyntaxError.
-class NoState extends Error {}
-
-// The home folder. The Windows desktop app runs the hooks and this mod with HOME unset or "", so a Windows USERPROFILE
-// (C:\… or \\server\…) comes first, then HOME, then HOMEDRIVE+HOMEPATH. '' when there is none.
-// A Git Bash HOME (/c/…) yields to HOMEDRIVE+HOMEPATH, as Python's ntpath.expanduser does.
-// With HOME unset on macOS or Linux this reads nothing, while Python falls back to the passwd entry: accepted, a host always sets HOME there.
-// Each name is a literal call: a `$.env.get` with a variable name stops the module loading.
-export async function homeDir($: EngineInterface): Promise<string> {
-  const profile = (await $.env.get('USERPROFILE')) || ''
-  if (/^([A-Za-z]:[\\/]|\\\\)/.test(profile)) return profile
-  const home = (await $.env.get('HOME')) || ''
-  const drive = (await $.env.get('HOMEDRIVE')) || ''
-  const hpath = (await $.env.get('HOMEPATH')) || ''
-  if (home && !/^\/[a-zA-Z]\//.test(home)) return home
-  if (drive && hpath) return `${drive}${hpath}`
-  if (home) return home
-  return profile
-}
-
-async function sessionState($: EngineInterface): Promise<Record<string, unknown>> {
-  const home = await homeDir($)
-  const dir = (await $.env.get('ABOFLES_STATE_DIR')) || (home ? `${home}/.abofles/state` : '')
-  if (!dir) throw new NoState('no home folder') // never read /.abofles/state
-  let text: string
-  const path = `${dir}/${await $.session.id()}.json`
-  try {
-    text = await $.fs.read(path)
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    // only a file that is not there means no state; a read refused or cut short keeps the pane as drawn
-    if (/ENOENT|no such file|not found|does not exist/i.test(msg)) throw new NoState(msg)
-    throw err
-  }
-  // every tool call refreshes: the same text as last time is not parsed again (the state file is ~100 KB)
-  const st: unknown = text === lastText && path === lastPath ? lastParsed : JSON.parse(text)
-  if (!isObj(st)) throw new Error('no abofles state')
-  lastText = text
-  lastPath = path
-  lastParsed = st
-  return st as Record<string, unknown>
-}
+export class NoState extends Error {}
 
 // The turn that follows the person's /compact, so the session does not sit idle: the summary above says what was open.
 export const CONTINUE_PROMPT =
   'abofles: the compact is done. Continue the work from the summary above: a task or step left open, or what you said you would do after the compact. ' +
   'If nothing is left to continue, say so in one or two lines (what was last finished) and stop.'
-
-// Sends CONTINUE_PROMPT once the session is idle. Not when `Continue after compact = off`, when no abofles hook keeps this session, or when the
-// person has started typing (their own prompt follows). Never throws: it runs around the compact itself.
-export async function continueAfterCompact($: EngineInterface) {
-  try {
-    const st = await sessionState($)
-    if (st.compact_continue === false) return
-    if ((await $.prompt.read()).text.trim()) return
-    $.prompt.submit({ text: CONTINUE_PROMPT }).catch(() => {})
-  } catch {
-    // no abofles state, or the box could not be read: the session waits, as before
-  }
-}
-
-// One read of the state file, tried twice: a write caught mid-way (an older hook wrote in place) reads as bad JSON once.
-async function stateTwice($: EngineInterface): Promise<Record<string, unknown>> {
-  try {
-    return await sessionState($)
-  } catch (err) {
-    if (err instanceof NoState) throw err // no file: nothing to retry
-    return await sessionState($)
-  }
-}
-
-// Refreshes can overlap (a tool call and a Stop): each takes a number, and one whose read is older than a newer refresh's drops its
-// result, so an older state never overwrites a newer pane, and a red toast fires once.
-let refreshSeq = 0
-let refreshDone = 0
-export async function refresh($: EngineInterface) {
-  const mine = ++refreshSeq
-  try {
-    const st = (await stateTwice($)) as { guide?: unknown; pane?: unknown; close?: unknown }
-    if (mine < refreshDone) return // a newer refresh already wrote what it read
-    refreshDone = mine
-    const nextPane = cleanPane(isObj(st) ? st.pane : null)
-    // the close check lives at the state's top level (memo.py writes it there, not in the pane payload)
-    if (nextPane && isObj(st) && st.close !== undefined) nextPane.close = cleanClose(st.close)
-    // every tool call refreshes: a pane that reads the same as the one drawn is not written again, so nothing redraws for it
-    if (JSON.stringify(await read($, pane)) !== JSON.stringify(nextPane)) await update($, pane, () => nextPane)
-    const next = withCompactSize(cleanGuide(isObj(st) ? st.guide : null), await read($, compactedTo))
-    if (!next) {
-      if ((await read($, guide)) !== null) await update($, guide, () => null)
-      return
-    }
-    if (JSON.stringify(await read($, guide)) !== JSON.stringify(next)) await update($, guide, () => next)
-    // Toast when a red item appears that was not toasted before (an old state file without items: the line itself).
-    const red = next.items.filter(i => i.p === '🔴').map(idOf)
-    if (red.length === 0 && Array.from(keyOf(next.line))[0] === '🔴') red.push(`line:${next.line}`)
-    const seen = await read($, toasted)
-    if (red.some(r => !seen.includes(r))) {
-      // code points, not UTF-16 units: an emoji is two units
-      $.ui.toast(Array.from(next.line).slice(0, 160).join(''))
-    }
-    if (red.length !== seen.length || red.some((r, n) => r !== seen[n])) await update($, toasted, () => red)
-  } catch (err) {
-    // no state (abofles not installed, no hook ran, or the file is gone): draw nothing. A file that is there but does not read as JSON
-    // twice keeps the pane already drawn: a write caught mid-way must not empty it, and the next refresh brings it up to date.
-    if (!(err instanceof NoState) && ((await read($, pane)) !== null || (await read($, guide)) !== null)) return
-    await update($, guide, () => null)
-    await update($, pane, () => null)
-  }
-}
-
-// ---- the pane's open state
-
-// Keeps paneOpen in the atom (the band redraws on it) and in $.store (the next session honours it).
-export async function setPaneOpen($: EngineInterface, open: boolean) {
-  await update($, paneOpen, () => open)
-  try {
-    await $.store.set('paneOpen', open)
-  } catch {
-    // no store: the session's atom is enough
-  }
-}
-
-// What the store kept from an earlier session (true, false, or null: never decided), loaded into the atom.
-async function loadPaneOpen($: EngineInterface): Promise<boolean | null> {
-  let stored: unknown
-  try {
-    stored = await $.store.get('paneOpen')
-  } catch {
-    stored = undefined
-  }
-  const open = typeof stored === 'boolean' ? stored : null
-  await update($, paneOpen, () => open)
-  return open
-}
-
-// Opens the pane as asked (a command or a press): it is placed at any width.
-export async function openPane($: EngineInterface): Promise<{ isPlaced: boolean; reason?: string }> {
-  let result: { isPlaced: boolean; reason?: string }
-  try {
-    result = await $.ui.open({ id: PANE_ID, title: PANE_TITLE })
-  } catch (err) {
-    result = { isPlaced: false, reason: err instanceof Error ? err.message : String(err) }
-  }
-  await setPaneOpen($, true)
-  return result
-}
-
-// Closes the pane for good (the person's next session finds it closed too).
-export async function closePane($: EngineInterface) {
-  try {
-    await $.ui.close({ id: PANE_ID })
-  } catch {
-    // already gone
-  }
-  await setPaneOpen($, false)
-}
-
-// Is the pane open and drawn now?
-export async function paneIsPlaced($: EngineInterface): Promise<boolean> {
-  try {
-    return (await $.ui.panes()).some(p => p.id === PANE_ID && p.isPlaced)
-  } catch {
-    return false
-  }
-}
-
-// The unasked open: once per session, when the state has a pane payload with a place on the pane and the person
-// did not close it. Not placed (a narrow terminal): the band shows the opener.
-export async function autoOpen($: EngineInterface) {
-  const p = await read($, pane)
-  if (!anyPane(p) || (await read($, paneAuto)) === true) return
-  await update($, paneAuto, () => true)
-  if ((await loadPaneOpen($)) === false) return
-  try {
-    await $.ui.open({ id: PANE_ID, title: PANE_TITLE })
-  } catch {
-    // the band's opener stays
-  }
-}
 
 // ---- the guide: what both places draw and do
 
@@ -1168,98 +721,4 @@ export function viewOf(g: Guide): GuideView {
   const done = items.length > 0 ? items.every(i => i.p === '✅') : keyOf(g.line) === '✅'
   const recheck = !done && typeof top?.recheck === 'string' && top.recheck.trim() ? top.recheck : null
   return { items, top, done, memo: needsMemo(g.ctx ?? null), memoAuto: g.ctx?.auto === true, prompt: top?.fill || promptFor(g.line), recheck, meter: meterOf(g) }
-}
-
-// Show: the hidden guide comes back at once (the pane's "Show" button).
-export async function showGuide($: EngineInterface) {
-  await update($, hiddenKey, () => null)
-}
-
-// Hide: the guide stays down until the shown items (or the memo mark) change.
-export async function hideGuide($: EngineInterface, g: Guide) {
-  await update($, hiddenKey, () => hideKeyOf(g))
-}
-
-// Put text into the prompt box; keep a draft the person already typed. Hides the guide once it is in.
-export async function fillPrompt($: EngineInterface, g: Guide | null, text: string) {
-  const draft = (await $.prompt.read()).text.trim()
-  // a slash command only runs as the first thing in the box: added under a draft it would be sent as plain text
-  if (draft && text.trimStart().startsWith('/')) {
-    $.ui.toast(`Send or clear your draft first, then press again — ${text.trim().split(/\s/)[0]} must start the prompt`)
-    return
-  }
-  const r = await $.prompt.fill({ text: draft ? `\n${text}` : text, mode: draft ? 'append' : 'replace' })
-  if (r.isFilled) {
-    if (g) await hideGuide($, g)
-  }
-  else $.ui.toast('Prompt box is not open — use Copy')
-}
-
-export async function copyPrompt($: EngineInterface, text: string, surface: Parameters<EngineInterface['ui']['copy']>[0]['surface']) {
-  const r = await $.ui.copy({ text, surface })
-  $.ui.toast(r.isCopied ? 'Guide copied — paste it in the prompt box' : `Copy failed (${r.reason})`)
-}
-
-export async function copyText($: EngineInterface, text: string, surface: Parameters<EngineInterface['ui']['copy']>[0]['surface']) {
-  const r = await $.ui.copy({ text, surface })
-  $.ui.toast(r.isCopied ? 'Copied' : `Copy failed (${r.reason})`)
-}
-
-// Undo: runs the argv the hook published as last_resolved (cwd = the project root), then reads the state again.
-export async function undoLast($: EngineInterface, g: Guide, last: NonNullable<Guide['last_resolved']>) {
-  if (!(await claim($))) return
-  try {
-    const r = await $.process.run(last.unresolve, g.root ? { cwd: g.root } : undefined)
-    if (r.exitCode === 0 || r.exitCode === 3) await update($, dismissedTs, () => last.ts) // a failed Undo keeps the row, so it can be retried
-    const first = (r.exitCode === 0 ? r.stdout : r.stderr || r.stdout).split('\n').find(l => l.trim()) ?? ''
-    if (r.exitCode === 0) $.ui.toast(first || 'Undone')
-    else if (r.exitCode === 3) $.ui.toast('Already open') // nothing changed
-    else $.ui.toast(`Undo failed — ${first || `exit ${r.exitCode}`}`)
-    await refresh($)
-  } catch (err) {
-    $.ui.toast(`Undo failed — ${err instanceof Error ? err.message : String(err)}`)
-  } finally {
-    await update($, running, () => false)
-  }
-}
-
-// The row "✓ resolved: …" with Undo (gone while an Undo runs) and Hide; the band and the pane's guide card both draw it.
-export function undoRow($: EngineInterface, ui: Ui, g: Guide, last: NonNullable<Guide['last_resolved']>, busy: boolean, inPane = false) {
-  const { Box, Button, Text } = ui
-  const look = inPane ? ({ variant: 'secondary' } as const) : {}
-  return (
-    <Box flexDirection="row" flexWrap="wrap" gap={1}>
-      <Text>{`✓ resolved: ${inPane ? plain(last.text) : Array.from(last.text).slice(0, 90).join('')}`}</Text>
-      {!busy ? <Button key="undo" label="Undo" {...look} onPress={() => undoLast($, g, last)} /> : null}
-      {/* the pane keeps the row until the guide changes: no Hide there (the band's row can be put away) */}
-      {inPane ? null : <Button key="undo-hide" label="Hide" onPress={() => update($, dismissedTs, () => last.ts)} />}
-    </Box>
-  )
-}
-
-// The band's guide buttons: Use, Re-check, Memo, Copy, Hide (the pane's Guide has its own row, pane.tsx guideActions).
-export function guideButtons($: EngineInterface, ui: Ui, g: Guide, v: GuideView, extra: unknown = null) {
-  const { Box, Button } = ui
-  const memoLook = v.done && v.memo ? ({ variant: 'primary' } as const) : {} // nothing else open: the memo is the next step
-  return (
-    <Box flexDirection="row" flexWrap="wrap" gap={1} marginTop={1}>
-      {v.done ? null : <Button key="use" label="Use" onPress={() => fillPrompt($, g, v.prompt)} />}
-      {v.recheck ? <Button key="recheck" label="Re-check" onPress={() => fillPrompt($, g, v.recheck as string)} /> : null}
-      {v.memo ? <Button key="memo" label={v.memoAuto ? 'Compact' : 'Memo'} {...memoLook} onPress={() => fillPrompt($, g, v.memoAuto ? '/compact' : '/abofles:memo')} /> : null}
-      {v.done ? null : <Button key="copy" label="Copy" onPress={press => copyPrompt($, v.prompt, press.surface)} />}
-      <Button key="hide" label="Hide" onPress={() => hideGuide($, g)} />
-      {extra as never}
-    </Box>
-  )
-}
-
-// /abofles:pane (the abofles plugin's own command file is the fallback when this mod is off) and its alias /abofles-pane:
-// open the pane, or close it when it is up. The reply is one short line.
-export async function togglePane($: EngineInterface) {
-  if (await paneIsPlaced($)) {
-    await closePane($)
-    return { text: 'Abo Fles pane closed.' }
-  }
-  const r = await openPane($)
-  return { text: r.isPlaced ? 'Abo Fles pane opened.' : `Abo Fles pane is open but waits for room (${r.reason ?? 'no surface'}).` }
 }

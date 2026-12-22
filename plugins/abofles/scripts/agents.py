@@ -2,6 +2,7 @@
 """Abo Fles agent gate: how many agents a task may start.
 
     agents.py                 show the current setting and this task's budget
+    agents.py show            the same, and never more: `set` after it is refused (what /abofles:agents may run without asking)
     agents.py set auto        abofles sizes each task by tier (no more questions this session)
     agents.py set N           budget N for the current task (asked again next task)
     agents.py set off         no budget, no questions this session
@@ -24,6 +25,11 @@ def main():
     if args[-2:] == ["--session", ""]:  # a command whose ${CLAUDE_SESSION_ID} expanded to nothing
         del args[-2:]
     sess = session_arg(args)
+    if args[:1] == ["show"]:
+        if len(args) > 1:
+            print("usage: agents.py show [--session <sid>] (it only reads; to change: agents.py set auto|N|off|ask)")
+            sys.exit(2)
+        args = []
     cwd = os.getcwd()
     sp = newest_state_path(cwd, sess)
     sid = sp.stem if sp else ""

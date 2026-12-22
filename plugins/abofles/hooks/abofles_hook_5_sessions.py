@@ -1375,7 +1375,7 @@ def _tokenize(cmd):
 
 
 def echo_text(words):
-    """The text an `echo …` / `printf …` segment writes (piped into a shell, it is a command line), else ''."""
+    """The text an `echo …` / `printf …` segment writes (a shell that reads it takes it as a command line), else ''."""
     if not words or os.path.basename(words[0]) not in ("echo", "printf"):
         return ""
     rest = words[1:]
@@ -1418,7 +1418,7 @@ def shell_input(seg, j):
 def shell_segments(cmd, depth=0):
     r"""A shell command as [[word, …], …], one list per simple command: split on && || ; | & and newlines, quotes removed (a quoted
     string is one word, so text inside a commit message is never a command), heredoc bodies skipped. A command line run by another
-    command is read through too: `bash -c "…"`, `bash <<< "…"`, an echo piped into a shell, `bash <(echo …)`, a heredoc fed to a shell, `eval "…"`,
+    command is read through too: `bash -c "…"`, a string, an echo or a heredoc that a shell reads as its input, `eval "…"`,
     `watch "…"`, `env -S "…"`, `find … -exec <cmd> \;`."""
     segs, seps, docs = _tokenize(cmd)
     out = list(segs)
@@ -1427,7 +1427,7 @@ def shell_segments(cmd, depth=0):
             out.append([TOO_DEEP])  # a git word below the depth read: never passed unread (risky_git flags it)
         return out
     inner = lambda line: out.extend(shell_segments(line, depth + 1)) if line and line.strip() else None
-    for owner, body, piped_to in docs:  # `bash <<'EOF'` / a heredoc piped into a shell: the body is a script
+    for owner, body, piped_to in docs:  # a heredoc a shell reads: the body is a script
         j = wrap_end(owner)
         if (j < len(owner) and os.path.basename(owner[j]) in GIT_SHELLS and shell_input(owner, j)[0] == "stdin") or \
                 (piped_to and wrap_end(piped_to) < len(piped_to) and os.path.basename(piped_to[wrap_end(piped_to)]) in GIT_SHELLS and shell_input(piped_to, wrap_end(piped_to))[0] == "stdin"):
@@ -1444,9 +1444,9 @@ def shell_segments(cmd, depth=0):
             if kind in ("c", "here"):
                 inner(line)
             elif kind == "stdin" and k and seps[k] in ("|", "|&"):
-                inner(echo_text(segs[k - 1]))  # an echo piped into a shell
+                inner(echo_text(segs[k - 1]))  # an echo the shell reads
             elif seg[-1] == "<" and k + 1 < len(segs) and seps[k + 1] == "(":
-                inner(echo_text(segs[k + 1]) or " ".join(segs[k + 1]))  # bash <(echo …)
+                inner(echo_text(segs[k + 1]) or " ".join(segs[k + 1]))  # an echo handed over as a file
         elif b in GIT_RUNNERS:
             x = j + 1
             while x < len(seg) and seg[x].startswith("-") and len(seg[x]) > 1:
