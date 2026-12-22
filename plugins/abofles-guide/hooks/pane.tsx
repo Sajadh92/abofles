@@ -1,11 +1,12 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { Guide, GuideItem, Pane, PaneClose, PaneDecision, Plan, PaneLive, PaneCheckup, PaneRow, PaneSpawns, PaneTotals } from '../types'
+import type { Guide, GuideItem, Pane, PaneClose, PaneDecision, Plan, PaneLive, PaneCheckup, PaneRow, PaneModel, PaneSpawns, PaneTotals, WeekShare } from '../types'
 import { overridesCard, overridesPage } from './editor'
 import { BRAND_AR, BRAND_EN, WHOLE, brandFooter, checkupBlock, closeCard, decisionCards, guideBlock, guideDetail, homeBlocks, othersBlock, receiptCard, receiptDetail, resumeBlocks, resumeDetail, spawnsBlocks, spawnsDetail, subhead, toneOf } from './html'
 import type { Block, CardItem, DecisionRow, Fact, Receipt, SpawnRow, Tone } from './html'
 import { getPlan, planWhere, tasksDetail, tasksHomeCard, tasksTerminal } from './tasks'
 import { closeAlt, closeFact, closeHomeCard, closeTerminal, closeView } from './close'
+import { getWeek, liveWeek, shareText, weekText } from './week'
 import { getVersionView, versionFoot, versionHomeCard } from './version'
 import type { VersionView } from './version'
 import { getMainRunning, getWaitBusy, getWorkBusy, runningDetail, runningHomeCard, runningPage, runningTerminal } from './running'
@@ -77,6 +78,8 @@ import type { Folds, GuideView, IconName, Look, RenderEvent, Ui } from './shared
 // number, a bullet, a caret), the text, and a value held at the right; long text cut at a word with a grey "Read more" link.
 
 export { fmtTokens, modelName }
+// The spend card's amounts: the number first, `30.08$`
+export const fmtCost = (x: number): string => (x > 0 && x < 0.005 ? '<0.01$' : x >= 9999.995 ? `${Math.round(x)}$` : `${x.toFixed(2)}$`) // no cents from 10,000$: the Cost column holds it
 export const fmtUsd = (x: number): string => (x > 0 && x < 0.005 ? '<$0.01' : `$${x.toFixed(2)}`)
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
@@ -220,8 +223,8 @@ function clearRows($: EngineInterface, ui: Ui, g: Guide, top: GuideItem | undefi
 
 // The guide's numbers for the HTML card, as two-edge facts, and the same facts as label/value lines for its alt text.
 // The main-session line as a two-row fact: the model in use as the value, like the other facts, what to do about it under it.
-// "main: suggest Opus 5.5 · High for this 🔴 Critical task (now Opus 5.5 · Extra). Switch …" → Main model · Opus 5.5 · Extra,
-// "Use Opus 5.5 · High for this task. Switch in the model picker."; "main: Opus 5.5 · Medium fits this 🟠 Sensitive task" → … · "Fits this Sensitive task".
+// "main: suggest Opus 5.6 · High for this 🔴 Critical task (now Opus 5.6 · Extra). Switch …" → Main model · Opus 5.6 · Extra,
+// "Use Opus 5.6 · High for this task. Switch in the model picker."; "main: Opus 5.6 · Medium fits this 🟠 Sensitive task" → … · "Fits this Sensitive task".
 function mainFact(line: string | null | undefined): Fact | null {
   const raw = (line ?? '').replace(/^\s*main:\s*/i, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?\s*/gu, '').trim()
   if (!raw) return null
@@ -348,7 +351,7 @@ export function headParts(head: string): { memo: string | null; away: string | n
   return { memo: find('memo'), away: find('away'), session: find('session') }
 }
 
-// A receipt line of the journal as a table row: `10-22 07:19 · 1 Spawn · 319K Tokens · $0.28 · Saved 46% ($0.24) vs Opus 5.5 · done: …`
+// A receipt line of the journal as a table row: `10-22 07:19 · 1 Spawn · 319K Tokens · $0.28 · Saved 46% ($0.24) vs Opus 5.6 · done: …`
 // gives the time, `1 spawn`, `$0.28`, `46%`; `done`, `check` and `open` are its details. A line without the numbers keeps its text.
 const RECEIPT_FIELD = /^(done|why|workflow|check|open|next|largest):\s/i
 
@@ -579,7 +582,7 @@ export const sideLabel = (side: string): string => (SIDE_EMOJI[side] ? `${SIDE_E
 // cells a label takes in the terminal: an emoji is two
 const cellsOf = (s: string): number => Array.from(s).reduce((n, c) => n + (/\p{Extended_Pictographic}/u.test(c) ? 2 : 1), 0)
 
-// `Sonnet 5.5 · Medium`, as the app names its models: the label the totals give, else the app's name for the id (else the id
+// `Sonnet 5.6 · Medium`, as the app names its models: the label the totals give, else the app's name for the id (else the id
 // capitalised), and `Extra` for xhigh.
 // `Today`, `Yesterday`, else `Nov 3`: the caption over a day's rows (local time); '' for a row without a start.
 export function dayLabel(ts: number | null, now: number = Date.now()): string {
@@ -590,7 +593,7 @@ export function dayLabel(ts: number | null, now: number = Date.now()): string {
   return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : `${MONTHS[d.getMonth()]} ${d.getDate()}`
 }
 
-// The muted line under a spawn: `14:24 · Sonnet 5.5 · Medium · 810K tokens · PASS`.
+// The muted line under a spawn: `14:24 · Sonnet 5.6 · Medium · 810K tokens · PASS`.
 export function rowMeta(parts: { time: string; model: string; tokens: number | null; word: string }): string {
   return [parts.time, parts.model, parts.tokens ? `${fmtTokens(parts.tokens)} tokens` : '', parts.word].filter(Boolean).join(' · ')
 }
@@ -632,8 +635,9 @@ const askOf = (side: string, description: string): string => [side || '?', plain
 function spendBlock(ui: Ui, s: PaneSpawns, look: Look) {
   const { Box, Text } = ui
   const t = s.totals
-  const versus = (t.base_usd > 0 ? `${fmtUsd(t.usd)} of ${fmtUsd(t.base_usd)}${t.base_label ? ` on ${t.base_label}` : ''}` : fmtUsd(t.usd)) + (t.main ? ' · agents only' : '')
+  const versus = (t.base_usd > 0 ? `${fmtCost(t.usd)} of ${fmtCost(t.base_usd)}${t.base_label ? ` on ${t.base_label}` : ''}` : fmtCost(t.usd)) + (t.main ? ' · agents only' : '')
   const models = t.by_model.filter(m => m.spawns > 0)
+  const week = t.week && shareText(t.week, 0) ? weekText(t.week) : ''
   return (
     <Box flexDirection="column" rowGap={0}>
       <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
@@ -653,12 +657,17 @@ function spendBlock(ui: Ui, s: PaneSpawns, look: Look) {
           <Box width={6} justifyContent="flex-end">
             <Text dimColor>Agents</Text>
           </Box>
-          <Box width={7} justifyContent="flex-end">
+          <Box width={8} justifyContent="flex-end">
             <Text dimColor>Cost</Text>
           </Box>
-          <Box width={4} justifyContent="flex-end">
-            <Text dimColor>%</Text>
+          <Box width={5} justifyContent="flex-end">
+            <Text dimColor>Share</Text>
           </Box>
+          {week ? (
+            <Box width={7} justifyContent="flex-end">
+              <Text dimColor>Week</Text>
+            </Box>
+          ) : null}
         </Box>
       ) : null}
       {models.map(m => (
@@ -673,17 +682,23 @@ function spendBlock(ui: Ui, s: PaneSpawns, look: Look) {
           <Box width={6} justifyContent="flex-end">
             <Text dimColor tabular>{String(m.spawns)}</Text>
           </Box>
-          <Box width={7} justifyContent="flex-end">
-            <Text dimColor tabular>{fmtUsd(m.usd)}</Text>
+          <Box width={8} justifyContent="flex-end">
+            <Text dimColor tabular>{fmtCost(m.usd)}</Text>
           </Box>
-          <Box width={4} justifyContent="flex-end">
+          <Box width={5} justifyContent="flex-end">
             <Text tabular>{`${m.pct}%`}</Text>
           </Box>
+          {week ? (
+            <Box width={7} justifyContent="flex-end">
+              <Text tabular>{weekShare(t, m)}</Text>
+            </Box>
+          ) : null}
         </Box>
       ))}
       {mainLines(t) ? kv(ui, 'Agents', mainLines(t)!.agents) : t.tokens > 0 ? kv(ui, 'Tokens', fmtTokens(t.tokens)) : null}
       {mainLines(t) ? kv(ui, 'Main session', mainLines(t)!.main) : null}
       {mainLines(t) ? kv(ui, 'Session total', mainLines(t)!.total) : null}
+      {week ? kv(ui, 'Weekly limit', week) : null}
       {t.open_fail > 0 ? kv(ui, 'Open FAIL', String(t.open_fail), 'error') : null}
     </Box>
   )
@@ -697,7 +712,7 @@ function spawnRowsOf(s: PaneSpawns, rows: PaneRow[], now: number) {
   const alt: string[] = []
   for (const r of rows) {
     const st = rowStatus(r)
-    const row: SpawnRow = { tone: toneOf(st.tone), side: sideLabel(r.side), desc: plain(r.description), cost: r.usd !== null ? fmtUsd(r.usd) : '', meta: rowMeta({ time: r.ts === null ? '' : fmtStart(r.ts), model: modelName(r.model, r.effort, labels), tokens: r.tokens, word: '' }), word: st.word, wordTone: wordTone(st.tone) }
+    const row: SpawnRow = { tone: toneOf(st.tone), side: sideLabel(r.side), desc: plain(r.description), cost: r.usd !== null ? fmtUsd(r.usd) : '', meta: rowMeta({ time: r.ts === null ? '' : fmtStart(r.ts), model: modelName(r.model, r.effort, r.label ? { [r.model]: r.label } : labels), tokens: r.tokens, word: '' }), word: st.word, wordTone: wordTone(st.tone) }
     const label = dayLabel(r.ts, now)
     const last = days[days.length - 1]
     if (last && last.label === label) last.rows.push(row)
@@ -705,7 +720,7 @@ function spawnRowsOf(s: PaneSpawns, rows: PaneRow[], now: number) {
       days.push({ label, rows: [row] })
       if (label) alt.push(label)
     }
-    alt.push(r.side, row.desc, row.cost, rowMeta({ time: r.ts === null ? '' : fmtStart(r.ts), model: modelName(r.model, r.effort, labels), tokens: r.tokens, word: st.word }))
+    alt.push(r.side, row.desc, row.cost, rowMeta({ time: r.ts === null ? '' : fmtStart(r.ts), model: modelName(r.model, r.effort, r.label ? { [r.model]: r.label } : labels), tokens: r.tokens, word: st.word }))
   }
   return { days, alt }
 }
@@ -715,14 +730,21 @@ function spawnRowsOf(s: PaneSpawns, rows: PaneRow[], now: number) {
 export function mainLines(t: PaneTotals): { agents: string; main: string; total: string } | null {
   const m = t.main
   if (!m) return null
-  // short on purpose: a number and an amount per line (T = tokens), so each fits the narrowest pane
-  const unknown = m.unpriced_tokens > 0
-  const main = `${fmtTokens(m.tokens + m.unpriced_tokens)} T · ${unknown ? '≥ ' : ''}${fmtUsd(m.usd)}`
-  const sum = t.session_usd ?? t.usd + m.usd
-  return { agents: `${fmtTokens(t.tokens)} T · ${fmtUsd(t.usd)}`, main, total: `${fmtTokens(t.tokens + m.tokens + m.unpriced_tokens)} T · ${unknown ? '≥ ' : ''}${fmtUsd(sum)}` }
+  // short on purpose, so each fits the narrowest pane: tokens, amount, its part of the weekly limit
+  const floor = m.unpriced_tokens > 0 ? '≥ ' : ''
+  const w = t.week
+  const line = (tokens: number, usd: string, share: string) => [fmtTokens(tokens), usd, share].filter(Boolean).join(' · ')
+  return {
+    agents: line(t.tokens, fmtCost(t.usd), shareText(w, w?.agents)),
+    main: line(m.tokens + m.unpriced_tokens, `${floor}${fmtCost(m.usd)}`, shareText(w, w?.main)),
+    total: line(t.tokens + m.tokens + m.unpriced_tokens, `${floor}${fmtCost(t.session_usd ?? t.usd + m.usd)}`, shareText(w, w ? w.agents + w.main : undefined)),
+  }
 }
 
 // The spend card's content and alt text, for the Spawns page and Home. Home's At a glance already holds the open FAIL.
+// A model's part of the weekly limit, by its agents' spend this week; '' when there is none to show.
+const weekShare = (t: PaneTotals, m: PaneModel): string => shareText(t.week, t.week ? t.week.by_model[m.label] ?? 0 : undefined)
+
 export function spendOf(t: PaneTotals, openFail: boolean) {
   const models = t.by_model.filter(m => m.spawns > 0)
   // agents that cost more than the same work on the base model: an over cost in red, never a negative saving
@@ -731,18 +753,19 @@ export function spendOf(t: PaneTotals, openFail: boolean) {
   const saved = over ? `${pct}% over cost` : `${t.saved_pct}% saved`
   const on = t.base_label ? ` on ${t.base_label}` : ''
   const scope = t.main ? ' · agents only' : '' // the saving compares agents with the main model; the main session itself is never a saving
-  const versus = (t.base_usd <= 0 ? fmtUsd(t.usd) : over ? `${fmtUsd(t.usd)} · ${fmtUsd(t.usd - t.base_usd)} more than ${fmtUsd(t.base_usd)}${on}` : `${fmtUsd(t.usd)} of ${fmtUsd(t.base_usd)}${on}`) + scope
+  const versus = (t.base_usd <= 0 ? fmtCost(t.usd) : over ? `${fmtCost(t.usd)} · ${fmtCost(t.usd - t.base_usd)} more than ${fmtCost(t.base_usd)}${on}` : `${fmtCost(t.usd)} of ${fmtCost(t.base_usd)}${on}`) + scope
   const tone: Tone | null = over ? 'red' : null
   const main = mainLines(t)
-  const facts: Fact[] = [main ? { label: 'Agents', value: main.agents } : t.tokens > 0 ? { label: 'Tokens', value: fmtTokens(t.tokens) } : null, main ? { label: 'Main session', value: main.main } : null, main ? { label: 'Session total', value: main.total } : null, openFail && t.open_fail > 0 ? { label: 'Open FAIL', value: String(t.open_fail), tone: 'red' as Tone } : null].filter((x): x is Fact => x !== null)
+  const week = t.week && shareText(t.week, 0) ? weekText(t.week) : ''
+  const facts: Fact[] = [main ? { label: 'Agents', value: main.agents } : t.tokens > 0 ? { label: 'Tokens', value: fmtTokens(t.tokens) } : null, main ? { label: 'Main session', value: main.main } : null, main ? { label: 'Session total', value: main.total } : null, week ? { label: 'Weekly limit', value: week } : null, openFail && t.open_fail > 0 ? { label: 'Open FAIL', value: String(t.open_fail), tone: 'red' as Tone } : null].filter((x): x is Fact => x !== null)
   const alt = [
     saved,
     versus,
     models.length ? `Spend by model: ${models.map(m => `${m.label} ${m.pct}%`).join(', ')}` : null,
-    ...models.map(m => `${m.label}: ${m.tokens > 0 ? `${fmtTokens(m.tokens)} tokens, ` : ''}${plural(m.spawns, 'agent')}, ${fmtUsd(m.usd)}, ${m.pct}% of spend`),
+    ...models.map(m => `${m.label}: ${m.tokens > 0 ? `${fmtTokens(m.tokens)} tokens, ` : ''}${plural(m.spawns, 'agent')}, ${fmtCost(m.usd)}, ${m.pct}% of spend${weekShare(t, m) ? `, ${weekShare(t, m)} of the week` : ''}`),
     ...facts.flatMap(f => [f.label, f.value]),
   ]
-  return { saved, tone, versus, facts, alt, models: models.map(m => ({ label: m.label, tone: toneOf(MODEL_COLOR[m.model] ?? GREY), tokens: m.tokens > 0 ? fmtTokens(m.tokens) : '', spawns: m.spawns, usd: fmtUsd(m.usd), pct: m.pct })) }
+  return { saved, tone, versus, facts, alt, models: models.map(m => ({ label: m.label, tone: toneOf(MODEL_COLOR[m.model] ?? GREY), tokens: m.tokens > 0 ? fmtTokens(m.tokens) : '', spawns: m.spawns, usd: fmtCost(m.usd), pct: m.pct, week: weekShare(t, m) })) }
 }
 
 // Agents on the desktop: the saving and the spend split by model, the history by day (newest first) with its
@@ -832,7 +855,7 @@ function spawnsCard($: EngineInterface, ui: Ui, s: PaneSpawns, folds: Folds, loo
           look,
           d.rows.map(({ r, id }) => {
             const st = rowStatus(r)
-            return spawnRow($, ui, look, folds, id, st, r.side, plain(r.description), r.usd !== null ? fmtUsd(r.usd) : '', rowMeta({ time: r.ts === null ? '' : fmtStart(r.ts), model: modelName(r.model, r.effort, labels), tokens: r.tokens, word: st.word }))
+            return spawnRow($, ui, look, folds, id, st, r.side, plain(r.description), r.usd !== null ? fmtUsd(r.usd) : '', rowMeta({ time: r.ts === null ? '' : fmtStart(r.ts), model: modelName(r.model, r.effort, r.label ? { [r.model]: r.label } : labels), tokens: r.tokens, word: st.word }))
           }),
         )}
       </Box>
@@ -1131,9 +1154,13 @@ function brandFoot(ui: Ui, look: Look, v: VersionView | null = null) {
   )
 }
 
+// The payload with this session's part of the weekly limit in its totals (week.ts), for the spend card.
+const withWeek = (p: Pane | null, week: WeekShare | null): Pane | null =>
+  p && p.cmd.week && week ? { ...p, spawns: { ...p.spawns, totals: { ...p.spawns.totals, week } } } : p
+
 export async function renderPane($: EngineInterface, e: RenderEvent) {
   const ui = $.ui.resolve(e)
-  const p = await getPane($)
+  const p = withWeek(await getPane($), liveWeek(await getWeek($), await $.clock.now()))
   const folds = await getFolds($)
   const look = lookOf(e)
   const view = await getPaneView($)

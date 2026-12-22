@@ -18,6 +18,7 @@ import {
   isObj,
   isStr,
   modelName,
+  versionName,
   openDetail,
   paneW,
   pic,
@@ -378,7 +379,7 @@ const ALIAS = /(haiku|sonnet|opus|fable)/
 const loopModel = (l: WorkLoop | undefined, labels: Record<string, string>, fallback?: { model: string; effort: string }): string => {
   const raw = l?.model ?? fallback?.model
   if (!raw) return ''
-  return modelName(ALIAS.exec(raw)?.[1] ?? raw, l?.effort ?? fallback?.effort ?? '', labels)
+  return modelName(versionName(raw) ? raw : ALIAS.exec(raw)?.[1] ?? raw, l?.effort ?? fallback?.effort ?? '', labels)
 }
 const loopMeta = (l: WorkLoop | undefined, model: string): string =>
   [model, l && l.uses > 0 ? plural(l.uses, 'tool') : '', l && l.tokens > 0 ? `${fmtTokens(l.tokens)} tokens` : ''].filter(Boolean).join(' · ')

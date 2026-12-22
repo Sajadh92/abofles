@@ -4,6 +4,7 @@ import type { Guide } from '../types'
 import { renderPane } from './pane'
 import { PLAN_TOOLS, notePlan, notePlanTurn, planBefore, seedPlan } from './tasks'
 import { checkRelease } from './version'
+import { checkWeek } from './week'
 import { noteBackground, noteNotified, noteStep, noteTool, noteToolDone, noteTurnEnd, noteTurnStart, startTick } from './running'
 import {
   anyPane,
@@ -34,8 +35,8 @@ import {
 // The abofles hooks (Python) compute the guide line after every spawn, receipt and prompt and keep it in the
 // session's state file as `guide.line`, next to `pane`, the data of the Abo Fles pane. This mod only draws them: the
 // band above the prompt, the pane (pane.tsx), and a toast when a new red item appears. It never spawns, blocks or
-// writes, and it never settles an item itself: Claude resolves, after a Re-check. The one command it runs is Undo,
-// the argv the hook publishes as `guide.last_resolved`. The state, its cleaning and the guide's buttons: shared.tsx.
+// writes, and it never settles an item itself: Claude resolves, after a Re-check. The commands it runs: Undo,
+// the argv the hook publishes as `guide.last_resolved`, the overrides editor's Save, and week.py (week.ts, read only). The state, its cleaning and the guide's buttons: shared.tsx.
 
 // /abofles:pane (the abofles plugin's own command file is the fallback when this mod is off) and its alias /abofles-pane:
 // open the pane, or close it when it is up. The reply is one short line.
@@ -71,6 +72,7 @@ export const register: Register = on => {
     await autoOpen($)
     startTick($)
     void checkRelease($) // the network call never holds the session's start
+    void checkWeek($)
     return next(e)
   })
 
@@ -111,6 +113,7 @@ export const register: Register = on => {
     await refresh($)
     await seedPlan($)
     if (!e.agentId) void checkRelease($) // at most every 6 hours: a session left open sees a new release too
+    if (!e.agentId) void checkWeek($) // the week's spend, after the reply: never holds the turn
     return result
   })
 

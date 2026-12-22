@@ -75,7 +75,7 @@
     <h2 id="check">Check it works</h2>
     <p>A dry run prints the route lines and a cost estimate without starting anything:</p>
     {{cmd:/abofles:route "fix refund rounding in payments"}}
-    <p>You should see a <span class="t4">🔴 Critical</span> workflow with Plan and Work on Opus 5.5 · Extra and the Finance, Security and Tester reviewers. Then just work as usual: the first agent of a session asks the agent-gate question once, and every task that started agents ends with a receipt.</p>
+    <p>You should see a <span class="t4">🔴 Critical</span> workflow with Plan and Work on Opus 5.6 · Extra and the Finance, Security and Tester reviewers. Then just work as usual: the first agent of a session asks the agent-gate question once, and every task that started agents ends with a receipt.</p>
     <ul>
       <li><code>/abofles:bill</code> — what this session's agents cost, and what was saved</li>
       <li><code>/abofles:status</code> — agents per model and the open follow-ups</li>
@@ -86,7 +86,7 @@
 
     <h2 id="requirements">Requirements</h2>
     <ul>
-      <li><strong>Claude Code</strong> — CLI, desktop app or IDE extension. The pane needs the desktop app.</li>
+      <li><strong>Claude Code</strong> — CLI, desktop app or IDE extension. The pane needs the desktop app. For Sonnet 5.6 and Opus 5.6 it has to be 2.1.354 or later (<code>claude update</code>); an older one still runs 5.5.</li>
       <li><strong>Python 3.8+</strong> on the PATH as <code>python3</code>, <code>python</code> or <code>py</code>. Without Python the hooks step aside quietly and the skill still routes — nothing is enforced or logged.</li>
       <li><strong>macOS, Linux or Windows.</strong> On Windows, Claude Code uses Git Bash; the hooks lock files with <code>msvcrt</code> there.</li>
     </ul>

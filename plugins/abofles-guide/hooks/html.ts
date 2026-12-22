@@ -110,7 +110,7 @@ const CSS = [
   `.segs{display:flex;gap:3px;height:4px}.segs i{display:block;flex:1 1 0;height:4px;border-radius:2px;background:var(--c)}.segs i.rest{background:${mix('currentColor', 12)}}`,
   // a task step not started yet: a dashed ring the size of a badge
   `.ring{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px dashed ${mix('currentColor', 45)}}`,
-  '.c0{flex:none;width:52px;text-align:end}.c1{flex:none;width:56px;text-align:end}.c2{flex:none;width:56px;text-align:end}.c3{flex:none;width:40px;text-align:end}',
+  '.c0{flex:none;width:52px;text-align:end}.c1{flex:none;width:56px;text-align:end}.c2{flex:none;width:68px;text-align:end}.c3{flex:none;width:48px;text-align:end}.c4{flex:none;width:66px;text-align:end}',
   `.row.thead{height:${CAP}px}.sw0{flex:none;width:8px}`, // a table's column titles: the empty swatch keeps Model on the labels' edge
   // a page's cards slide in when the person moves to it (a short ease-out, one after another); none for reduced motion
   '.enter{animation:enter .26s cubic-bezier(.2,.8,.2,1) both}@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
@@ -172,6 +172,9 @@ function em(ch: string): number {
   if (/\p{Extended_Pictographic}/u.test(ch)) return 1.25
   return 0.6
 }
+
+// A text drawn with tabular digits, for the estimate: every digit is as wide as a 0 there, the 1 too (alone it is a third narrower).
+const tab = (text: string): string => text.replace(/1/g, '0')
 
 // How many lines `text` wraps to in `room` px at `size` px (`bold`: semibold, 4% wider): the words laid greedily on lines 1% short
 // of the room, as the surface wraps them (a word that does not fit starts the next line; a word longer than a line breaks).
@@ -459,7 +462,7 @@ function detailRow(kind: string, text: string, room: number): Block {
   return { html: `<div class="lead">${lead}<div class="grow">${f.html}</div></div>`, h: f.h }
 }
 
-export type Receipt = { time: string; spawns: string | null; usd: string | null; saved: string | null; over?: string | null; tokens?: string | null; money?: string | null; text: string; details: string[] } // money: `73% saved ($0.09) vs Opus 5.5`
+export type Receipt = { time: string; spawns: string | null; usd: string | null; saved: string | null; over?: string | null; tokens?: string | null; money?: string | null; text: string; details: string[] } // money: `73% saved ($0.09) vs Opus 5.6`
 
 // A receipt as a card of its own: the time and the cost on two edges; what was done as its headline (body text, two lines, then
 // its Full details); the spawns and the saving; then, under a hairline, the other details as quiet labelled rows.
@@ -539,8 +542,8 @@ export type SpawnRow = { tone: Tone; side: string; desc: string; cost: string; m
 export type SpendIn = {
   saved: string // "54% saved"
   tone?: Tone | null // 'red' when the agents cost more than the base model: the headline reads "N% over cost"
-  versus: string // "$0.41 of $0.90 on Opus 5.5"
-  models: { label: string; tone: Tone; tokens: string; spawns: number; usd: string; pct: number }[] // tokens: '' when no agent of the model reported any
+  versus: string // "$0.41 of $0.90 on Opus 5.6"
+  models: { label: string; tone: Tone; tokens: string; spawns: number; usd: string; pct: number; week?: string }[] // week: its part of the weekly limit, `≈ 1.4%`; tokens: '' when no agent of the model reported any
   facts: Fact[] // Tokens, Open FAIL
 }
 export type SpawnsIn = SpendIn & {
@@ -569,16 +572,18 @@ function spawnBlock(x: SpawnRow, room: number, max = 2): Block {
   return stack([top, d ? { ...d, html: `<div class="pad">${d.html}</div>` } : null, now, meta], 4)
 }
 
-// The room the spend table's five columns need: the swatch, `Sonnet 5.5` and the four numbers, 8 px apart.
-const SPEND_TABLE = 324
+// The room the spend table's five columns need: the swatch, `Sonnet 5.6` and the four numbers, 8 px apart.
+const SPEND_TABLE = 352
+const WEEK_COL = 74 // and its part of the weekly limit, when there is one
 
 // The saving and the spend split by model, on the Spawns page and on Home (`head` titles it there). A pane too narrow for the
 // table puts the numbers under each model, every one with its word, so they never lose their column title.
 export function spendCard(s: SpendIn, paneW: number, head: Block | null = null): Block {
   const room = textRoom(paneW)
-  const wide = room >= SPEND_TABLE
+  const weekly = s.models.some(m => !!m.week)
+  const wide = room >= SPEND_TABLE + (weekly ? WEEK_COL : 0)
   // the saving as the headline, what it compares under it: the full line at any width, on two lines when the pane is narrow
-  const vn = Math.min(2, estLines(s.versus, room, 12))
+  const vn = Math.min(3, estLines(tab(s.versus), room - 12, 12)) // room to spare: the estimate may be a few px short, and a blank line beats a cut word
   const top = stack([{ html: `<div class="big${s.tone ? ` ink t-${s.tone}` : ''}">${esc(s.saved)}</div>`, h: 20 }, { html: `<div class="mt2" style="-webkit-line-clamp:${vn};height:${vn * CAP}px;font-variant-numeric:tabular-nums"><span class="q">${esc(s.versus)}</span></div>`, h: vn * CAP }], 2)
   const bar: Block | null =
     s.models.length === 0
@@ -586,14 +591,16 @@ export function spendCard(s: SpendIn, paneW: number, head: Block | null = null):
       : { html: `<div class="bar">${s.models.filter(m => m.pct > 0).map(m => `<i class="t-${m.tone}" style="width:calc(${Math.max(1, m.pct).toFixed(1)}% - 2px)"></i>`).join('')}<i class="rest"></i></div>`, h: 6 }
   const titles: Block | null =
     wide && s.models.length > 0
-      ? { html: '<div class="row thead"><span class="sw0"></span><span class="cap grow">Model</span><span class="cap c0">Tokens</span><span class="cap c1">Agents</span><span class="cap c2">Cost</span><span class="cap c3">%</span></div>', h: CAP }
+      ? { html: `<div class="row thead"><span class="sw0"></span><span class="cap grow">Model</span><span class="cap c0">Tokens</span><span class="cap c1">Agents</span><span class="cap c2">Cost</span><span class="cap c3">Share</span>${weekly ? '<span class="cap c4">Week</span>' : ''}</div>`, h: CAP }
       : null
   const rows = s.models.map((m): Block => {
     const name = `<span class="sw t-${m.tone}"></span><span class="grow one">${esc(m.label)}</span>`
-    if (wide) return { html: `<div class="row">${name}<span class="c0 dim num">${esc(m.tokens || '—')}</span><span class="c1 dim num">${m.spawns}</span><span class="c2 dim num">${esc(m.usd)}</span><span class="c3 num">${m.pct}%</span></div>`, h: LINE }
-    const words = [m.tokens ? `${m.tokens} tokens` : '', `${m.spawns} agent${m.spawns === 1 ? '' : 's'}`, m.usd].filter(Boolean).join(' · ')
+    if (wide) return { html: `<div class="row">${name}<span class="c0 dim num">${esc(m.tokens || '—')}</span><span class="c1 dim num">${m.spawns}</span><span class="c2 dim num">${esc(m.usd)}</span><span class="c3 num">${m.pct}%</span>${weekly ? `<span class="c4 num">${esc(m.week ?? '')}</span>` : ''}</div>`, h: LINE }
+    // narrow: how many agents and the share of their spend beside the name; tokens, amount and the week's part under it, as the totals read
+    const words = [m.tokens, m.usd, m.week].filter(Boolean).join(' · ')
     const n = Math.min(2, estLines(words, room - 20, 12)) // the swatch's indent and the line's padding: room to spare, never a cut
-    return stack([{ html: `<div class="row">${name}<span class="c3 num">${m.pct}%</span></div>`, h: LINE }, { html: `<div class="mt2 pad" style="-webkit-line-clamp:${n};height:${n * CAP}px"><span class="q">${esc(words)}</span></div>`, h: n * CAP }], 2)
+    const side = `${m.spawns} agent${m.spawns === 1 ? '' : 's'} · ${m.pct}%`
+    return stack([{ html: `<div class="row">${name}<span class="dim num fix small">${side}</span></div>`, h: LINE }, { html: `<div class="mt2 pad" style="-webkit-line-clamp:${n};height:${n * CAP}px"><span class="q">${esc(words)}</span></div>`, h: n * CAP }], 2)
   })
   return cardOf([stack([head, top, bar, titles, ...rows], GAP), s.facts.length > 0 ? spendFacts(s.facts, room) : null])
 }
@@ -602,7 +609,13 @@ export function spendCard(s: SpendIn, paneW: number, head: Block | null = null):
 // so no number is ever cut in a narrow pane.
 function spendFacts(list: Fact[], room: number): Block {
   const parts = list.map((f): Block => {
-    if (estLines(`${f.label} ${f.value}`, room - 28, 14) <= 1) return facts([f])
+    if (estLines(`${f.label} ${tab(f.value)}`, room - 28, 14) <= 1) return facts([f])
+    const n = estLines(tab(f.value), room - 12, 14)
+    if (n > 1) {
+      // wider than the narrowest pane: the value goes on, breaking only after a dot (never between ≈ and its number)
+      const text = f.value.replace(/([≈≥]) /g, '$1\u00a0').replace(/ ·/g, '\u00a0·')
+      return stack([{ html: `<div class="fact"><span class="k">${esc(f.label)}</span></div>`, h: LINE }, { html: `<div style="text-align:end;white-space:normal;line-height:${LINE}px;height:${n * LINE}px;font-variant-numeric:tabular-nums">${esc(text)}</div>`, h: n * LINE }], 0)
+    }
     return stack([{ html: `<div class="fact"><span class="k">${esc(f.label)}</span></div>`, h: LINE }, { html: `<div class="fact" style="justify-content:flex-end"><span class="v" dir="auto">${esc(f.value)}</span></div>`, h: LINE }], 0)
   })
   return stack(parts, GAP)

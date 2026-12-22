@@ -157,7 +157,7 @@ def gate_question(st):
             "1) `Auto (recommended)` — sized per task by topic, side, tier (Minor {0} · Normal {1} · Sensitive {2} · Critical {3} agents), no more questions this session; "
             "2) `This task: N agents` — N from your route plan, with units and $ estimate; "
             "3) `Main session only` — 0 agents this task" + (" (costly)" if m == "orchestrator" else "") + "; "
-            "4) " + ("`Max: N agents · M parallel` for a Large task" if m == "orchestrator" else "`Switch main to Opus 5.5 and orchestrate` — tell the user in one line to pick Opus in the model picker and send \"go\"") +
+            "4) " + ("`Max: N agents · M parallel` for a Large task" if m == "orchestrator" else "`Switch main to Opus 5.6 and orchestrate` — tell the user in one line to pick Opus in the model picker and send \"go\"") +
             ". The user may type a number or `off` in Other. The hook records the answer.").format(*AGENT_BUDGETS[m])
 
 
@@ -390,13 +390,91 @@ LOOP_GUARD = 3  # rounds with no word from the user before the hook stops a loop
 CHECK_WORDS = ("Verify", "Approve") + tuple(REVIEW_SIDES.values())  # the sides whose FAIL sends the work back for another round (Approve: the Fable workflow's)
 
 
+def count_or_off(cwd, key, default):
+    """A `- Key = N | off` override as a number: 0 for off / none / 0 (also `00`), the default for anything that is not a whole number."""
+    w = first_word(override_value(cwd, key))
+    if w in OFF_WORDS:
+        return 0
+    return int(w) if re.fullmatch(r"[0-9]+", w) else default
+
+
 def loop_limit(cwd):
     """`- Loop guard = N | off` (default 3): the Nth FAIL of one check (Verify or a reviewer) on one topic, or the Nth Judge or
     Explainer, with no word from the user since, stops the loop. 0 / off / none = never."""
-    w = first_word(override_value(cwd, "Loop guard"))
-    if w in OFF_WORDS:
+    return count_or_off(cwd, "Loop guard", LOOP_GUARD)
+
+
+FABLE_TAKEOVER = 2  # Approve FAILs on one topic before Fable does the fix itself (`- Fable takeover = N | off`)
+
+
+def takeover_limit(cwd):
+    """`- Fable takeover = N | off` (default 2): in the Fable workflow, after the Nth Approve FAIL on one topic the Work on it runs on Fable.
+    0 / off / none = never."""
+    return count_or_off(cwd, "Fable takeover", FABLE_TAKEOVER)
+
+
+def take_entry(st, topic):
+    """(key, entry) of a topic in st fable_take, case and spacing ignored (`billing cap` is `Billing Cap`); (topic, None) when it has none or a broken one."""
+    take = st.get("fable_take") if isinstance(st.get("fable_take"), dict) else {}
+    key = next((k for k in take if topic_norm(k) == topic_norm(topic)), topic)
+    e = take.get(key)
+    ok = isinstance(e, dict) and all(isinstance(e.get(k), (int, float)) and not isinstance(e.get(k), bool) and math.isfinite(e[k]) for k in ("n", "ts"))
+    return key, e if ok else None
+
+
+def new_round(row, started, last):
+    """True when a check's agent began after the last counted FAIL's reply (`last`, None = none yet): agents that ran side by side are one round.
+    `started`: when it began, else the row's reopened_ts (a resumed agent) or ts. A `last` that is no time, or lies ahead (the clock went back), is none."""
+    if not isinstance(last, (int, float)) or not last <= time.time() + 1:
+        return True
+    start = started or row.get("reopened_ts") or row.get("ts")
+    return (start if isinstance(start, (int, float)) else 0) > last
+
+
+def takeover_n(st, cwd, topic):
+    """The topic's counted Approve FAILs once they reach the limit while the Fable workflow runs (Fable does the fix now), else 0. Any error: 0."""
+    try:
+        lim = takeover_limit(cwd)
+        n = int((take_entry(st, topic)[1] or {}).get("n") or 0) if topic else 0
+        return n if lim and n >= lim and fable_wf_on(st, cwd) else 0
+    except Exception:
         return 0
-    return int(w) if w.isdigit() and int(w) > 0 else LOOP_GUARD
+
+
+def takeover_count(st, row, cwd, started=None):
+    """An Approve reply of the Fable workflow: a FAIL adds one to st fable_take[topic] ({n, ts of the last counted FAIL's reply}), a PASS drops the topic.
+    FAILs of one round count once: an agent that started (`started`, else the row's reopened_ts or ts) before the last counted FAIL adds nothing. A prompt
+    of the user's does not reset it (the loop guard's count does); a PASS or the task's end does. Returns takeover_n. Caller holds the state lock."""
+    try:
+        topic = row.get("topic")
+        if row.get("side") != "Approve" or row.get("memo") or row.get("skip") or row.get("close") or not topic or not takeover_limit(cwd) or not fable_wf_on(st, cwd):
+            return 0
+        v = str(row.get("verdict") or "").strip().upper()
+        key, old = take_entry(st, topic)
+        if v.startswith("PASS"):
+            if isinstance(st.get("fable_take"), dict):
+                st["fable_take"].pop(key, None)
+        elif v.startswith("FAIL") and new_round(row, started, old["ts"] if old else None):
+            if not isinstance(st.get("fable_take"), dict):
+                st["fable_take"] = {}  # a broken store starts over
+            st["fable_take"][key] = {"n": (old["n"] if old else 0) + 1, "ts": time.time()}
+        return takeover_n(st, cwd, topic)
+    except Exception:
+        return 0
+
+
+def takeover_fail_text(topic, n):
+    return f"VERDICT: FAIL — Fable takeover on {topic} (Approve FAILed {n}×): fix with a Work agent on fable, it runs the tests, then a fresh Approve. Do not accept the work"
+
+
+def takeover_message_text(row):
+    return (f"abofles: Fable workflow — takeover on {row.get('topic')}: Work runs {label('fable')} now; the agent you messaged runs {row_label(row)}. "
+            "Advice only: for the fix, start a new Work agent on fable at the cell's effort.")
+
+
+def takeover_warnings(warnings, topic, n):
+    """The reply's warnings with the takeover's text in place of the general `VERDICT: FAIL —` one."""
+    return [takeover_fail_text(topic, n) if str(w).startswith("VERDICT: FAIL —") else w for w in warnings]
 
 
 def loop_reset(st):
@@ -405,15 +483,24 @@ def loop_reset(st):
     st.pop("loop_stop", None)
 
 
-def loop_count_verdict(st, row):
-    """A Verify or reviewer reply on a topic: FAIL counts one more round of that check, PASS ends its loop. Caller holds the state lock."""
+def loop_count_verdict(st, row, started=None):
+    """A Verify or reviewer reply on a topic: FAIL counts one more round of that check, PASS ends its loop. Approve agents that ran side by side
+    are one round (new_round), as the Fable takeover counts them, so its fix always gets its turn first. Caller holds the state lock."""
     side = row.get("side") or ""
     if side not in CHECK_WORDS or row.get("memo") or row.get("skip") or row.get("close"):
         return
     v = str(row.get("verdict") or "").strip().upper()
     fails = st.setdefault("loop", {}).setdefault("fails", {})
     key = f"{side} on {row.get('topic') or 'its topic'}"
+    key = next((k for k in fails if topic_norm(k) == topic_norm(key)), key)  # one topic in any case and spacing
     if v.startswith("FAIL"):
+        if side == "Approve":
+            if not isinstance(st["loop"].get("at"), dict):
+                st["loop"]["at"] = {}
+            at = st["loop"]["at"]
+            if not new_round(row, started, at.get(key)):
+                return
+            at[key] = time.time()
         fails[key] = fails.get(key, 0) + 1
     elif v.startswith("PASS"):
         fails.pop(key, None)
@@ -683,6 +770,13 @@ def sendmsg(data):
                 handed_forget(st, x)
             st["running_bg"] = pending_count(sid)
             save_state(sid, st)
+            try:  # Fable takeover: a message to the topic's earlier worker sends the fix back to its model; advice only
+                row = next((r for r in reversed(ledger_rows(sid)) if r.get("agent_id") in {rid, to} or r.get("name") == to), {})
+                if row.get("side") == "Work" and row.get("model") != "fable" and takeover_n(st, project_root(data, st), row.get("topic")):
+                    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": takeover_message_text(row)}}))
+                    return
+            except Exception:
+                pass
         gate_ids = {r.get("agent_id") for r in ledger_rows(sid) if r.get("agent_id") and row_gate(r)} | set(st.get("gate_agents") or [])  # rows from before post() recorded gate_agents
         if not ((said_id and said_id in gate_ids and reopened) or (in_hand and (said_id or to) in gate_ids)):
             return  # no reply coming from a gate agent this session spawned: a failed message, a name that merely contains "judge", or an agent
@@ -1564,7 +1658,7 @@ def pre(data):
             if stop and lim and side_of(stype, prompt)[0] != "reader":
                 deny(loop_text(stop.get("why") or "the loop guard stopped the work", lim, rewind=hint_on(project_root(data, st), "Rewind hint")))
         return  # an agent outside coding, design and marketing work: the plugin leaves it alone, and post() logs it apart (no budget, no receipt)
-    _, hside, tier = parse_header(prompt)
+    htopic, hside, tier = parse_header(prompt)
     problems = []
     if model not in MODELS:
         problems.append(f"model={model or 'missing'} (need one of {sorted(MODELS)})")
@@ -1587,6 +1681,10 @@ def pre(data):
         if not (wf or approve_user):
             problems.append("the Approve agent runs only in the Fable workflow (`Fable workflow`), or once the user asked for Fable in their own message")
     wf_model = fable_wf_model(side_w) if wf and side_w else None
+    st0 = load_state(data.get("session_id", ""))
+    take = takeover_n(st0, project_root(data, st0), htopic) if wf and side_w == "Work" and htopic else 0  # Fable takeover: enough Approve FAILs on this topic
+    if take:
+        wf_model = "fable"  # the workflow's model of this fix: Opus gets the advice, Fable none
     advice_model = wf_model or (fable_wf_model("Approve") if approve_user else None)  # a step off its workflow model, Approve too: advice, never a deny
     if problems:
         deny(
@@ -1705,7 +1803,7 @@ def pre(data):
             if bg:
                 st["inflight_bg"] = st.get("inflight_bg", 0) + 1
             if data.get("tool_use_id"):  # post() or release() gives exactly this reservation back
-                st["inflight_ids"] = {**(st.get("inflight_ids") or {}), data["tool_use_id"]: {"q": is_q, "bg": bg, "gate": gkind}}  # post() reads the gate claim back, never recomputes it
+                st["inflight_ids"] = {**(st.get("inflight_ids") or {}), data["tool_use_id"]: {"q": is_q, "bg": bg, "gate": gkind, "ts": time.time()}}  # post() reads the gate claim back, never recomputes it; ts = the start, for takeover_count
             if memo_only:  # the throttle starts at the spawn, so it holds even if the agent never reports; the due flags are spent
                 st.pop("memo_semantic_due", None)
                 registry_set(cwd, memo_agent_at=int(time.time()), semantic_due=False)
@@ -1726,7 +1824,8 @@ def pre(data):
     if tn:
         msgs.append(tn)
     if advice_model and model != advice_model and not route_mod_named(ti, "Fallback", "Scope"):  # advice only: the user's request passes every block
-        msgs.append(f"abofles: Fable workflow — {side_w} runs {label(advice_model)} in it; this call runs {label(model, effort)}. Advice only: keep it when the user asked for it "
+        msgs.append(f"abofles: Fable workflow — takeover on {htopic}: Work runs {label('fable')} now; this call runs {label(model, effort)}. Advice only: start it on fable at the cell's effort."
+                    if take else f"abofles: Fable workflow — {side_w} runs {label(advice_model)} in it; this call runs {label(model, effort)}. Advice only: keep it when the user asked for it "
                     f"(`User: …` modifier), else start it on {advice_model} at the cell's effort.")
     if pc_note:
         msgs.append(pc_note)
@@ -2133,7 +2232,7 @@ def topic_note(ti, cwd, sid, user=False):
     if PRICE[model] <= PRICE[cm]:
         return None
     try:
-        rows = [r for r in ledger_rows(sid) if r.get("topic") == topic and r.get("side") == side and (r.get("ts") or 0) >= (load_state(sid).get("task_started") or 0)]
+        rows = [r for r in ledger_rows(sid) if topic_norm(r.get("topic")) == topic_norm(topic) and r.get("side") == side and (r.get("ts") or 0) >= (load_state(sid).get("task_started") or 0)]
     except Exception:
         rows = []
     if rows:

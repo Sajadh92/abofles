@@ -421,6 +421,106 @@ for n13, want13 in ((2, "context 210K. 2 open items are saved in the memo. Next 
     r = run("status.py", "--session", CSID, cwd=CP)
     check(f"CH22: status.py's clear line with {n13} saved items", r.returncode == 0 and want13 in r.stdout)
 
+# 5.5 and 5.6 rows of one alias: bill, history and status name the version that ran
+ledger("b8ver", [{"ts": 1_797_900_000 + i, "side": "Work", "model": "opus", "effort": "high", "topic": "T", "tier": 3, "status": "done", "confidence": "high", "agent_id": f"v{i}",
+                  "tokens": 1000, "usd": 0.1, "base_usd": 0.1, **({"resolved_model": m} if m else {})} for i, m in enumerate(("claude-opus-5-5", "claude-opus-5-6", None))])
+r = run("bill.py", "--session", "b8ver")
+check("bill: a bar per version (Opus 5.5 · High 1, Opus 5.6 · High 2)", re.search(r"Opus 5\.5 · High\s+1 ", r.stdout) and re.search(r"Opus 5\.6 · High\s+2 ", r.stdout))
+r = run("bill.py", "--history", "--session", "b8ver")
+check("bill --history: each line names its version", [("Opus 5.5" in l, "Opus 5.6" in l) for l in r.stdout.splitlines()[:3]] == [(True, False), (False, True), (False, True)])
+r = run("status.py", "--session", "b8ver")
+check("status: agents per version, the current one last", re.search(r"Opus 5\.5\s.* 1\n  Opus 5\.6\s.* 2\n", r.stdout))
+
+# week.py: this week's spend from the transcripts
+WH = Path(TMP, "wk")
+WP = WH / "projects" / "-p"
+WCACHE = Path(TMP, ".abofles", "week", "cache.json")
+RESETS = "2026-12-26T14:00:00Z"
+W1, W2 = "11111111-aaaa", "22222222-bbbb"
+M1 = 1_000_000
+
+
+def wl(mid, model="claude-opus-5-6", ts="2026-12-20T10:00:00.000Z", sid=None, **usage):
+    return json.dumps({"type": "assistant", "timestamp": ts, "sessionId": sid, "message": {"id": mid, "role": "assistant", "model": model, "usage": usage}}) + "\n"
+
+
+def wput(rel, text, mode="w", mtime=None):
+    p = WP / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, mode) as fh:
+        fh.write(text)
+    t = mtime or 1_797_800_000  # 2026-12-20: inside the window whatever today's date is
+    os.utime(p, (t, t))
+    return p
+
+
+def week(*args, env=None):
+    e = {k: v for k, v in ENV.items() if k not in ("ABOFLES_CLAUDE_HOME", "CLAUDE_CONFIG_DIR")}
+    r = subprocess.run([sys.executable, "-X", "utf8", str(HERE / "week.py"), *args], capture_output=True, text=True, env={**e, **(env or {"ABOFLES_CLAUDE_HOME": str(WH)})})
+    return json.loads(r.stdout) if r.returncode == 0 else r
+
+
+wk = lambda sid=W1, resets=RESETS, **k: week("--resets", resets, "--session", sid, "--json", **k)
+wput(f"{W1}.jsonl", wl("m1", output_tokens=1) + wl("m1", output_tokens=M1) + wl("old", ts="2026-12-19T13:59:59Z", output_tokens=M1) + wl("late", ts=RESETS, output_tokens=M1)
+     + wl("s1", model="<synthetic>", output_tokens=5) + "not json \"usage\" \"assistant\"\n")  # $20: the last usage line, inside the window
+wput(f"{W1}/subagents/agent-a.jsonl", wl("a1", model="claude-opus-5-5", output_tokens=M1) + wl("a2", model="claude-haiku-5-5", input_tokens=M1)  # $20 + $0.50 (a long prompt: 5x)
+     + wl("a3", model="claude-sonnet-5-6", cache_creation_input_tokens=M1, cache_creation={"ephemeral_1h_input_tokens": M1}, cache_read_input_tokens=M1))  # $4 + $0.10
+wput(f"{W1}/subagents/workflows/w1/agent-b.jsonl", wl("b1", output_tokens=M1))  # $20
+wput(f"{W2}.jsonl", wl("x1", model="gpt-9", input_tokens=7) + wl("x2", model="claude-fable-5-2", output_tokens=M1))  # $40, 7 unpriced tokens
+wput("33333333.jsonl", wl("z1", output_tokens=M1), mtime=1_797_000_000)  # not written since the window started
+want = {"v": 1, "start": "2026-12-19T14:00:00Z", "usd": 104.6, "unpriced_tokens": 7,
+        "session": {"main": 20.0, "agents": 44.6, "by_model": {"Haiku 5.5": 0.5, "Opus 5.5": 20.0, "Opus 5.6": 20.0, "Sonnet 5.6": 4.1}}}
+check("week: window, last usage line, own price with cache and long-prompt rates, main and agents by version, unpriced tokens", wk() == want)
+check("week: the same from the cache; another session's own numbers; an unknown one is 0",
+      wk() == want and wk(W2)["session"] == {"main": 40.0, "agents": 0, "by_model": {}} and wk("nope")["session"] == {"main": 0.0, "agents": 0, "by_model": {}} and wk("nope")["usd"] == 104.6)
+c = json.loads(WCACHE.read_text())
+c["files"][f"-p/{W2}.jsonl"]["msgs"]["x2"][1] = 1.0
+WCACHE.write_text(json.dumps(c))
+half = wl("m2", output_tokens=M1)
+wput(f"{W1}.jsonl", half[:40], "a")
+check("week: an unchanged file is not read again; a half-written line waits", wk()["usd"] == 65.6)
+wput(f"{W1}.jsonl", half[40:] + wl("m2", input_tokens=M1, output_tokens=M1), "a")
+check("week: only what a file grew by is read; a repeated id replaces its cost", wk()["usd"] == 89.6 and wk()["session"]["main"] == 44.0)
+wput(f"{W2}.jsonl", wl("x2", model="claude-fable-5-2", output_tokens=M1))
+check("week: a shorter file is read from 0", wk()["usd"] == 128.6 and wk()["unpriced_tokens"] == 0)
+wput("44444444.jsonl", wl("m1", output_tokens=M1) + wl("n1", output_tokens=M1), mtime=1_797_900_000)
+check("week: a message a resumed session copied counts once, for the session that sent it", wk()["usd"] == 148.6 and wk("44444444")["session"]["main"] == 20.0 and wk()["session"]["main"] == 44.0)
+for bad in ("", "{", "[]", json.dumps({**json.loads(WCACHE.read_text()), "files": {"x": {"size": "1"}}}),
+            *(re.sub(r'("-p/11111111-aaaa\.jsonl":.*?"m1":\["claude-opus-5-6",)20\.0', r"\g<1>" + v, WCACHE.read_text(), count=1) for v in ("Infinity", "NaN", "-1.0"))):
+    WCACHE.write_text(bad)
+    check(f"week: a damaged cache ({bad[:12]!r}, {[v for v in ('Infinity', 'NaN', '-1.0') if v in bad]}) is a full read", wk()["usd"] == 148.6 and json.loads(WCACHE.read_text())["head"]["start"] == want["start"])
+# a fork: the original goes on after it (written last), both files start at the same time, the copied lines keep the original's session id
+WF = Path(TMP, "wf") / "projects" / "-p"
+WP, keep_wp = WF, WP
+O1, F1, O2, F2 = "99999999-orig", "00000000-fork", "88888888-orig", "00000001-fork"  # the forks' names sort first
+wput(f"{F1}.jsonl", wl("p1", sid=O1, output_tokens=M1) + wl("p2", sid=F1, output_tokens=M1), mtime=1_797_800_000)
+wput(f"{O1}.jsonl", wl("p1", sid=O1, output_tokens=M1) + wl("p3", sid=O1, output_tokens=M1), mtime=1_797_900_000)
+# a copy whose lines were given the new session's id: the file that started first has them (its first line is no message and before the window)
+wput(f"{F2}.jsonl", wl("q1", sid=F2, output_tokens=M1) + wl("q2", sid=F2, output_tokens=M1), mtime=1_797_800_000)
+wput(f"{O2}.jsonl", json.dumps({"type": "queue-operation", "timestamp": "2026-12-01T00:00:00Z"}) + "\n" + wl("q1", sid=O2, output_tokens=M1), mtime=1_797_900_000)
+WP, we = keep_wp, {"ABOFLES_CLAUDE_HOME": str(WF.parent.parent)}
+for when in ("full read", "from the cache"):
+    check(f"week: a copied message is the original session's, though that file was written last ({when})",
+          [wk(s, env=we)["session"]["main"] for s in (O1, F1, O2, F2)] == [40.0, 20.0, 20.0, 20.0] and wk(env=we)["usd"] == 100.0)
+if hasattr(os.stat(TMP), "st_birthtime"):
+    # a copy given the new session's id and the same first message: the file made first has it, though the fork's name sorts first
+    WB = Path(TMP, "wb") / "projects" / "-p"
+    WP, keep_wp = WB, WP
+    wput("99999999-made.jsonl", wl("r1", sid="99999999-made", output_tokens=M1), mtime=1_797_800_000)
+    wput("00000000-copy.jsonl", wl("r1", sid="00000000-copy", output_tokens=M1), mtime=1_797_900_000)
+    WP, wb = keep_wp, {"ABOFLES_CLAUDE_HOME": str(WB.parent.parent)}
+    check("week: a tie on the first message goes to the file made first", [wk(s, env=wb)["session"]["main"] for s in ("99999999-made", "00000000-copy")] == [20.0, 0.0])
+check("week: a jitter of seconds, an offset and a long fraction keep the window", all(wk(resets=v)["start"] == want["start"] for v in ("2026-12-26T13:59:59.912345678Z", "2026-12-26T17:00:00+03:00", "2026-12-26T14:00:01+0000")))
+check("week: a new window drops the cache", wk(resets="2026-12-27T14:00:00Z")["usd"] == 20.0 and json.loads(WCACHE.read_text())["head"]["start"] == "2026-12-20T14:00:00Z")
+check("week: CLAUDE_CONFIG_DIR is followed; no Claude folder is $0", wk(env={"CLAUDE_CONFIG_DIR": str(WH)})["usd"] == 148.6 and wk(env={"CLAUDE_CONFIG_DIR": str(WH / "none")})["usd"] == 0)
+WCACHE.unlink()
+ps = [subprocess.Popen([sys.executable, "-X", "utf8", str(HERE / "week.py"), "--resets", RESETS, "--session", W1], stdout=subprocess.PIPE, text=True,
+                       env={**ENV, "ABOFLES_CLAUDE_HOME": str(WH)}) for _ in range(6)]
+check("week: six at once agree and leave a whole cache and no temp file", len({p.communicate()[0] for p in ps}) == 1 and wk()["usd"] == 148.6 and sorted(p.name for p in WCACHE.parent.iterdir()) == ["cache.json", "lock"])
+for a in (["--resets", "soon"], ["--resets", "2026-13-40T00:00:00Z"], ["--resets", "0001-01-02T00:00:00Z"], ["--resets"], [], ["--resets", RESETS, "--x"]):
+    r = week(*a)
+    check(f"week: {a} -> exit 2, one line on stderr", isinstance(r, subprocess.CompletedProcess) and r.returncode == 2 and not r.stdout and len(r.stderr.strip().splitlines()) == 1)
+
 shutil.rmtree(TMP, ignore_errors=True)
 if FAILS:
     print(f"{len(FAILS)} FAILED")

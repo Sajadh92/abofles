@@ -1058,9 +1058,11 @@ FWF_OFFER_NOTE = (f"abofles: the user asked for Fable. Before the next agent, as
                   f"and names the workflow in one line ({FWF_ROLES}; every agent keeps its cell's effort), options in this order — `{FWF_LABELS[0]}`, "
                   f"`{FWF_LABELS[1]}`, `{FWF_LABELS[2]}`. The question gate lets it through with no Judge; the hook records the answer. Then go on with the task.")
 FWF_ON_NOTE = (f"abofles: Fable workflow on for this task (`Fable workflow = on`): {FWF_ROLES}; every agent keeps its cell's effort, only the model changes. "
-               "The last check before the receipt is the Approve agent: abofles:abofles-approver, header `abofles: <Topic> / Approve · T<n>`.")
+               "The last check before the receipt is the Approve agent: abofles:abofles-approver, header `abofles: <Topic> / Approve · T<n>`."
+               " After `Fable takeover` Approve FAILs on one topic (default 2) Fable does that fix itself.")
 FWF_NAMED_NOTE = (f"abofles: the user named the Fable workflow: on for this task, ask no box. {FWF_ROLES}; every agent keeps its cell's effort, only the model changes. "
-                  "The last check before the receipt is the Approve agent: abofles:abofles-approver, header `abofles: <Topic> / Approve · T<n>`.")
+                  "The last check before the receipt is the Approve agent: abofles:abofles-approver, header `abofles: <Topic> / Approve · T<n>`."
+                  " After `Fable takeover` Approve FAILs on one topic (default 2) Fable does that fix itself.")
 
 
 def fwf_prompt_note(cwd, st, data=None, first=False):
@@ -1605,10 +1607,10 @@ def open_problem_rows(rows, since=0):
     pane's Open FAIL, status.py, bill.py, the receipt's note and the clear hint."""
     passed, out = set(), []
     for r in reversed(rows):
-        if not r.get("resolved") and (r.get("ts") or 0) >= since and ((r.get("verdict") == "FAIL" and r.get("topic") not in passed) or r.get("attention")):  # a PASS settles a FAIL; an ATTENTION waits for its resolve
+        if not r.get("resolved") and (r.get("ts") or 0) >= since and ((r.get("verdict") == "FAIL" and topic_norm(r.get("topic")) not in passed) or r.get("attention")):  # a PASS settles a FAIL; an ATTENTION waits for its resolve
             out.append(r)
         if r.get("verdict") == "PASS":
-            passed.add(r.get("topic"))
+            passed.add(topic_norm(r.get("topic")))
     return out[::-1]
 
 
@@ -1620,7 +1622,7 @@ def row_ref(r):
 def rerun_ok(rows, i):
     """True when a later row of the same side and topic came back done and not low: the partial, blocked or low reply at `i` was escalated and is settled."""
     r = rows[i]
-    return any(x.get("side") == r.get("side") and x.get("topic") == r.get("topic") and x.get("status") == "done" and x.get("confidence") != "low" for x in rows[i + 1:])
+    return any(x.get("side") == r.get("side") and topic_norm(x.get("topic")) == topic_norm(r.get("topic")) and x.get("status") == "done" and x.get("confidence") != "low" for x in rows[i + 1:])
 
 
 def memo_mine(line, sid, root=None):
@@ -1825,7 +1827,7 @@ def close_row(row, text, st, sid, cwd, how="", note=""):
     # the full usage is added — the delta is right even when a receipt reset the task in between (taking it back first would clamp at 0)
     earlier = (row.get("tokens") or 0, row.get("usd") or 0.0, row.get("base_usd") or 0.0) if row.get("tokens") is not None and not row.get("close") else None
     spend = (spend_apart(st, sid, row.get("agent_id"), row.get("model"), row.get("base_model")) if row.get("close") else
-             add_spend(st, sid, row.get("agent_id"), row.get("model"), f"{row.get('side') or '?'} {label(row.get('model'), row.get('effort'))}", row.get("base_model")))
+             add_spend(st, sid, row.get("agent_id"), row.get("model"), row.get("side") or "?", row.get("effort"), row.get("base_model")))
     if earlier and spend:
         st["task_tokens"] = max(0, st.get("task_tokens", 0) - earlier[0])
         st["task_usd"] = max(0.0, st.get("task_usd", 0.0) - earlier[1])
@@ -1843,6 +1845,9 @@ def close_row(row, text, st, sid, cwd, how="", note=""):
     row["completed_ts"] = int(time.time())
     if text and not had_verdict:
         loop_count_verdict(st, row)  # a background Verify or reviewer FAIL is one more round of that check (a re-close counts nothing twice)
+        tk = takeover_count(st, row, cwd)
+        if tk:  # Fable takes the fix over: the warning says so
+            warnings = takeover_warnings(warnings, row.get("topic"), tk)
     if note:
         warnings = list(warnings) + [note]
     row["warnings"] = warnings or None

@@ -578,7 +578,7 @@ def memo_health_tests(check):
         # ── compact: postcompact ──
         rc = mkroot()
         CA = "cmpAAAA1-1111-2222"
-        HM.memo_journal(str(rc), CA, HM.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → started the cap\n- `check` → ok"))
+        HM.memo_journal(str(rc), CA, HM.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → started the cap\n- `check` → ok"))
         sf_ = lambda r, sid: Path(r, ".claude", "abofles-memo.d", f"{sid[:8]}.md")
         cf_ = lambda r, sid: HM.compact_path(sid)
         out = hrun("postcompact", {"session_id": CA, "cwd": str(rc), "trigger": "auto", "compact_summary": SUMMARY})
@@ -646,7 +646,7 @@ def memo_health_tests(check):
         check("compact: parse — `None.` with more after it is nothing pending; a note on the context size or on starting no work is no work", q == {"task": "Moved the file.", "left": [], "next": "", "done": [], "idle": True})
         q = HM.parse_compact_summary("7. Pending Tasks:\n   - None of the exports retry yet: add it\n")
         check("compact: parse — a real task that starts with `None of` stays", bool(q) and q["left"] == ["None of the exports retry yet: add it"])
-        rcx = HM.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → " + "d " * 200 + "\n- `why` → " + "w " * 150 + "\n- `check` → " + "c " * 200 + "\n- `open` → none\n- `next` → " + "n " * 150)
+        rcx = HM.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → " + "d " * 200 + "\n- `why` → " + "w " * 150 + "\n- `check` → " + "c " * 200 + "\n- `open` → none\n- `next` → " + "n " * 150)
         for _ in range(6):
             HM.memo_journal(str(rx), "xc000000-1111", rcx)
         HM.memo_health(str(rx), sid="zzzzzzzz")
@@ -745,7 +745,7 @@ def memo_health_tests(check):
         out = hrun("precompact", {"session_id": "cmpPRE01-1", "cwd": str(rp), "trigger": "auto"})
         check("compact: precompact in a project with no memo -> prints nothing, creates no file, not even .claude", out is None and not Path(rp, ".claude").exists() and [p.name for p in rp.iterdir()] == [".git"])
         PD = "cmpDDDD1-1111-2222"
-        HM.memo_journal(str(rp), PD, HM.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → built the badge\n- `check` → ok\n- `open` → owner decision: keep the badge wide?"))
+        HM.memo_journal(str(rp), PD, HM.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → built the badge\n- `check` → ok\n- `open` → owner decision: keep the badge wide?"))
         old = re.sub(r"Written   \d{4}-\d\d-\d\d \d\d:\d\d.*", "Written   2020-01-01 00:00", sf_(rp, PD).read_text())
         sf_(rp, PD).write_text(old)
         out = hrun("precompact", {"session_id": PD, "cwd": str(rp), "trigger": "auto"})
@@ -788,7 +788,7 @@ def memo_health_tests(check):
         r12 = mkroot()
         XA, XB = "twoaaaa1-1111", "twobbbb1-2222"
         for s_ in (XA, XB):
-            HM.memo_journal(str(r12), s_, HM.parse_receipt(f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → work of {s_[:8]}\n- `check` → ok"))
+            HM.memo_journal(str(r12), s_, HM.parse_receipt(f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → work of {s_[:8]}\n- `check` → ok"))
         old_b = re.sub(r"Written   \d{4}-\d\d-\d\d \d\d:\d\d.*", "Written   2020-01-01 00:00", sf_(r12, XB).read_text()); sf_(r12, XB).write_text(old_b)
         os.utime(sf_(r12, XB), (ago(1), ago(1)))
         bB, mB = sf_(r12, XB).read_bytes(), sf_(r12, XB).stat().st_mtime_ns
@@ -1520,7 +1520,7 @@ def sub_session_tests(check):
         check("session cell: Matrix = economy uses the same column", S.session_cell(str(proj), "Unit Test", 3)[:2] == ("opus", "medium") and S.session_cell(str(proj), "Unit Test", 4)[:2] == ("opus", "high"))
         block("Sub session = haiku·low", "Unit Test / Session = opus·xhigh")
         check("session cell: precedence chat (User: on the header) > Topic / Session > Sub session > cell",
-              S.session_cell(str(proj), "Unit Test", 2, " · T2 · User: Opus 5.5 · High")[:3] == ("opus", "high", "User")
+              S.session_cell(str(proj), "Unit Test", 2, " · T2 · User: Opus 5.6 · High")[:3] == ("opus", "high", "User")
               and S.session_cell(str(proj), "Unit Test", 2)[:3] == ("opus", "xhigh", "Unit Test / Session")
               and S.session_cell(str(proj), "Other Topic", 2)[:3] == ("haiku", "low", "Sub session"))
         block()
@@ -1530,19 +1530,19 @@ def sub_session_tests(check):
               and S.OVERRIDE_KEYS["Session routing"] == {"kind": "select", "options": ["on", "warn", "off"], "default": "on"}
               and all(S.override_known("Sub sessions", v) for v in ("3", "off", "none", "0")) and not S.override_known("Sub sessions", "many"))
         check("parse_session_header: topic, tier and the modifiers; an Agent header is no Session header",
-              S.parse_session_header("abofles: Billing / Session · T3 · User: Opus 5.5 · High\nx")[:2] == ("Billing", 3) and S.parse_session_header("abofles: Billing / Work · T3") is None)
+              S.parse_session_header("abofles: Billing / Session · T3 · User: Opus 5.6 · High\nx")[:2] == ("Billing", 3) and S.parse_session_header("abofles: Billing / Work · T3") is None)
 
         # ── the gate ──
         g = "gate0001"; setst(g, main_model="opus", effort="xhigh")
         o = start(g)
         check("gate: a fresh start with no model or effort is refused with the cell's values (Session cell, 🟡 T2)",
-              denied(o) and "model claude-sonnet-5-5 and effort medium" in why(o) and "🟡 Normal" in why(o) and "🪟 `Session` → **Unit Test** · Sonnet 5.5 · Medium" in why(o))
-        check("gate: the right values go through (model id or alias)", start(g, model="claude-sonnet-5-5", effort="medium") is None and start(g, model="sonnet", effort="medium") is None)
-        check("gate: values off the cell are refused", denied(start(g, model="claude-opus-5-5", effort="xhigh")))
-        check("gate: T4 needs opus·high", "model claude-opus-5-5 and effort high" in why(start(g, prompt="abofles: Unit Test / Session · T4\nx")))
+              denied(o) and "model claude-sonnet-5-6 and effort medium" in why(o) and "🟡 Normal" in why(o) and "🪟 `Session` → **Unit Test** · Sonnet 5.6 · Medium" in why(o))
+        check("gate: the right values go through (model id or alias)", start(g, model="claude-sonnet-5-6", effort="medium") is None and start(g, model="sonnet", effort="medium") is None)
+        check("gate: values off the cell are refused", denied(start(g, model="claude-opus-5-6", effort="xhigh")))
+        check("gate: T4 needs opus·high", "model claude-opus-5-6 and effort high" in why(start(g, prompt="abofles: Unit Test / Session · T4\nx")))
         block("Session routing = warn")
         o = start(g)
-        check("gate: Session routing = warn turns the refusal into a note", not denied(o) and "should carry model claude-sonnet-5-5" in note(o))
+        check("gate: Session routing = warn turns the refusal into a note", not denied(o) and "should carry model claude-sonnet-5-6" in note(o))
         block("Session routing = off")
         check("gate: Session routing = off is silent", start(g) is None and start(g, prompt="no header") is None)
         block()
@@ -1555,10 +1555,10 @@ def sub_session_tests(check):
         o = start(g, target="cloud")
         check("gate: cloud -> allowed with a note that the routing cannot apply", not denied(o) and "cannot apply" in note(o))
         c = "ceil0001"; setst(c, main_model="sonnet", effort="medium")
-        o = start(c, prompt="abofles: Unit Test / Session · T3\nx", model="claude-sonnet-5-5", effort="medium")
-        check("ceiling: a T3 sub session from a Sonnet main goes through at Sonnet with Capped", not denied(o) and "Capped: main is Sonnet 5.5 · Medium" in note(o))
+        o = start(c, prompt="abofles: Unit Test / Session · T3\nx", model="claude-sonnet-5-6", effort="medium")
+        check("ceiling: a T3 sub session from a Sonnet main goes through at Sonnet with Capped", not denied(o) and "Capped: main is Sonnet 5.6 · Medium" in note(o))
         o = start(c, prompt="abofles: Unit Test / Session · T3\nx")
-        check("ceiling: ... the refusal asks for the main's own setting and says Capped", denied(o) and "model claude-sonnet-5-5 and effort medium" in why(o) and "Capped: main is Sonnet 5.5 · Medium" in why(o))
+        check("ceiling: ... the refusal asks for the main's own setting and says Capped", denied(o) and "model claude-sonnet-5-6 and effort medium" in why(o) and "Capped: main is Sonnet 5.6 · Medium" in why(o))
 
         # ── the cap ──
         cp = "cap00001"; setst(cp, main_model="opus", effort="xhigh")
@@ -1566,7 +1566,7 @@ def sub_session_tests(check):
         for n in ("drp-489", "docs-sync", "cli-cleanup"):
             rec(f"local_{n}", cliSessionId=f"c-{n}", isArchived=False, spawnedFrom={"sessionId": "local_me", "name": n, "sideSession": True})
         rec("local_other", cliSessionId="c-other", isArchived=False, spawnedFrom={"sessionId": "local_someone", "name": "theirs", "sideSession": True})
-        ok_ = dict(model="claude-sonnet-5-5", effort="medium")
+        ok_ = dict(model="claude-sonnet-5-6", effort="medium")
         o = start(cp, **ok_)
         check("cap: three open records of this session -> the fourth start is refused and names them", denied(o) and "3 sub sessions open (" in why(o)
               and all(n in why(o) for n in ("drp-489", "docs-sync", "cli-cleanup")) and "the cap is 3 (Sub sessions)" in why(o) and "only on the user's yes" in why(o) and "theirs" not in why(o))
@@ -1617,28 +1617,28 @@ def sub_session_tests(check):
         check("post: one ledger row per start, side Session, status open, model/effort/topic/tier/title/name", o is None and len(r) == 1 and r[0]["side"] == "Session"
               and r[0]["status"] == "open" and (r[0]["model"], r[0]["effort"], r[0]["topic"], r[0]["tier"], r[0]["description"], r[0]["name"]) == ("sonnet", "medium", "Unit Test", 2, "Fix the thing", "n1"))
         o = started(p, "local_f1", context="fork")
-        check("post: a fork (inherits Opus 5.5 · Extra) -> set_session_model and set_session_effort with the cell's values on its id",
-              "Call set_session_model (claude-sonnet-5-5) and set_session_effort (medium) on local_f1 now." in note(o) and "runs on Opus 5.5 · Extra" in note(o))
-        rec("local_r1", cliSessionId="c-r1", model="claude-opus-5-5", effort="high", spawnedFrom={"sessionId": "local_x", "sideSession": True})
+        check("post: a fork (inherits Opus 5.6 · Extra) -> set_session_model and set_session_effort with the cell's values on its id",
+              "Call set_session_model (claude-sonnet-5-6) and set_session_effort (medium) on local_f1 now." in note(o) and "runs on Opus 5.6 · Extra" in note(o))
+        rec("local_r1", cliSessionId="c-r1", model="claude-opus-5-6", effort="high", spawnedFrom={"sessionId": "local_x", "sideSession": True})
         o = started(p, "local_r1", context="fork")
-        check("post: the setting comes from the new session's app record when the call has none", "runs on Opus 5.5 · High" in note(o) and [x for x in rows(p) if x["agent_id"] == "local_r1"][0]["setting"] == "record")
+        check("post: the setting comes from the new session's app record when the call has none", "runs on Opus 5.6 · High" in note(o) and [x for x in rows(p) if x["agent_id"] == "local_r1"][0]["setting"] == "record")
         o = started(p, None, initiation="own_initiative", text='Proposed "Fix the thing" (task_id: task_abc1). The user sees a card and nothing runs until they start it.')
         check("post: a proposal card writes no row and keeps its header by task id", o is None and not [x for x in rows(p) if x.get("agent_id") in (None, "")] and "task_abc1" in S.load_state(p).get("session_cards", {}))
         o = started(p, "local_c1", prompt=None, context=None, proposal_id="task_abc1")
         r = [x for x in rows(p) if x.get("agent_id") == "local_c1"]
-        check("post: the card's proposal_id start is routed from the card's header and corrected like a fork", r and r[0]["topic"] == "Unit Test" and "set_session_model (claude-sonnet-5-5)" in note(o)
+        check("post: the card's proposal_id start is routed from the card's header and corrected like a fork", r and r[0]["topic"] == "Unit Test" and "set_session_model (claude-sonnet-5-6)" in note(o)
               and "task_abc1" not in S.load_state(p).get("session_cards", {}))
         o = started(p, "local_o9", context=None, proposal_id="task_offer9")  # a title-only offer card kept nothing: the brief sent with proposal_id carries the header
         r = [x for x in rows(p) if x.get("agent_id") == "local_o9"]
         check("post: an offer card's proposal_id start is routed from its own brief (no card kept) and corrected like a fork", r and r[0]["topic"] == "Unit Test"
-              and "Call set_session_model (claude-sonnet-5-5) and set_session_effort (medium) on local_o9 now." in note(o))
+              and "Call set_session_model (claude-sonnet-5-6) and set_session_effort (medium) on local_o9 now." in note(o))
         n0 = len(rows(p))
         check("post: a start the app refused (no session_id) writes no row", started(p, None, text="Error: the user declined") is None and len(rows(p)) == n0)
         started(p, "local_nh", prompt="no header here", **ok_)
         check("post: no header -> no row, but the start is recorded for the cap's fallback", len(rows(p)) == n0 and any(x["id"] == "local_nh" for x in S.load_state(p)["sub_sessions"]))
         pc = "postcap1"; setst(pc, main_model="sonnet", effort="medium")
         o = started(pc, "local_k1", prompt="abofles: Unit Test / Session · T3\nx", **ok_)
-        check("post: held below the cell by the app's ceiling -> a line for the user to say \"raise it\"", 'say "raise it"' in note(o) and "its cell is Opus 5.5 · Medium" in note(o))
+        check("post: held below the cell by the app's ceiling -> a line for the user to say \"raise it\"", 'say "raise it"' in note(o) and "its cell is Opus 5.6 · Medium" in note(o))
 
         # ── a Session row is never an agent ──
         st_ = S.load_state(p)
@@ -1669,7 +1669,7 @@ def sub_session_tests(check):
         sc = lambda name: subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / name), "--baseline", "opus·high"], cwd=str(proj), capture_output=True, text=True, env=benv).stdout
         bo, so = sc("bill.py"), sc("status.py")
         check("bill: a Session row is no agent: 1 agent, no Sonnet bar, the cost of the Work row only", "bill for this session: 1 agent\n" in bo and "Sonnet" not in bo
-              and "Versus Opus 5.5 · High: saved 0%" in bo and "Session" not in bo)
+              and "Versus Opus 5.6 · High: saved 0%" in bo and "Session" not in bo)
         check("status: a Session row is no agent: 1 agent, no Sonnet bar, saved 0%", "this session: 1 agent ·" in so and "saved 0%" in so and "Sonnet" not in so)
         (lw / "billsess.jsonl").write_text(json.dumps({"ts": 2, "agent_id": "local_s9", "side": "Session", "topic": "T", "status": "open", "model": "sonnet", "effort": "medium"}) + "\n")
         bo, so = sc("bill.py"), sc("status.py")
@@ -1682,11 +1682,11 @@ def sub_session_tests(check):
         call(S.prompt, {"session_id": q, "cwd": str(proj), "prompt": "abofles: Unit Test / Session · T2\nFix the thing\nreport back"})
         sq = S.load_state(q)
         check("inside: the first prompt's header keeps the tier and the routed setting", (sq.get("sub_route") or {}).get("tier") == 2 and (sq["sub_route"]["model"], sq["sub_route"]["effort"]) == ("sonnet", "medium"))
-        check("inside: the main: line fits the routed setting", S.main_line({**sq, "main_model": "sonnet", "effort": "medium"}, None, str(proj), q) == "main: Sonnet 5.5 · Medium fits this 🟡 Normal sub-session task")
-        check("inside: ... or suggests it", S.main_line({**sq, "main_model": "opus", "effort": "xhigh"}, None, str(proj), q).startswith("main: suggest Sonnet 5.5 · Medium for this 🟡 Normal sub-session task (now Opus 5.5 · Extra)"))
+        check("inside: the main: line fits the routed setting", S.main_line({**sq, "main_model": "sonnet", "effort": "medium"}, None, str(proj), q) == "main: Sonnet 5.6 · Medium fits this 🟡 Normal sub-session task")
+        check("inside: ... or suggests it", S.main_line({**sq, "main_model": "opus", "effort": "xhigh"}, None, str(proj), q).startswith("main: suggest Sonnet 5.6 · Medium for this 🟡 Normal sub-session task (now Opus 5.6 · Extra)"))
         block("Sub session = opus·high")
         check("inside: a Sub session key set after the first prompt leaves the routed pick (session_cell applied the keys at routing)",
-              S.main_line({**sq, "main_model": "sonnet", "effort": "medium"}, None, str(proj), q) == "main: Sonnet 5.5 · Medium fits this 🟡 Normal sub-session task")
+              S.main_line({**sq, "main_model": "sonnet", "effort": "medium"}, None, str(proj), q) == "main: Sonnet 5.6 · Medium fits this 🟡 Normal sub-session task")
         block()
         call(S.prompt, {"session_id": q, "cwd": str(proj), "prompt": "abofles: Other / Session · T4\nlater prompt"})
         check("inside: only the first prompt sets it", S.load_state(q)["sub_route"]["tier"] == 2)
@@ -1813,20 +1813,20 @@ def fixes_291_tests(check, root=None):
             return call(S.session_post, {"session_id": sid, "cwd": str(proj), "tool_name": S.SESSION_TOOL, "tool_input": {k: v for k, v in ti.items() if v is not None},
                                          "tool_response": [{"type": "text", "text": res}], **(extra or {})})
         row_of = lambda sid, nid: [x for x in S.ledger_rows(sid) if x.get("agent_id") == nid]
-        ok_ = dict(model="claude-sonnet-5-5", effort="medium")
+        ok_ = dict(model="claude-sonnet-5-6", effort="medium")
 
         # 1. inside a sub session the routed pick stands: session_cell already put User: > Topic / Session > Sub session
         block("Sub session = haiku·low", "Unit Test / Session = opus·high")
         q = "in291a"
         call(S.prompt, {"session_id": q, "cwd": str(proj), "prompt": "abofles: Unit Test / Session · T2\nFix the thing"})
         sq = S.load_state(q)
-        check("2.9.1 inside: Sub session + Topic / Session -> the child's main: line fits the routed Opus 5.5 · High, not the Sub session Haiku",
-              S.main_line({**sq, "main_model": "opus", "effort": "high"}, None, str(proj), q) == "main: Opus 5.5 · High fits this 🟡 Normal sub-session task")
+        check("2.9.1 inside: Sub session + Topic / Session -> the child's main: line fits the routed Opus 5.6 · High, not the Sub session Haiku",
+              S.main_line({**sq, "main_model": "opus", "effort": "high"}, None, str(proj), q) == "main: Opus 5.6 · High fits this 🟡 Normal sub-session task")
         q = "in291b"
-        call(S.prompt, {"session_id": q, "cwd": str(proj), "prompt": "abofles: Other Topic / Session · T2 · User: Sonnet 5.5 · High\nFix the thing"})
+        call(S.prompt, {"session_id": q, "cwd": str(proj), "prompt": "abofles: Other Topic / Session · T2 · User: Sonnet 5.6 · High\nFix the thing"})
         sq = S.load_state(q)
         check("2.9.1 inside: a User: pick on the header beats the Sub session key in the child's main: line",
-              S.main_line({**sq, "main_model": "sonnet", "effort": "high"}, None, str(proj), q) == "main: Sonnet 5.5 · High fits this 🟡 Normal sub-session task")
+              S.main_line({**sq, "main_model": "sonnet", "effort": "high"}, None, str(proj), q) == "main: Sonnet 5.6 · High fits this 🟡 Normal sub-session task")
         block()
 
         # 3. a cloud start gets no set_session_model line
@@ -1849,7 +1849,7 @@ def fixes_291_tests(check, root=None):
         check("2.9.1 subagent: a start_session from a subagent is refused at the cap", denied(o) and "the cap is 3 (Sub sessions)" in why(o))
         sb = "sub291b"; setst(sb, main_model="opus", effort="xhigh")
         o = start(sb, extra=sub_)
-        check("2.9.1 subagent: ... and refused by the routing gate when the model and effort are missing", denied(o) and "model claude-sonnet-5-5 and effort medium" in why(o))
+        check("2.9.1 subagent: ... and refused by the routing gate when the model and effort are missing", denied(o) and "model claude-sonnet-5-6 and effort medium" in why(o))
         check("2.9.1 subagent: ... and the notes meant for the main session are not sent (no header, abofles:skip, warn)",
               start(sb, prompt="no header here", extra=sub_) is None and start(sb, prompt="abofles:skip x", extra=sub_) is None)
         o = started(sb, "local_sg1", context="fork", extra=sub_)
@@ -1859,24 +1859,24 @@ def fixes_291_tests(check, root=None):
         g = "gate291a"; setst(g, main_model="opus", effort="xhigh")
         T4 = "abofles: Unit Test / Session · T4\nx"
         check("2.9.1 gate: `claude-opus-4-1` is no opus: refused", denied(start(g, prompt=T4, model="claude-opus-4-1", effort="high")))
-        check("2.9.1 gate: ... the exact id and the bare alias pass", start(g, prompt=T4, model="claude-opus-5-5", effort="high") is None and start(g, prompt=T4, model="opus", effort="high") is None)
+        check("2.9.1 gate: ... the exact id and the bare alias pass", start(g, prompt=T4, model="claude-opus-5-6", effort="high") is None and start(g, prompt=T4, model="opus", effort="high") is None)
 
         # 7. the caller's setting unknown in the state: its own app record is the ceiling
         u = "unk291a"; setst(u, main_model=None, effort=None)
-        rec("local_unk291", cliSessionId=u, model="claude-sonnet-5-5", effort="medium")
+        rec("local_unk291", cliSessionId=u, model="claude-sonnet-5-6", effort="medium")
         o = start(u, prompt="abofles: Unit Test / Session · T3\nx")
-        check("2.9.1 ceiling: main model unknown -> the gate asks the own app record's Sonnet 5.5 · Medium (Capped), not the Opus cell",
-              denied(o) and "model claude-sonnet-5-5 and effort medium" in why(o) and "Capped: main is Sonnet 5.5 · Medium" in why(o))
+        check("2.9.1 ceiling: main model unknown -> the gate asks the own app record's Sonnet 5.6 · Medium (Capped), not the Opus cell",
+              denied(o) and "model claude-sonnet-5-6 and effort medium" in why(o) and "Capped: main is Sonnet 5.6 · Medium" in why(o))
 
         # 8. a Capped child keeps the capped setting
-        rec("local_par291", cliSessionId="c-par291", model="claude-sonnet-5-5", effort="medium")
+        rec("local_par291", cliSessionId="c-par291", model="claude-sonnet-5-6", effort="medium")
         ch = "child291"
-        rec("local_ch291", cliSessionId=ch, model="claude-sonnet-5-5", effort="medium", spawnedFrom={"sessionId": "local_par291", "sideSession": True})
+        rec("local_ch291", cliSessionId=ch, model="claude-sonnet-5-6", effort="medium", spawnedFrom={"sessionId": "local_par291", "sideSession": True})
         call(S.prompt, {"session_id": ch, "cwd": str(proj), "prompt": "abofles: Unit Test / Session · T3\nFix the thing"})
         sq = S.load_state(ch)
         ml = S.main_line({**sq, "main_model": "sonnet", "effort": "medium"}, None, str(proj), ch) or ""
-        check("2.9.1 inside: a Capped child (parent on Sonnet 5.5 · Medium) keeps the capped setting: its main: line fits, no suggest … Switch",
-              (sq.get("sub_route") or {}).get("capped") is True and ml.startswith("main: Sonnet 5.5 · Medium fits") and "Switch" not in ml)
+        check("2.9.1 inside: a Capped child (parent on Sonnet 5.6 · Medium) keeps the capped setting: its main: line fits, no suggest … Switch",
+              (sq.get("sub_route") or {}).get("capped") is True and ml.startswith("main: Sonnet 5.6 · Medium fits") and "Switch" not in ml)
 
         # 9. a card brief that starts with a blank line still routes its proposal_id start
         c = "card291a"; setst(c, main_model="opus", effort="xhigh")
@@ -1961,7 +1961,7 @@ def receipt_gate_context_tests(check):
         spec = _ilu.spec_from_file_location("abofles_hook_291", str(HOOK)); M = _ilu.module_from_spec(spec); spec.loader.exec_module(M)
         led = str(Path(gh, "led")); Path(led).mkdir()
         P = Path(gh, "P"); P.mkdir(); Path(P, "src").mkdir(); Path(P, "src/a.cs").write_text("x\n")
-        tr = Path(gh, "tr.jsonl"); tr.write_text(json.dumps({"type": "assistant", "message": {"id": "m0", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "hi"}], "usage": {"input_tokens": 1, "output_tokens": 1}}}) + "\n")
+        tr = Path(gh, "tr.jsonl"); tr.write_text(json.dumps({"type": "assistant", "message": {"id": "m0", "role": "assistant", "model": "claude-opus-5-6", "content": [{"type": "text", "text": "hi"}], "usage": {"input_tokens": 1, "output_tokens": 1}}}) + "\n")
         gst = lambda sid: json.loads(Path(gh, "st", f"{sid}.json").read_text())
         jtxt = lambda sid: M.session_memo_path(str(P), sid).read_text() if M.session_memo_path(str(P), sid).exists() else ""
         WOK = "STATUS: done\nCONFIDENCE: high\nCHANGED:\n- src/a.cs — x\nRAN: none\nLEFT: none"
@@ -1981,7 +1981,7 @@ def receipt_gate_context_tests(check):
             with open(tr, "a") as fh:
                 fh.write(json.dumps({"type": "assistant", "message": {"id": f"m{time.time_ns()}", "role": "assistant", "content": [{"type": "text", "text": msg}]}}) + "\n")
             return run("receipt", {"session_id": sid, "cwd": str(P), "transcript_path": str(tr), "stop_hook_active": active, "last_assistant_message": msg}, led)
-        rcpt = lambda done, extra="": f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → {done}\n- `check` → ok{extra}"
+        rcpt = lambda done, extra="": f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → {done}\n- `check` → ok{extra}"
         blocked = lambda out: (out or {}).get("decision") == "block" and "review gate" in (out or {}).get("reason", "")
 
         # A. journal once
@@ -2028,7 +2028,7 @@ def receipt_gate_context_tests(check):
         # D. skips come from the workflow line only; a reviewer counts as done only when its newest row is PASS
         DVQ = "Data Validation QA (reports, numbers, totals)"
         begin("d291a"); sp("d291a", "Work", "abofles:abofles-worker", topic=DVQ, tier=" · T3")
-        stop("d291a", "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → data backfill skipped: later\n- `check` → ok\n- `workflow` → Work ✓ · QA skipped: no UI")
+        stop("d291a", "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → data backfill skipped: later\n- `check` → ok\n- `workflow` → Work ✓ · QA skipped: no UI")
         check("review gate skips: `skipped` in the done line skips nothing; the workflow line's QA skip counts",
               (gst("d291a").get("review_missing") or {}).get("names") == ["data"] and M.receipt_workflow("🧾 x\n- `done` → Data skipped: y\n- `check` → z") == "")
         begin("d291b"); sp("d291b", "Work", "abofles:abofles-worker")
@@ -2039,7 +2039,7 @@ def receipt_gate_context_tests(check):
         stop("d291b", rcpt("three-fails"), active=True)
 
         # E. receipt forms models really print
-        RE_ = ("Prose first.\n**🧾 3 Agents · 1 u · Saved 1%** vs Opus 5.5\n* **Done** -> fixed the cap\n- `Check` → 13 passed\n- `open` →\n  1. owner decision: ship Friday?\n"
+        RE_ = ("Prose first.\n**🧾 3 Agents · 1 u · Saved 1%** vs Opus 5.6\n* **Done** -> fixed the cap\n- `Check` → 13 passed\n- `open` →\n  1. owner decision: ship Friday?\n"
                "  2) ATTENTION: flaky test\n  - 🧭 run the suite\n- `next` → go\n- a stray bullet\nmore prose")
         pe = M.parse_receipt(RE_) or {}
         check("receipt forms: `->`, `*` bullets, bold names, any case, numbered sub-bullets; a 🧭 sub-bullet is next; a stray bullet ends the receipt",
@@ -2341,7 +2341,7 @@ def memo_fix_backlog_tests(check):
         check("fix 14: ... and a newer Now on the moving side wins", "newest task in A" in HM.sess_read(str(A), S)["Now"] and len([l for l in HM.sess_read(str(A), S)["Journal"].splitlines() if "done:" in l]) == 11)
         # 15. a receipt keeps the old Left its done does not cover, an owner decision after `none;`, never the word "ready"
         P = F.mkroot(git=False)
-        rc_ = lambda op, done="wire the FE badge — done on the order page": HM.parse_receipt(f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → {done}\n- `check` → ok\n- `open` → {op}")
+        rc_ = lambda op, done="wire the FE badge — done on the order page": HM.parse_receipt(f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → {done}\n- `check` → ok\n- `open` → {op}")
         old_ = "Written   2026-11-20 10:00\nTask      t\nLeft      wire the FE badge\nLeft      update the docs page"
         b1 = HM.receipt_now(str(P), old_, rc_("none"))
         lk1 = []; b1 = HM.receipt_now(str(P), old_, rc_("none"), looks=lk1)
@@ -2382,7 +2382,7 @@ def memo_fix_backlog_tests(check):
         check("fix 18: newest_state_path with an unknown UUID is None; memo.py now --session <it> never writes into the other session's file, nor makes one for it (exit 4)",
               HM.newest_state_path(str(R18), U18) is None and HM.newest_state_path(str(R18)).stem == "other18-1111-2222"
               and not HM.session_memo_path(str(R18), "other18-1111-2222").exists() and not HM.session_memo_path(str(R18), U18).exists() and w18.returncode == 4 and "no session" in w18.stdout)
-        n18, r18 = F.cli(R18, U18, "note", "ghost note"), F.cli(R18, U18, "receipt", stdin="🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `open` → none")
+        n18, r18 = F.cli(R18, U18, "note", "ghost note"), F.cli(R18, U18, "receipt", stdin="🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `open` → none")
         check("fix 18: ... note and receipt with an unknown --session UUID exit 4 too: no memo line, no session file, no state file",
               n18.returncode == 4 and r18.returncode == 4 and "ghost note" not in (HM.memo_path(str(R18)).read_text() if HM.memo_path(str(R18)).exists() else "")
               and not HM.session_memo_path(str(R18), U18).exists() and not HM.state_path(U18).exists())
@@ -2824,7 +2824,7 @@ def verifier_lock_plan_tests(check):
         HM.resume_block(str(R5), session_id=S5)
         check("M5: a guide refresh and the pane's copy write no shown map; the resume block the model reads does", m5a is None and HM.needs_shown_map(str(R5), S5) == {"1": HM.need_id(HM.memo_read(str(R5))["Needs you"])})
         # M6 / M7 / M10: receipt Left lines
-        rcp = lambda d, o: HM.parse_receipt(f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → {d}\n- `check` → ok\n- `open` → {o}")
+        rcp = lambda d, o: HM.parse_receipt(f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → {d}\n- `check` → ok\n- `open` → {o}")
         tmp6 = tempfile.mkdtemp()
         n6 = HM.receipt_now(tmp6, "Task      cap ticket\nLeft      BE docs page", rcp("finished the cap ticket", "wire the FE badge"))
         check("M6: a receipt that closes the old Task keeps the other old Left lines", "Left      wire the FE badge" in n6 and "Left      BE docs page" in n6)
@@ -3090,8 +3090,8 @@ def batch5_tests(check):
         # 33: the route line (and the workflow line at a task's first agent) handed out at the Agent start
         ti33 = {"subagent_type": "abofles:abofles-worker", "prompt": "abofles: Agent Orchestration Design / Work · T3 · Scope −1\nx\nLine cap: 30", "model": "opus", "effort": "high", "run_in_background": True}
         check("33 route_line: emoji, side, topic, model, effort, cap, tier name, the header's modifiers and Parallel",
-              HM.route_line(ti33) == "🛠️ `Work` → **Agent Orchestration Design** · Opus 5.5 · High · Cap 30 · 🟠 Sensitive · Scope −1 · Parallel"
-              and HM.route_line({"subagent_type": "abofles:abofles-security", "prompt": "abofles: Money / Security · T4\nq", "model": "opus", "effort": "high"}) == "🛡️ `Security` → **Money** · Opus 5.5 · High · 🔴 Critical"
+              HM.route_line(ti33) == "🛠️ `Work` → **Agent Orchestration Design** · Opus 5.6 · High · Cap 30 · 🟠 Sensitive · Scope −1 · Parallel"
+              and HM.route_line({"subagent_type": "abofles:abofles-security", "prompt": "abofles: Money / Security · T4\nq", "model": "opus", "effort": "high"}) == "🛡️ `Security` → **Money** · Opus 5.6 · High · 🔴 Critical"
               and HM.route_line({"prompt": "no header", "model": "opus", "effort": "low"}) is None)
         r33 = F.mkroot(); s33 = "route033-aaaa-bbbb-cccc-dddddddddddd"
         F.mkstate(s33, r33, gate="auto")
@@ -3187,7 +3187,7 @@ def batch7_tests(check):
     F = _MemoFixture("batch7"); HM = F.HM
     # verifier lows: the header names the model the task's base was priced at; mixed bases say so
     st_h = {"task_tokens": 1000, "task_usd": 2.0, "task_base_usd": 1.0, "task_base_models": ["sonnet"], "main_model": "opus", "spawns_since_receipt": 1}
-    check("batch 7 verify: receipt header names the base model the rows were priced at", "vs Sonnet 5.5" in HM.receipt_header(st_h))
+    check("batch 7 verify: receipt header names the base model the rows were priced at", "vs Sonnet 5.6" in HM.receipt_header(st_h))
     check("batch 7 verify: ... several base models read `each agent's main model`", "vs each agent's main model" in HM.receipt_header({**st_h, "task_base_models": ["opus", "sonnet"]}))
     try:
         def call(fn, data):
@@ -3376,10 +3376,10 @@ def batch7_tests(check):
                                 "last_spawn_offset": tp14.stat().st_size if offset_end else 0, "spawns_since_receipt": 1, "spawns": 1})
             ledger(s14, dict(wrow, topic=T14))
             return ctx(call(HM.pre, {"session_id": s14, "cwd": str(rootx), "tool_name": "Agent", "tool_use_id": "tu140", "transcript_path": str(tp14), "tool_input": tool14(0, eff)["input"]}))
-        c14a = g14([f"- 🛠️ Work → {T14} · Opus 5.5 · High · Cap 30 · 🟠 Sensitive · User: Opus asked"], [tool14(0), tool14(1)])
+        c14a = g14([f"- 🛠️ Work → {T14} · Opus 5.6 · High · Cap 30 · 🟠 Sensitive · User: Opus asked"], [tool14(0), tool14(1)])
         check("G14: a route line the model printed in this message (its own wording, before the last spawn's offset) gets no hand-out", "route line" not in c14a)
         c14b = g14(["Starting both now."], [tool14(0), tool14(1)])
-        check("G14: ... not printed, with a second Agent call in the message: the hand-out carries Parallel", f"print this route line now, unless this message already shows it: 🛠️ `Work` → **{T14}** · Opus 5.5 · High · Cap 30 · 🟠 Sensitive · Parallel" in c14b and "add the modifier" not in c14b)
+        check("G14: ... not printed, with a second Agent call in the message: the hand-out carries Parallel", f"print this route line now, unless this message already shows it: 🛠️ `Work` → **{T14}** · Opus 5.6 · High · Cap 30 · 🟠 Sensitive · Parallel" in c14b and "add the modifier" not in c14b)
         c14c = g14([], [tool14(0, "xhigh")], eff="xhigh")
         check("G14: ... a call off its cell with no modifier in the header: the hand-out says to add the one that says why", "print this route line now, unless this message already shows it:" in c14c and "add the modifier that says why" in c14c and "User: <what the user asked>" in c14c)
         ro = F.mkroot([f"{T14} / Work = opus·xhigh", "Agents = auto"])
@@ -3408,9 +3408,9 @@ def batch7_tests(check):
         check("B1-B3: bill and status print an over cost as `N% over cost ($X)`, never `saved $-X (-N%)`",
               "over cost ($" in bo and "over cost ($" in so and "saved $-" not in bo + so and "(-" not in bo + so and "over cost" in ho and "saved -" not in ho.replace("saved -\n", ""))
         check("B4/B5: status re-prices a row priced at a stale transcript size, as bill does (the same tokens on both)", "101K tokens" in so and "101K tokens" in bo)
-        check("B7: the 'Same tokens on' label names the rows' base model (Sonnet 5.5 here), not the --baseline", "Same tokens on Sonnet 5.5" in bo and "vs all Sonnet 5.5" in so)
+        check("B7: the 'Same tokens on' label names the rows' base model (Sonnet 5.6 here), not the --baseline", "Same tokens on Sonnet 5.6" in bo and "vs all Sonnet 5.6" in so)
         check("B7: ... rows priced at different base models are named as such (bill --all)", HM.base_label_of([{"tokens": 1, "base_model": "opus"}, {"tokens": 1, "base_model": "sonnet"}]) == "each session's main model"
-              and HM.base_label_of([{"tokens": 1}], "opus") == "Opus 5.5")
+              and HM.base_label_of([{"tokens": 1}], "opus") == "Opus 5.6")
         check("B14: the over-cost note names no T4-only reason; B15: the all-Opus note names Matrix = quality",
               "T4 agents" not in bo and "agents ran above" in bo and "no Read/T1–T2" not in (SCRIPTS / "bill.py").read_text() and "Matrix = quality" in (SCRIPTS / "bill.py").read_text())
         check("B4/B5: one re-price rule — a row of the open task or one priced before; an old never-priced row is not read",
@@ -3431,7 +3431,7 @@ def batch7_tests(check):
         check("B11/B12: the Session cap docs name the deny and the Verify exemption", "a Verify" in doc("skills/abofles/references/overrides.md").split("`Session cap = N`")[1][:300]
               and "denied" in doc("skills/abofles/references/memo-resume.md").split("**Session cap.**")[1][:400] and "a Verify" in doc("skills/abofles/references/memo-resume.md").split("**Session cap.**")[1][:400])
         check("B13: route.md has the model build the `main:` line, with no `fits` form", "built by you" in doc("commands/route.md") and "fits" not in doc("commands/route.md").split("1. The `main:` line")[1].split("\n2.")[0].replace("A setting that fits gets no", ""))
-        check("B16: the example's `main:` line carries its tier", "for this 🔴 Critical task (now Opus 5.5 · Medium)" in doc("skills/abofles/references/receipt-and-example.md"))
+        check("B16: the example's `main:` line carries its tier", "for this 🔴 Critical task (now Opus 5.6 · Medium)" in doc("skills/abofles/references/receipt-and-example.md"))
     finally:
         F.close()
 
@@ -4571,11 +4571,11 @@ def close_8b_tests(check):
         check("8C.4 memo: a ghost ABOFLES_SESSION (no state) exits 4 for now and note: no session file for it, nothing in the folder's newest session",
               g_.returncode == 4 and n2_.returncode == 4 and not list(Path(R10, ".claude").rglob("ghost999*")) and "ghost" not in "".join(p.read_text() for p in Path(R10).rglob("abofles-memo*") if p.is_file()))
 
-        # ── coordinator items: the close agent's cell names Sonnet 5.5; memo.py show is no close-agent read ──
+        # ── coordinator items: the close agent's cell names Sonnet 5.6; memo.py show is no close-agent read ──
         hk = lambda mode, payload: subprocess.run([sys.executable, str(HOOK), mode], input=json.dumps(payload), capture_output=True, text=True, env=dict(env, ABOFLES_LEDGER_DIR=F.led)).stdout
         ti = {"subagent_type": "abofles:abofles-close", "prompt": "abofles: Close Check / Verify · T2\nLine cap: 30", "description": "Close check", "model": "opus", "effort": "medium"}
         o_ = json.loads(hk("pre", {"session_id": Sb, "cwd": str(Rr), "tool_name": "Agent", "tool_input": ti, "tool_use_id": "tu1"}) or "{}").get("hookSpecificOutput", {}).get("permissionDecisionReason", "")
-        check("8D hook: the close agent's wrong-cell denial says Sonnet 5.5 · Medium (label()), never a bare `Sonnet 5`", "Sonnet 5.5 · Medium" in o_ and "Sonnet 5 ·" not in o_)
+        check("8D hook: the close agent's wrong-cell denial says Sonnet 5.6 · Medium (label()), never a bare `Sonnet 5`", "Sonnet 5.6 · Medium" in o_ and "Sonnet 5 ·" not in o_)
         mp = str(Path(HM.SCRIPTS_DIR) / "memo.py")
         check("8D hook: memo.py show is refused for the close agent; close-digest, path and list still read",
               bool(HM.close_agent_cmd_problem(f"python3 {mp} show")) and bool(HM.close_agent_cmd_problem(f"python3 {mp} show --scope project"))
@@ -5021,8 +5021,8 @@ def batch9_tests(check):
             HM.save_state(s7, st); return ctx(start(s7, r7, f"t{time.time()}"))
         c1, c2, hint = task(), task(), HM.load_state(s7).get("main_hint") or ""
         c3 = task("high")
-        check("E7: 2nd task gets no repeat, a changed effort gets a new line", "main: suggest Opus 5.5 · Medium, your setting (now Opus 5.5 · Extra)" in c1 and "main: suggest" not in c2 and "now Opus 5.5 · Extra" in hint
-              and "(now Opus 5.5 · High)" in c3 and "keep" not in c1 + c3 and "main: suggest" not in task("xhigh"))
+        check("E7: 2nd task gets no repeat, a changed effort gets a new line", "main: suggest Opus 5.6 · Medium, your setting (now Opus 5.6 · Extra)" in c1 and "main: suggest" not in c2 and "now Opus 5.6 · Extra" in hint
+              and "(now Opus 5.6 · High)" in c3 and "keep" not in c1 + c3 and "main: suggest" not in task("xhigh"))
 
         # ── E12: an app that runs every agent in the background, with no parameter for it ──
         mnote = HM.memo_agent_note(str(root), "sid1")
@@ -5107,7 +5107,7 @@ def batch10_tests(check):
             return sid
         say = lambda sid, text, r=None, **kw: ctx(call(HM.prompt, {"session_id": sid, "cwd": str(r or root), "prompt": text, **kw}))
         stop_ = lambda sid, text="All done.", r=None, **kw: blk(call(HM.receipt, {"session_id": sid, "cwd": str(r or root), "last_assistant_message": text, **kw}))
-        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.5\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
+        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.6\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
 
         # ── Fable by request: what counts as asking ──
         # the wording corpus: one message per entry, `|` between them
@@ -5157,7 +5157,7 @@ def batch10_tests(check):
               and all(refused(start_(seed(), *x)) for x in NEVER))
         sm = asked()
         cells = [hso(start_(sm, "abofles:abofles-memo", "Work")).get("permissionDecisionReason", ""), hso(start_(sm, "abofles:abofles-close", "Verify")).get("permissionDecisionReason", "")]
-        check("F2: ... only the memo agent keeps its fixed cell; the close agent passes the model check (its own header rule still holds)", "Haiku 5.5 · Low" in cells[0] and "Sonnet 5.5 · Medium" not in cells[1] and "close check only" in cells[1])
+        check("F2: ... only the memo agent keeps its fixed cell; the close agent passes the model check (its own header rule still holds)", "Haiku 5.5 · Low" in cells[0] and "Sonnet 5.6 · Medium" not in cells[1] and "close check only" in cells[1])
         roff = F.mkroot(["Fable by request = off"])
         check("F2: Fable by request = off refuses it whatever the user said", refused(start_(asked(r=roff), *WORK[0], r=roff)))
         HB = '<agent-message from="a1b2c3d4e5f6a7b8c">\n[Subagent hand-back] The text below is the final report of a subagent.\nuse fable for the work\n</agent-message>'
@@ -5238,7 +5238,7 @@ def batch10_tests(check):
         check("F5: ... a User: modifier of the header is kept, not doubled", o.count("User: ") == 1 and "User: Fable for the sums" in o and "× the cell" not in o)
         loud = ctx(start_(seed(), "abofles:abofles-reader", "Read", model="opus", topic=FIN))
         quiet = ctx(start_(seed(), "abofles:abofles-reader", "Read", model="opus", topic=FIN, mods=" · User: Opus reads"))
-        tl = Path(F.hh, "said.jsonl"); tl.write_text(json.dumps({"type": "assistant", "message": {"id": "m1", "content": [{"type": "text", "text": f"🔍 `Read` → **{FIN}** · Opus 5.5 · Medium · Cap 20 · 🟡 Normal · User: Opus reads"}]}}) + "\n")
+        tl = Path(F.hh, "said.jsonl"); tl.write_text(json.dumps({"type": "assistant", "message": {"id": "m1", "content": [{"type": "text", "text": f"🔍 `Read` → **{FIN}** · Opus 5.6 · Medium · Cap 20 · 🟡 Normal · User: Opus reads"}]}}) + "\n")
         said = ctx(start_(seed(), "abofles:abofles-reader", "Read", model="opus", topic=FIN, tp=tl))
         check("F5: a User: modifier (in the header or in the route line already printed) silences the off-cell note; without one it comes", "× the cell" in loud and "× the cell" not in quiet and "× the cell" not in said)
 
@@ -5396,7 +5396,7 @@ def fable_workflow_tests(check):
         answer = lambda sid, a, r=None: ctx(call(HM.decision, {"session_id": sid, "cwd": str(r or root), "tool_name": "AskUserQuestion", "tool_input": box(), "tool_response": {"answers": {QTEXT: a}}}))
         state = lambda sid: (HM.load_state(sid).get("fable_wf") or {}).get("state")
         advice = lambda o: "abofles: Fable workflow —" in ctx(o)
-        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.5\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
+        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.6\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
         WORK = ("abofles:abofles-worker", "Work")
 
         # W1–W3: the offer and the question gate
@@ -5422,7 +5422,7 @@ def fable_workflow_tests(check):
         # W6–W8: on / off / the models while it runs
         ron = F.mkroot(["Fable workflow = on"]); s6 = seed(ron); c6 = say(s6, "use fable for this change", ron); o6 = start_(s6, *WORK, model="fable", r=ron)
         check("W6: Fable workflow = on: no question, a note that it is on; a worker on Fable still passes, with the workflow's advice note", HM.FWF_MARK not in c6
-              and "Fable workflow on for this task" in c6 and not why(o6) and advice(o6) and "Work runs Opus 5.5" in ctx(o6))
+              and "Fable workflow on for this task" in c6 and not why(o6) and advice(o6) and "Work runs Opus 5.6" in ctx(o6))
         roff = F.mkroot(["Fable workflow = off"]); s7 = seed(roff); c7 = say(s7, "use fable for this change", roff); o7 = start_(s7, *WORK, model="fable", r=roff)
         check("W7: Fable workflow = off: no offer, no note; a worker on Fable passes (Fable by request), no advice", HM.FWF_MARK not in c7 and "Fable workflow" not in c7 and not why(o7)
               and not advice(o7) and "fable_wf" not in HM.load_state(s7))
@@ -5447,7 +5447,7 @@ def fable_workflow_tests(check):
 
         # W11–W13, W19: advice notes, route modifier, workflow line
         o11 = [start_(seed(**WF), "abofles:abofles-reader", "Read", model=m, effort="low") for m in ("haiku", "sonnet")]
-        check("W11: workflow on: a reader on Haiku gets the advice note (never a deny); on Sonnet none", not why(o11[0]) and advice(o11[0]) and "Read runs Sonnet 5.5" in ctx(o11[0]) and not advice(o11[1]))
+        check("W11: workflow on: a reader on Haiku gets the advice note (never a deny); on Sonnet none", not why(o11[0]) and advice(o11[0]) and "Read runs Sonnet 5.6" in ctx(o11[0]) and not advice(o11[1]))
         PLAIN = next(k for k, v in HM.workflow_table()["topics"].items() if not v.get("ov") and not v.get("caps"))
         ce = lambda r, side, t: HM.route_cell({"prompt": f"abofles: {PLAIN} / {side} · T{t}"}, str(r))[0].split("·")[1]
         a_ok = ctx(start_(seed(**WF), "abofles:abofles-analyst", "Analyse", model="fable", effort=ce(root, "Analyse", 2), topic=PLAIN))
@@ -5508,7 +5508,7 @@ def fable_workflow_tests(check):
         o22 = [start_(granted(roff), t, sd_, model="fable", r=roff) for t, sd_ in (("abofles:abofles-reader", "Read"), ("abofles:abofles-git", "Git"), ("abofles:abofles-judge", "Judge"), ("general-purpose", "Scrum"))]
         cl = why(start_(granted(roff), "abofles:abofles-close", "Verify", model="fable", r=roff)); mm = why(start_(granted(roff), "abofles:abofles-memo", "Work", model="fable", r=roff))
         check("W22: the user's Fable request: reader, git, judge and a Scrum header on Fable pass; the close agent passes the model check; the memo agent keeps Haiku · Low",
-              all(not why(o) for o in o22) and "Sonnet 5.5" not in cl and "Haiku 5.5 · Low" in mm)
+              all(not why(o) for o in o22) and "Sonnet 5.6" not in cl and "Haiku 5.5 · Low" in mm)
         check("W22: ... escalation goes on to Fable on every side once the user asked (else Work stops at opus·xhigh)",
               HM.next_setting("opus", "xhigh", "Work", 3, fable=True) == ("fable", "medium") and HM.next_setting("opus", "xhigh", "Work", 3) == (None, None))
         s23 = seed(); say(s23, "use fable"); answer(s23, "Everything on Fable")
@@ -5611,6 +5611,115 @@ def fable_workflow_tests(check):
         check("W36: a no that is not about the workflow (\"with no question box\", «بدون سؤال») still turns it on, no box; \"Fable workflow off\", «مو ورك فلو فيبل» and the plural do not",
               all(state(sid) == "on" and HM.FWF_MARK not in c for sid, c in o36) and all(state(sid) != "on" for sid, _ in n36)
               and not any(HM.fable_wf_named(t) for t in ("Fable workflow off", "مو ورك فلو فيبل", "Fable workflows are nice", "workflows fable", "بدون فيبل وركفلو", "لا فيبل وركفلو")))
+
+        # ── Fable takeover (W37–W61): after `Fable takeover` Approve FAILs on one topic the fix runs on Fable ──
+        import overrides as OE
+        tk = lambda sid: HM.load_state(sid).get("fable_take") or {}
+        arow = lambda topic="X", verdict="FAIL", **kw: {**apass, "topic": topic, "verdict": verdict, "ts": now - 30, **kw}
+        wst = lambda **kw: {**json.loads(json.dumps(WF)), **kw}  # a bare state where the workflow runs
+        def fails_(st, topic="X", n=2, r=None):  # n Approve FAILs, each agent started after the last counted FAIL; what each call returned
+            return [HM.takeover_count(st, arow(topic), str(r or root), started=time.time() + 1 + i) for i in range(n)]
+        taken = lambda n=2, topic="X", r=None, **kw: seed(r, **{**wst(), "fable_take": {topic: {"n": n, "ts": now - 60.5}}, **kw})  # a session whose topic has n counted FAILs
+        FAILED = "STATUS: done\nCONFIDENCE: high\nVERDICT: FAIL\nEVIDENCE:\n- plan step 1 — FAIL — the cap is missing\nISSUES:\nNOTE: none"
+        PASSED = FAILED.replace("FAIL", "PASS")
+        def approve_in(sid, tid, topic="X"):
+            return {"session_id": sid, "cwd": str(root), "tool_name": "Agent", "tool_use_id": tid, "tool_input": {"subagent_type": "abofles:abofles-approver", "model": "fable", "effort": "medium", "description": "x",
+                    "prompt": f"abofles: {topic} / Approve · T2\nCheck the plan against the diff of `a.py` and run the tests until they pass.\nLine cap: 20"}}
+        pre_ = lambda sid, tid, **kw: call(HM.pre, approve_in(sid, tid, **kw))
+        post_ = lambda sid, tid, text=FAILED, **kw: ctx(call(HM.post, {**approve_in(sid, tid, **kw), "tool_response": {"status": "completed", "agentId": "a" + tid, "content": [{"type": "text", "text": text}]}}))
+        T1 = "VERDICT: FAIL — Fable takeover on X (Approve FAILed 2×): fix with a Work agent on fable"
+
+        st = wst(); r37 = fails_(st)
+        check("W37: the 2nd Approve FAIL on a topic (the default) starts the takeover; the 1st does not", r37 == [0, 2] and HM.takeover_n(st, str(root), "X") == 2)
+        st = wst(); fails_(st); fails_(st, "Y", 1)
+        check("W38: the FAILs count per topic: two on X and one on Y take over X only", (HM.takeover_n(st, str(root), "X"), HM.takeover_n(st, str(root), "Y")) == (2, 0) and st["fable_take"]["Y"]["n"] == 1)
+        st = wst(); t39 = time.time() - 5; [HM.takeover_count(st, arow(), str(root), started=t39 + i) for i in (0, 1)]; n39 = st["fable_take"]["X"]["n"]
+        HM.takeover_count(st, arow(verdict=None), str(root), started=time.time() + 5)
+        check("W39: two FAILs of agents that ran side by side are one round; a reply with no VERDICT counts nothing", n39 == 1 and st["fable_take"]["X"]["n"] == 1)
+
+        s40 = seed(**WF); p40 = [pre_(s40, t) for t in ("u1", "u2")]; c40 = [post_(s40, t) for t in ("u1", "u2")]; one40 = tk(s40).get("X", {}).get("n")
+        pre_(s40, "u3"); c40b = post_(s40, "u3"); row40 = HM.ledger_rows(s40)[-1]
+        check("W40: two foreground Approve agents started together and both FAIL: one round, the general FAIL warning", not any(why(o) for o in p40) and one40 == 1 and all("a criterion failed" in c and "Fable takeover on" not in c for c in c40))
+        check("W40: ... the FAIL of the next round is the 2nd: the reply's warning and its row hand the fix to Fable", tk(s40)["X"]["n"] == 2 and T1 in c40b and "a criterion failed" not in c40b
+              and any(T1 in w for w in row40["warnings"]) and row40["verdict"] == "FAIL")
+
+        def closed(row, text=FAILED, n=1, ts=None):  # a background Approve row that ends; the topic's entry before it: n FAILs, the last at ts
+            sid = taken(n); st = HM.load_state(sid); st["fable_take"]["X"]["ts"] = ts if ts is not None else now - 60.5; HM.close_row(row, text, st, sid, str(root)); return st, row
+        pend = lambda **kw: {k: v for k, v in arow(status="pending", **kw).items() if k != "verdict"}
+        a41, r41 = closed(pend(ts=now - 30)); b41, _ = closed(pend(ts=now - 90))
+        check("W41: a background Approve FAIL counts when its agent started after the last counted FAIL, not when it started before it",
+              a41["fable_take"]["X"]["n"] == 2 and any(T1 in w for w in r41["warnings"]) and b41["fable_take"]["X"]["n"] == 1)
+        a42, r42 = closed(pend(ts=now - 90, reopened_ts=now - 20, resumed=1)); HM.close_row(r42, FAILED, a42, seed(), str(root))
+        check("W42: a resumed Approve agent that FAILs again is one more round; the same row closed again counts nothing", a42["fable_take"]["X"]["n"] == 2)
+        s43 = taken(); say(s43, "go on"); st = HM.load_state(s43); HM.loop_reset(st)
+        check("W43: a prompt of the user's (and the loop guard's reset) does not reset the takeover", st["fable_take"]["X"]["n"] == 2 and HM.takeover_n(st, str(root), "X") == 2)
+
+        s44 = taken(); pre_(s44, "v1"); post_(s44, "v1", PASSED); ends = []
+        for reason_ in ("receipt", "prompt"):
+            st = HM.load_state(taken()); HM.close_task(st, reason_); ends.append("fable_take" in st)
+        check("W44: an Approve PASS drops the topic's count; the end of the task (a receipt, or the next prompt) drops all", "X" not in tk(s44) and ends == [False, False])
+        off45 = [F.mkroot([f"Fable takeover = {v}"]) for v in ("off", "0", "none")]; sts45 = [wst() for _ in off45]; got45 = [fails_(s, n=3, r=r) for s, r in zip(sts45, off45)]
+        r45 = F.mkroot(["Fable takeover = 3"]); r45x = F.mkroot(["Fable takeover = maybe"])
+        check("W45: Fable takeover = off, 0 or none: never, nothing counted; = 3 waits for the 3rd FAIL; a word it cannot read is the default",
+              [HM.takeover_limit(str(r)) for r in off45] == [0, 0, 0] and got45 == [[0, 0, 0]] * 3 and not any("fable_take" in s for s in sts45) and fails_(wst(), n=3, r=r45) == [0, 0, 3]
+              and HM.takeover_limit(str(r45x)) == HM.takeover_limit(str(root)) and HM.override_known("Fable takeover", "off") and HM.override_known("Fable takeover", "3") and not HM.override_known("Fable takeover", "maybe"))
+        sts46 = [(dict(fable_user=WF["fable_user"]), root), (wst(fable_wf={"state": "all", "ts": now}), root), (wst(), roff)]
+        check("W46: with no Fable workflow, `Everything on Fable` or `Fable workflow = off`: no takeover, nothing counted", [fails_(s, r=r) for s, r in sts46] == [[0, 0]] * 3 and not any("fable_take" in s for s, _ in sts46))
+        s47 = taken(); say(s47, "no, not fable"); o47 = start_(s47, *WORK, topic="X")
+        check("W47: \"not Fable\" ends the takeover: an Opus worker gets no note", HM.takeover_n(HM.load_state(s47), str(root), "X") == 0 and not why(o47) and not advice(o47))
+
+        o48 = start_(taken(), *WORK, model="fable", topic="X"); o48b = start_(taken(1), *WORK, model="fable", topic="X")
+        check("W48: in a takeover the Fable worker passes with `Fable Workflow` on its route line and no advice; after one FAIL it still gets the Opus advice",
+              not why(o48) and not advice(o48) and "· Fable Workflow" in ctx(o48) and not why(o48b) and "Work runs Opus 5.6" in ctx(o48b))
+        o49 = start_(taken(), *WORK, topic="X"); o49b = start_(taken(), *WORK, topic="X", mods=" · Fallback: Opus Unavailable")
+        check("W49: in a takeover an Opus worker passes with the advice to run on Fable; none with a `Fallback:` modifier",
+              not why(o49) and "takeover on X" in ctx(o49) and "Work runs Fable 5.2 now" in ctx(o49) and not why(o49b) and not advice(o49b))
+        o50 = [start_(taken(), "abofles:abofles-verifier", "Verify", topic="X"), start_(taken(), *WORK, topic="Y")]
+        check("W50: a verifier on the topic and a worker on another topic are not part of the takeover", all(not why(o) and "takeover on" not in ctx(o) and not advice(o) for o in o50))
+
+        def fail_item(n):
+            sid = taken(n); HM.ledger_path(sid).write_text(json.dumps(arow()) + "\n"); st = HM.load_state(sid)
+            return next(i for i in HM.guide_entries(str(root), st, sid) if i["id"] == "fail:ag2")
+        g51, g51b = fail_item(2), fail_item(1)
+        check("W51: the guide's open FAIL hands the fix to a Fable Work agent in a takeover, else to the main session", "Fable takeover" in g51["text"] and "a Work agent on fable fixes it" in g51["fill"] and "main session" not in g51["text"]
+              and "--resolve" in g51["fill"] and "main session when ≤ 3 calls" in g51b["text"] and "Fable takeover" not in g51b["text"] + g51b["fill"])
+        s52 = seed(**WF); [(pre_(s52, f"g{i}"), post_(s52, f"g{i}")) for i in range(3)]; w52 = why(start_(s52, *WORK, model="fable", topic="X"))
+        check("W52: the loop guard still stops at the 3rd FAIL: the Fable worker waits for the user, a reader runs", tk(s52)["X"]["n"] == 3 and "loop guard" in w52
+              and not why(start_(s52, "abofles:abofles-reader", "Read", model="sonnet", effort="low", topic="X")))
+        cv = lambda v: OE.clean_value("Fable takeover", OE.H.OVERRIDE_KEYS["Fable takeover"], v)
+        try:
+            bad53 = cv("x")
+        except OE.Bad:
+            bad53 = None
+        check("W53: the override editor writes none, 0 and Off as off, a number as it is, and refuses a word", [cv(v) for v in ("none", "0", "Off", "3")] == ["off", "off", "off", "3"] and bad53 is None)
+        s54 = seed(**WF); [pre_(s54, t) for t in ("h1", "h2")]; [post_(s54, t) for t in ("h1", "h2")]; pre_(s54, "h3"); post_(s54, "h3")
+        o54 = start_(s54, *WORK, model="fable", topic="X"); fails54 = HM.load_state(s54)["loop"]["fails"]["Approve on X"]
+        check("W54: two Approve agents that ran side by side are one round for the loop guard too: after round 2 the Fable worker gets its turn", fails54 == 2 and tk(s54)["X"]["n"] == 2 and not why(o54))
+        got55 = []
+        for bad in ("x", [1], {"X": "x"}, {"X": {"n": 1}}, {"X": {"n": "a", "ts": now}}, {"X": {"n": 1, "ts": "x"}}, {"X": {"n": 1, "ts": float("nan")}}, {"X": None}):
+            st = {**wst(), "fable_take": bad}; got55.append((HM.takeover_n(st, str(root), "X"), fails_(st)))
+        check("W55: a broken count is no takeover and starts over with the next FAIL", got55 == [(0, [0, 2])] * 8)
+        st = wst(); fails_(st, "Billing Cap"); n56 = HM.takeover_n(st, str(root), "billing  cap"); fails_(st, "BILLING cap", 1); one56 = dict(st["fable_take"])
+        HM.takeover_count(st, arow("billing cap", "PASS"), str(root))
+        check("W56: a topic is the same in any case and spacing: read, counted and dropped as one", n56 == 2 and list(one56) == ["Billing Cap"] and one56["Billing Cap"]["n"] == 3 and st["fable_take"] == {})
+        lim57 = [(HM.takeover_limit(str(F.mkroot([f"Fable takeover = {v}"]))), HM.loop_limit(str(F.mkroot([f"Loop guard = {v}"]))), HM.override_known("Fable takeover", v), HM.override_known("Loop guard", v)) for v in ("00", "5x", "1")]
+        check("W57: `00` is off; `5x` is no number: the default, and the editor marks it; both number-or-off keys read alike", lim57 == [(0, 0, True, True), (2, 3, False, False), (1, 1, True, True)])
+        def message(n, **kw):  # a SendMessage that resumes the topic's finished worker
+            sid = taken(n); HM.ledger_path(sid).write_text(json.dumps({**arow(), "side": "Work", "model": "opus", "agent_id": "wk1", "verdict": None, "status": "done", **kw}) + "\n")
+            return ctx(call(HM.sendmsg, {"session_id": sid, "cwd": str(root), "tool_name": "SendMessage", "tool_input": {"to": "wk1", "message": "fix it"}, "tool_response": {"success": True, "resumedAgentId": "wk1"}}))
+        m58 = [message(2), message(1), message(2, model="fable"), message(2, topic="Y")]
+        check("W58: a message that sends a takeover's fix back to its Opus worker gets the advice; not after one FAIL, to a Fable worker, or on another topic", "takeover on X" in m58[0] and "runs Opus 5.6" in m58[0] and not any(m58[1:]))
+        check("W59: the guide's re-check of a takeover names a fresh Approve agent and a Fable fix, else a Verify agent", "a fresh Approve agent" in g51["recheck"] and "a Work agent on fable fixes it" in g51["recheck"] and "a Verify agent at −1 effort" in g51b["recheck"] and "fable" not in g51b["recheck"])
+        st = {}; [HM.loop_count_verdict(st, {"side": "Verify", "topic": t, "verdict": "FAIL"}) for t in ("Billing Cap", "billing cap", "BILLING  CAP")]
+        stp = json.loads(json.dumps(st)); HM.loop_count_verdict(stp, {"side": "Verify", "topic": "billing cap", "verdict": "PASS"})
+        r60 = [{"ts": now, "topic": "Billing Cap", "side": "Verify", "verdict": "FAIL"}, {"ts": now, "topic": "billing  cap", "side": "Verify", "verdict": "PASS"}]
+        check("W60: the loop guard and the open FAILs read a topic in any case and spacing as one", st["loop"]["fails"] == {"Verify on Billing Cap": 3} and stp["loop"]["fails"] == {} and HM.open_problem_rows(r60) == [] and len(HM.open_problem_rows(r60[:1])) == 1)
+        at61 = []
+        for at in ("x", {"Approve on X": "x"}, {"Approve on X": time.time() + 9999}, {"Approve on X": float("nan")}):
+            st = {"loop": {"fails": {"Approve on X": 1}, "at": at}}; HM.loop_count_verdict(st, arow(), time.time()); at61.append(st["loop"]["fails"]["Approve on X"])
+        st = {**wst(), "fable_take": {"X": {"n": 1, "ts": time.time() + 9999}}}; HM.takeover_count(st, arow(), str(root), time.time())
+        sx = {"loop": {"fails": {"Approve on X": 1}, "at": {"Approve on X": now - 9}}}; HM.loop_count_verdict(sx, arow(ts="x")); at61.append(sx["loop"]["fails"]["Approve on X"] + 1)  # a row time that is no number: no error, not a new round
+        check("W61: a broken round time, or one ahead of the clock, never stops the counting", at61 == [2, 2, 2, 2, 2] and st["fable_take"]["X"]["n"] == 2)
     finally:
         if saved_home is None:
             os.environ.pop("ABOFLES_CLAUDE_HOME", None)
@@ -5637,7 +5746,7 @@ def settle_tests(check):
                 F.put_main(r, needs=[x.replace("@me", s[:8]) for x in needs])
             HM.ledger_path(s).write_text("".join(json.dumps(x) + "\n" for x in rows))
             return r, s
-        RC = lambda open_="none", done="the cap is in": f"🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.5\n- `done` → {done}\n- `open` → {open_}\n- `next` → run the tests\n"
+        RC = lambda open_="none", done="the cap is in": f"🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.6\n- `done` → {done}\n- `open` → {open_}\n- `next` → run the tests\n"
         lefts = lambda r, s: HM.now_left(HM.sess_read(str(r), s)["Now"])
         NOTE = "abofles: still saved from before this receipt. Settle only what is proven done, with the evidence; leave the rest:"
 
@@ -5659,7 +5768,7 @@ def settle_tests(check):
         r2b, s2b = proj(left=["BE docs page"], needs=["1. [ ] " + stamp(1) + " · owner decision: again? #00a1 (s:@me p:x)"], rows=[
             {"ts": now - 300, "agent_id": "v1", "topic": "Pay", "verdict": "FAIL", "status": "done"}, {"ts": now - 200, "agent_id": "v2", "topic": "Pay", "verdict": "PASS", "status": "done"},
             {"ts": now - 100, "agent_id": "v3", "topic": "Cap", "attention": True, "status": "done", "resolved": True}])
-        o2b = F.cli(r2b, s2b, "receipt", stdin="🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.5\n- `done` → the cap is in\n- `open` →\n  - BE docs page\n  - owner decision: again?\n- `next` → go\n")
+        o2b = F.cli(r2b, s2b, "receipt", stdin="🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.6\n- `done` → the cap is in\n- `open` →\n  - BE docs page\n  - owner decision: again?\n- `next` → go\n")
         check("ST2: no note when nothing is saved from before the receipt, also when its `open` names the same items again or the FAIL was settled", o2.returncode == 0 and "still saved" not in o2.stdout and o2b.returncode == 0 and "receipt recorded" in o2b.stdout and "still saved" not in o2b.stdout)
         # ST3: one Left line: the command is ready to run; the cap: 8 shown, the rest counted
         r3, s3 = proj(left=["BE docs page"]); o3 = F.cli(r3, s3, "receipt", stdin=RC())
@@ -5780,7 +5889,7 @@ def settle_tests(check):
         r17 = F.mkroot(); s17 = "e9000017-1111-2222-3333-444444444444"
         F.put_main(r17, needs=[OLD[0].replace(me, s17[:8]), OLD[2].replace("3.", "2."), OLD[3].replace(me, s17[:8]).replace("4.", "3.", 1)])
         HM.save_state(s17, {"started": now - 9000, "agents_at": now + 9, "root": str(r17), "cwd": str(r17), "gate": "auto", "task_started": now - 900, "turn_ts": now - 60.5, "session_role": "main", "sub_route": None, "spawns_since_receipt": 1})
-        tp = Path(F.hh, f"{s17}.jsonl"); tp.write_text(json.dumps({"type": "assistant", "message": {"id": "m1", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "x"}], "usage": {"input_tokens": 200_000, "output_tokens": 1}}}) + "\n")
+        tp = Path(F.hh, f"{s17}.jsonl"); tp.write_text(json.dumps({"type": "assistant", "message": {"id": "m1", "role": "assistant", "model": "claude-opus-5-6", "content": [{"type": "text", "text": "x"}], "usage": {"input_tokens": 200_000, "output_tokens": 1}}}) + "\n")
         F.hrun("receipt", {"session_id": s17, "cwd": str(r17), "transcript_path": str(tp), "last_assistant_message": RC()})
         check("ST17: with only 2.19.0 items saved, a task that closes at 200K gets the clear hint and their count", (HM.load_state(s17).get("clear_hint") or {}).get("open") == 3)
         # ST12: the key
@@ -5819,7 +5928,7 @@ def audit_tests(check):
                 F.put_main(r, needs=[x.replace("@me", s[:8]) for x in needs])
             HM.ledger_path(s).write_text("".join(json.dumps(x) + "\n" for x in rows))
             return r, s
-        RC = lambda done="the cap is in", open_="none", nxt="run the tests": f"🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.5\n- `done` → {done}\n- `open` → {open_}\n- `next` → {nxt}\n"
+        RC = lambda done="the cap is in", open_="none", nxt="run the tests": f"🧾 **1 Agent · 1K Tokens · $0.10** vs Opus 5.6\n- `done` → {done}\n- `open` → {open_}\n- `next` → {nxt}\n"
         Now = lambda r, s: HM.sess_read(str(r), s)["Now"]
         fields = lambda r, s, k: HM.now_fields(Now(r, s)).get(k, [])
         ge = lambda r, s: {i["id"]: i for i in HM.guide_entries(str(r), HM.load_state(s), s, ctx_state=(None, None))}
@@ -6022,7 +6131,7 @@ def audit_tests(check):
         check("X2b: at a receipt after the list was replaced, and at a wrap_up, the memo's own unfinished line stays (never stripped as the old list's)",
               "BE docs" in fields(r, s, "Left") and "FE badge" in fields(r, s, "Left") and "BE docs" in fields(r2, s2, "Left") and need(r).strip() == "")
         r, s = proj(now_="Task      none — between tasks"); tool(r, s, UP, items(("read it", "completed"), ("write it", "in_progress"), ("ship it", "pending")))
-        F.cli(r, s, "receipt", stdin="🧾 **0 Agents · 0 Tokens · $0.00** vs Opus 5.5\n- `done` → read it\n- `open` → none\n- `next` → none\n"); tool(r, s, "mcp__ccd_turn__wrap_up", {"summary": "x"}); g3 = ge(r, s)
+        F.cli(r, s, "receipt", stdin="🧾 **0 Agents · 0 Tokens · $0.00** vs Opus 5.6\n- `done` → read it\n- `open` → none\n- `next` → none\n"); tool(r, s, "mcp__ccd_turn__wrap_up", {"summary": "x"}); g3 = ge(r, s)
         check("X3: receipt `open → none`, then wrap_up with 2 steps open: they stay as Left lines, count as saved and the guide names them, never `nothing open`",
               fields(r, s, "Left") == ["write it", "ship it"] and HM.saved_open_count(str(r), s) == 2 and g3["next"]["text"] == "no decision open — left from the memo: write it")
         r, s = proj(needs=["1. [ ] " + stamp(20) + " · Fix B unit #00a1 (s:nofile04 p:x)", "2. [ ] " + stamp(3) + " · fresh one #00a2 (s:nofile05 p:x)"])
@@ -6217,7 +6326,7 @@ def now_property_tests(check, runs=300, seed=20261221):
                 elif op == "receipt":
                     mine = sorted(t for _, t in kept_now() if t in own and t != cont)
                     opens = rnd.sample(["owner decision: tax per unit?", "fix the fee rule", "none"], 1); nx_ = rnd.choice([f"next step {len(proposals)}", "none"] + ([rnd.choice(mine)] if mine else []))  # also: the receipt says an owned line again
-                    HM.journal_keep(str(r), s, HM.parse_receipt(f"🧾 **1 Agent · 1 u** vs Opus 5.5\n- `done` → {rnd.choice(WORDS)} done\n- `open` → {opens[0]}\n- `next` → {nx_}"))
+                    HM.journal_keep(str(r), s, HM.parse_receipt(f"🧾 **1 Agent · 1 u** vs Opus 5.6\n- `done` → {rnd.choice(WORDS)} done\n- `open` → {opens[0]}\n- `next` → {nx_}"))
                     own |= {o for o in opens if o != "none"}
                     proposals.append(nx_ if nx_ != "none" else None)
                 elif op in ("precompact", "rewrite_now"):  # both act on a Now older than the last receipt or 10 min
@@ -6314,7 +6423,7 @@ def clear_hint_tests(check):
         HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
         now = int(time.time())
         root = F.mkroot(["Memo agent = off"])
-        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.5\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
+        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.6\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
         n_ = [0]
         def seed(r=None, **kw):
             n_[0] += 1
@@ -6325,7 +6434,7 @@ def clear_hint_tests(check):
         def stop_(sid, tokens=200_000, text=RCPT, r=None, **extra):
             tp = Path(F.hh, f"{sid}.jsonl")
             with open(tp, "a") as fh:
-                fh.write(json.dumps({"type": "assistant", "message": {"id": f"m{time.time_ns()}", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": text}],
+                fh.write(json.dumps({"type": "assistant", "message": {"id": f"m{time.time_ns()}", "role": "assistant", "model": "claude-opus-5-6", "content": [{"type": "text", "text": text}],
                                                                       "usage": {"input_tokens": tokens, "output_tokens": 1}}}) + "\n")
             return call(HM.receipt, {"session_id": sid, "cwd": str(r or root), "transcript_path": str(tp), "last_assistant_message": text, **extra})
         hint = lambda sid: (HM.load_state(sid).get("clear_hint") or {}).get("tokens")
@@ -6580,7 +6689,7 @@ def main_spend_tests(check):
         M_ = 1_000_000
         T0 = 1_800_000_000.0
         iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat().replace("+00:00", "Z")
-        def msg(mid, model="claude-opus-5-5", t=None, side=False, end="\n", **u):  # one transcript line of an assistant message (usage keys as kwargs)
+        def msg(mid, model="claude-opus-5-6", t=None, side=False, end="\n", **u):  # one transcript line of an assistant message (usage keys as kwargs)
             usage = {"input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0, **u}
             r = {"type": "assistant", "isSidechain": side, "message": {"id": mid, "role": "assistant", "model": model, "content": [{"type": "text", "text": "x"}], "usage": usage}}
             if t is not None:
@@ -6597,7 +6706,7 @@ def main_spend_tests(check):
         read = lambda st, p_: HM.main_spend_read(st, str(p_))
 
         # MS1: one code path: transcript_usage is usage_scan's usage, the cursor at the file's end
-        ag = tfile(msg("a1", "claude-haiku-5-5", output_tokens=M_), msg("a1", "claude-haiku-5-5", output_tokens=M_), msg("a2", "claude-opus-5-5", input_tokens=M_), msg("a3", "<synthetic>"))
+        ag = tfile(msg("a1", "claude-haiku-5-5", output_tokens=M_), msg("a1", "claude-haiku-5-5", output_tokens=M_), msg("a2", "claude-opus-5-6", input_tokens=M_), msg("a3", "<synthetic>"))
         chk("MS1: usage_scan on an agent transcript returns transcript_usage's dict, the end offset at the file's end",
             lambda: HM.usage_scan(ag)[0] == HM.transcript_usage(ag) and HM.usage_scan(ag)[1] == ag.stat().st_size and HM.transcript_usage(ag)["calls"] == 2)
         # MS2: sidechain lines are no main spend
@@ -6622,11 +6731,11 @@ def main_spend_tests(check):
             and e4["offset"] == d4["offset"] and f4["offset"] == p4.stat().st_size)
         # MS5: each message at its own model; a 1 h cache write at the 1 h rate (Fable then Opus)
         p5 = tfile(msg("f1", "claude-fable-5-2", output_tokens=M_),
-                   msg("o1", "claude-opus-5-5", cache_creation_input_tokens=M_, cache_creation={"ephemeral_5m_input_tokens": 600_000, "ephemeral_1h_input_tokens": 400_000}))
+                   msg("o1", "claude-opus-5-6", cache_creation_input_tokens=M_, cache_creation={"ephemeral_5m_input_tokens": 600_000, "ephemeral_1h_input_tokens": 400_000}))
         ms5 = read({}, p5)
-        chk("MS5: per-message model + 1 h split: Fable 5.2 output $40 + Opus 5.5 cache write 0.6x$5 + 0.4x$8 = $46.20, split per model",
+        chk("MS5: per-message model + 1 h split: Fable 5.2 output $40 + Opus 5.6 cache write 0.6x$5 + 0.4x$8 = $46.20, split per model",
             lambda: abs(ms5["usd"] - 46.2) < 1e-6 and abs(ms5["by_model"]["claude-fable-5-2"]["usd"] - 40.0) < 1e-6
-            and abs(ms5["by_model"]["claude-opus-5-5"]["usd"] - 6.2) < 1e-6 and ms5["by_model"]["claude-opus-5-5"]["tokens"] == M_)
+            and abs(ms5["by_model"]["claude-opus-5-6"]["usd"] - 6.2) < 1e-6 and ms5["by_model"]["claude-opus-5-6"]["tokens"] == M_)
         # MS6: a compact in the same file: the read goes on past the boundary, nothing counted twice
         p6 = tfile(msg("m1", t=T0, output_tokens=1000))
         a6 = read({}, p6)
@@ -6765,7 +6874,7 @@ def batch11_tests(check):
             HM.save_state(sid, {"started": now - 9000, "agents_at": now + 9, "root": str(root), "cwd": str(root), "gate": "auto", "task_started": now - 900,
                                 "turn_ts": now - 60.5, "turn_offset": 0, "transcript_path": str(tp), "sub_route": None, **kw})
             return sid, tp
-        def write(tp, *texts, model="claude-opus-5-5"):  # one main-thread assistant message per text; "" = a tool call only (a turn with no text)
+        def write(tp, *texts, model="claude-opus-5-6"):  # one main-thread assistant message per text; "" = a tool call only (a turn with no text)
             with open(tp, "a") as f:
                 for t in texts:
                     content = [{"type": "text", "text": t}] if t else [{"type": "tool_use", "id": "tu1", "name": "Bash", "input": {}}]
@@ -6776,7 +6885,7 @@ def batch11_tests(check):
             st = HM.load_state(sid); st["spawns_since_receipt"] = 1; st["last_spawn_offset"] = tp.stat().st_size; HM.save_state(sid, st)
         stop = lambda sid, tp, text, **kw: call(HM.receipt, {"session_id": sid, "cwd": str(root), "transcript_path": str(tp), "last_assistant_message": text, **kw})
         open_ = lambda sid: HM.load_state(sid).get("spawns_since_receipt", 0)
-        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.5\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
+        RCPT = "🧾 **1 Agent · 1K Tokens · $0.10 · Saved 50% ($0.10)** vs Opus 5.6\n- `done` → the cap is in\n- `open` → none\n- `next` → run the tests"
 
         def chk(name, cond):  # each check on its own: a name the hook does not have (an older hook) fails that check, not the batch
             try:
@@ -6823,20 +6932,20 @@ def batch11_tests(check):
             lambda: direct == "medium" and st.get("effort") == "medium" and main_.get("effort") == "high")
 
         # ── M: the hook input's model ──
-        tpm = Path(F.hh, "m.jsonl"); write(tpm, "hi", model="claude-opus-5-5")
+        tpm = Path(F.hh, "m.jsonl"); write(tpm, "hi", model="claude-opus-5-6")
         def mm(data, before=None):
             st_ = {"main_model": before} if before else {}
             HM.refresh_main_model(data, st_)
             return st_.get("main_model")
         ST, PT = {"hook_event_name": "Stop"}, {"hook_event_name": "PostToolUse"}
-        got = [mm(dict(ST, model="claude-fable-5-2")), mm({"transcript_path": str(tpm), **PT}), mm(dict(PT, model={"id": "claude-sonnet-5-5", "display_name": "Sonnet 5.5"})),
-               mm(dict(ST, model="<synthetic>", transcript_path=str(tpm))), mm(dict(ST, model="claude-sonnet-5-5", transcript_path=str(tpm))),
+        got = [mm(dict(ST, model="claude-fable-5-2")), mm({"transcript_path": str(tpm), **PT}), mm(dict(PT, model={"id": "claude-sonnet-5-6", "display_name": "Sonnet 5.6"})),
+               mm(dict(ST, model="<synthetic>", transcript_path=str(tpm))), mm(dict(ST, model="claude-sonnet-5-6", transcript_path=str(tpm))),
                mm(dict(PT, model="claude-haiku-5-5", agent_id="ag1"), "opus")]
         chk("M1: `model` names the main model with no transcript, as a string or an {id} object; absent or unknown reads the transcript; it wins over the transcript; never inside an agent",
             lambda: got == ["fable", "opus", "sonnet", "opus", "sonnet", "opus"])
-        s, tp = seed(); write(tp, "hi", model="claude-opus-5-5"); stop(s, tp, "hi", model="claude-sonnet-5-5", hook_event_name="Stop")
+        s, tp = seed(); write(tp, "hi", model="claude-opus-5-6"); stop(s, tp, "hi", model="claude-sonnet-5-6", hook_event_name="Stop")
         chk("M1: ... at a Stop too", lambda: HM.load_state(s).get("main_model") == "sonnet")
-        s, tp = seed(); write(tp, "hi", model="claude-opus-5-5"); call(HM.start, {"session_id": s, "cwd": str(root), "source": "resume", "transcript_path": str(tp), "hook_event_name": "SessionStart", "model": "claude-fable-5-2"})
+        s, tp = seed(); write(tp, "hi", model="claude-opus-5-6"); call(HM.start, {"session_id": s, "cwd": str(root), "source": "resume", "transcript_path": str(tp), "hook_event_name": "SessionStart", "model": "claude-fable-5-2"})
         got2 = [mm({"model": "claude-fable-5-2", "transcript_path": str(tpm)}), mm(dict(ST, model="opusplan", transcript_path=str(tpm))),
                 mm(dict(ST, model="opusplan")), mm(dict(PT, model="default", transcript_path=str(tpm)))]
         chk("M2: `model` counts only on tool, permission and Stop hooks (a SessionStart's, or one with no event, reads the transcript); a setting (`opusplan`, `default`) names no model",
@@ -6847,10 +6956,89 @@ def batch11_tests(check):
         chk("L1: an older id keeps its own name (Opus 5, Fable 5, Sonnet 5, Fable 5.1), dated ids too; the current ids and aliases are unchanged",
             lambda: [L("claude-opus-5"), L("claude-opus-5-20260301"), L("claude-opus-5[1m]"), L("claude-fable-5"), L("claude-sonnet-5"), L("claude-fable-5-1"), L("claude-fable-5-1-20260101")]
             == ["Opus 5", "Opus 5", "Opus 5", "Fable 5", "Sonnet 5", "Fable 5.1", "Fable 5.1"]
-            and [L("claude-opus-5-5"), L("claude-opus-5-5-20261101"), L("claude-sonnet-5-5"), L("claude-fable-5-2"), L("opus", "xhigh"), L("claude-haiku-5-5")]
-            == ["Opus 5.5", "Opus 5.5", "Sonnet 5.5", "Fable 5.2", "Opus 5.5 · Extra", "Haiku 5.5"])
-        chk("L2: a newer id than the listed one is not the older model: claude-opus-5-6 is no Opus 5, claude-fable-5-3 no Fable 5, claude-sonnet-5-7 no Sonnet 5",
-            lambda: (L("claude-opus-5-6"), L("claude-fable-5-3"), L("claude-sonnet-5-7")) == ("Opus 5.5", "Fable 5.2", "Sonnet 5.5"))
+            and [L("claude-opus-5-6"), L("claude-opus-5-6-20261221"), L("claude-sonnet-5-6"), L("claude-fable-5-2"), L("opus", "xhigh"), L("claude-haiku-5-5")]
+            == ["Opus 5.6", "Opus 5.6", "Sonnet 5.6", "Fable 5.2", "Opus 5.6 · Extra", "Haiku 5.5"])
+        chk("L2: a newer id than the listed one is not the older model: claude-opus-5-7 is no Opus 5, claude-fable-5-3 no Fable 5, claude-sonnet-5-7 no Sonnet 5",
+            lambda: (L("claude-opus-5-7"), L("claude-fable-5-3"), L("claude-sonnet-5-7")) == ("Opus 5.6", "Fable 5.2", "Sonnet 5.6"))
+
+        # ── M56: Sonnet 5.6 and Opus 5.6 are current; 5.5 rows and transcripts keep their name and price ──
+        M = 1_000_000
+        chk("M56.1: the aliases are Sonnet 5.6 and Opus 5.6, priced by the 5-6 ids ($10 / $20 per M output; $0.10 / $0.20 cache read)",
+            lambda: (L("sonnet"), L("opus", "medium")) == ("Sonnet 5.6", "Opus 5.6 · Medium")
+            and (HM.price_id("sonnet"), HM.price_id("opus")) == ("claude-sonnet-5-6", "claude-opus-5-6")
+            and HM.usd("claude-sonnet-5-6", {"output_tokens": M}) == 10.0 and HM.usd("claude-opus-5-6", {"output_tokens": M}) == 20.0
+            and HM.usd("claude-sonnet-5-6", {"cache_read_input_tokens": M}) == 0.1 and HM.usd("claude-opus-5-6", {"cache_read_input_tokens": M}) == 0.2)
+        chk("M56.2: a 5-6 id (dated, [1m]) is never Opus 5 or 5.5: its own price key, Opus 5.6's $20 not Opus 5's $25",
+            lambda: [HM.price_id(i) for i in ("claude-opus-5-6", "claude-opus-5-6-20261221", "claude-opus-5-6[1m]", "claude-sonnet-5-6-20261221")]
+            == ["claude-opus-5-6", "claude-opus-5-6", "claude-opus-5-6", "claude-sonnet-5-6"]
+            and [L(i) for i in ("claude-opus-5-6-20261221", "claude-opus-5-6[1m]", "claude-sonnet-5-6[1m]")] == ["Opus 5.6", "Opus 5.6", "Sonnet 5.6"]
+            and HM.usd("claude-opus-5-6-20261221", {"output_tokens": M}) == 20.0)
+        chk("M56.3: the 5-5 ids (dated, [1m]) still read as Sonnet 5.5 / Opus 5.5 at their own price, never as 5.6 or Opus 5",
+            lambda: [L(i) for i in ("claude-opus-5-5", "claude-opus-5-5-20261101", "claude-opus-5-5[1m]", "claude-sonnet-5-5", "claude-sonnet-5-5-20261101")]
+            == ["Opus 5.5", "Opus 5.5", "Opus 5.5", "Sonnet 5.5", "Sonnet 5.5"]
+            and [HM.price_id(i) for i in ("claude-opus-5-5", "claude-opus-5-5-20261101", "claude-sonnet-5-5[1m]")] == ["claude-opus-5-5", "claude-opus-5-5", "claude-sonnet-5-5"]
+            and HM.usd("claude-opus-5-5-20261101", {"output_tokens": M}) == 20.0 and HM.usd("claude-sonnet-5-5", {"input_tokens": M}) == 2.0
+            and HM.alias_of("claude-opus-5-5") == "opus" and HM.alias_of("claude-sonnet-5-5") == "sonnet")
+        chk("M56.4: sub sessions start on 5.6 (MODEL_ID); the session gate takes the 5-6 ids and still the 5-5 ids, both as their alias",
+            lambda: (HM.MODEL_ID["sonnet"], HM.MODEL_ID["opus"]) == ("claude-sonnet-5-6", "claude-opus-5-6")
+            and [HM.gate_model(i) for i in ("claude-sonnet-5-6", "claude-opus-5-6", "claude-sonnet-5-5", "claude-opus-5-5", "opus", "claude-opus-5")]
+            == ["sonnet", "opus", "sonnet", "opus", "opus", None])
+        tpn = Path(F.hh, "n5.jsonl")
+        tpn.write_text("".join(json.dumps({"type": "assistant", "message": {"id": f"n{i}", "role": "assistant", "model": mid, "content": [{"type": "text", "text": "x"}],
+                                                                          "usage": {"output_tokens": M}}}) + "\n"
+                               for i, mid in enumerate(("claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-5"))))
+        un = HM.transcript_usage(str(tpn)) or {}
+        chk("M56.5: a transcript that crosses the switch prices each message at its own id and names each model as it ran",
+            lambda: sorted((un.get("by_model") or {})) == ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-5"]
+            and round(HM.real_usd(un), 4) == 50.0 and sorted(L(m) for m in un["by_model"]) == ["Opus 5.5", "Opus 5.6", "Sonnet 5.5"])
+        sn = "n6000000-1111-2222-3333-444444444444"
+        old_rows = [{"ts": now - 600, "session": sn, "agent_id": "a1", "side": "Work", "model": "opus", "effort": "high", "topic": "T", "tier": 3, "status": "done",
+                     "confidence": "high", "tokens": M, "usd": 20.0, "base_usd": 20.0, "resolved_model": "claude-opus-5-5", "base_model": "opus", "priced_size": 10},
+                    {"ts": now - 500, "session": sn, "agent_id": "a2", "side": "Read", "model": "sonnet", "effort": "low", "topic": "T", "tier": 3, "status": "done",
+                     "confidence": "high", "tokens": M, "usd": 10.0, "base_usd": 20.0, "resolved_model": "claude-sonnet-5-5", "base_model": "opus", "priced_size": 10}]
+        HM.ledger_path(sn).parent.mkdir(parents=True, exist_ok=True)
+        HM.ledger_path(sn).write_text("".join(json.dumps(r) + "\n" for r in old_rows))
+        HM.save_state(sn, {"started": now - 9000, "root": str(root), "cwd": str(root), "gate": "auto", "main_model": "opus", "task_base_models": ["opus"],
+                           "spawns_since_receipt": 2, "task_tokens": 2 * M, "task_usd": 30.0, "task_base_usd": 40.0})
+        tn = HM.history_totals(HM.ledger_rows(sn))
+        chk("M56.6: a 2.20.0 ledger with 5-5 rows and its state still read: the same sums, each row named by the version it ran on, the header computed",
+            lambda: (tn["spawns"], tn["tokens"], tn["usd"], tn["base_usd"], tn["saved_pct"]) == (2, 2 * M, 30.0, 40.0, 25)
+            and [(e["model"], e["label"]) for e in tn["by_model"]] == [("sonnet", "Sonnet 5.5"), ("opus", "Opus 5.5")]
+            and "Saved 25%" in HM.receipt_header(HM.load_state(sn)) and HM.receipt_header(HM.load_state(sn)).endswith("vs Opus 5.6"))
+        chk("M56.7: the owner's words name 5.6 and still 5.5: a Main session pick and the agent gate's Switch answer, in either wording",
+            lambda: [HM.pick_of(v) for v in ("Opus 5.6 · High", "Opus 5.5 · Extra", "sonnet 5.6 medium", "opus.medium")]
+            == [("opus", "high"), ("opus", "xhigh"), ("sonnet", "medium"), ("opus", "medium")]
+            and HM.apply_gate_answer({}, "Switch main to Opus 5.6 and orchestrate") == HM.apply_gate_answer({}, "Switch main to Opus 5.5 and orchestrate")
+            == "agents: switch main to opus" and "Switch main to Opus 5.6 and orchestrate" in HM.gate_question({"main_model": "sonnet"}))
+        mix = old_rows + [dict(old_rows[0], agent_id="a3", resolved_model="claude-opus-5-6-20261221"), dict(old_rows[0], agent_id="a4", resolved_model="claude-opus-5-5"),
+                          {"ts": now, "session": sn, "agent_id": "a5", "side": "Work", "model": "opus", "effort": "low", "topic": "T", "tier": 3, "status": "pending"}]
+        chk("M56.8: two versions of one alias are two by_model rows, the current one last, each with the alias as `model`; a row with no resolved_model reads as the alias",
+            lambda: [(e["model"], e["label"], e["spawns"], e["usd"]) for e in HM.history_totals(mix)["by_model"]]
+            == [("sonnet", "Sonnet 5.5", 1, 10.0), ("opus", "Opus 5.5", 2, 40.0), ("opus", "Opus 5.6", 2, 20.0)])
+        stp = {"main_model": "opus"}; HM.refresh_pane(str(root), stp, sn, mix); pp = stp.get("pane") or {}
+        chk("M56.9: the pane's rows carry `label`, the version that ran; a live agent has none (the Running card reads its version from the app)",
+            lambda: [r["label"] for r in pp["spawns"]["rows"]] == ["Opus 5.5", "Sonnet 5.5", "Opus 5.6", "Opus 5.5", "Opus 5.6"]
+            and [(r["model"], "label" in r) for r in pp["spawns"]["live"]] == [("opus", False)])
+        tpa = Path(F.hh, sn, "subagents", "agent-a9.jsonl"); tpa.parent.mkdir(parents=True, exist_ok=True); tpa.write_text(tpn.read_text().splitlines()[0] + "\n")
+        sta = {"transcript_path": str(Path(F.hh, f"{sn}.jsonl")), "main_model": "opus", "spawns_since_receipt": 2}
+        HM.add_spend(sta, sn, "a9", "opus", "Work", "high", "opus")
+        chk("M56.10: the receipt's largest agent is named by the version it ran on", lambda: "largest: Work Opus 5.5 · High $20.00" in HM.receipt_header(sta))
+        chk("M56.11: an unlisted newer version is priced as its alias's current model, never by the shorter id's prefix; dated and [1m] ids keep theirs",
+            lambda: [HM.price_id(i) for i in ("claude-opus-5-7", "claude-opus-5-7-20270101", "claude-opus-5-10", "claude-sonnet-5-7[1m]", "claude-fable-5-3", "claude-opus-5-20260101", "claude-opus-5[1m]", "claude-haiku-4-5-20251001")]
+            == ["claude-opus-5-6", "claude-opus-5-6", "claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-opus-5", "claude-opus-5", "claude-haiku-4-5"]
+            and (L("claude-haiku-4-5-20251001"), L("claude-opus-4-8")) == ("Haiku 4.5", "Opus 4.8"))
+        T0 = 1797811200  # 2026-12-21T00:00Z
+        chk("M56.13: a row with no resolved_model is named by what its alias meant when it was stamped: 5.5 before 2026-12-21, else the current name",
+            lambda: [HM.row_label({"model": m, "ts": t}, e) for m, t, e in (("opus", T0 - 1, "high"), ("sonnet", T0 - 1, None), ("opus", T0, None), ("sonnet", T0 + 9, None), ("opus", None, None),
+                                                                           ("haiku", T0 - 1, None), ("fable", T0 - 1, None), (None, T0 - 1, None))]
+            == ["Opus 5.5 · High", "Sonnet 5.5", "Opus 5.6", "Sonnet 5.6", "Opus 5.6", "Haiku 5.5", "Fable 5.2", "?"]
+            and HM.row_label({"model": "opus", "resolved_model": "claude-opus-5-6", "ts": T0 - 1}) == "Opus 5.6"
+            and [e["label"] for e in HM.history_totals([{"model": "opus", "ts": T0 - 5}, {"model": "opus", "ts": T0 + 5}])["by_model"]] == ["Opus 5.5", "Opus 5.6"])
+        rw = F.mkroot(["Weekly share = off"]); stw = {}; HM.refresh_pane(str(rw), stw, sn, [])
+        chk("M56.12: `Weekly share` on|off (on): pane.cmd.week is week.py's argv with no arguments, left out when off",
+            lambda: HM.OVERRIDE_KEYS["Weekly share"] == {"kind": "select", "options": ["on", "off"], "default": "on"}
+            and pp["cmd"]["week"] == ["bash", HM.posix(HM.SCRIPTS_DIR / "py"), HM.posix(HM.SCRIPTS_DIR / "week.py")] and (HM.SCRIPTS_DIR / "week.py").exists()
+            and "week" not in stw["pane"]["cmd"] and "overrides" in stw["pane"]["cmd"] and not HM.override_known("Weekly share", "weekly"))
     finally:
         if saved_home is None:
             os.environ.pop("ABOFLES_CLAUDE_HOME", None)
@@ -7038,7 +7226,7 @@ def main():
         out = run("receipt", {"session_id": "rc", "stop_hook_active": True, "last_assistant_message": "still none"}, led)
         check("receipt: stop_hook_active -> no second block", out is None)
         run("post", dict(agent("haiku", "low", resp=good, cwd=cwd), session_id="rc"), led)
-        out = run("receipt", {"session_id": "rc", "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 0.5 u · Saved 99%** vs Opus 5.5\n- `done` → x\n- `check` → cmd\n- `open` → none"}, led)
+        out = run("receipt", {"session_id": "rc", "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 0.5 u · Saved 99%** vs Opus 5.6\n- `done` → x\n- `check` → cmd\n- `open` → none"}, led)
         check("receipt: present -> allowed", out is None)
         out = run("receipt", {"session_id": "rc", "stop_hook_active": False, "last_assistant_message": "just an answer, no agents this turn"}, led)
         check("receipt: no agents this turn -> allowed", out is None)
@@ -7047,13 +7235,13 @@ def main():
         rn = lambda out: next((p for p in ctx(out).split("\n\n") if p.startswith(("abofles: Receipt", "abofles: no receipt"))), "")
         run("start", {"session_id": "rm", "cwd": cwd, "effort": {"level": "medium"}}, led)
         out = rn(run("post", dict(agent("haiku", "low", resp=good, cwd=cwd), session_id="rm"), led))
-        check("receipt: full note, header computed (0.5 u vs Opus 5.5 · Medium 40 u)", "🧾 **1 Agent · 0.5 u · Saved 99%** vs Opus 5.5 · Medium" in out and "- `open` → " in out and "no code block" in out)
+        check("receipt: full note, header computed (0.5 u vs Opus 5.6 · Medium 40 u)", "🧾 **1 Agent · 0.5 u · Saved 99%** vs Opus 5.6 · Medium" in out and "- `open` → " in out and "no code block" in out)
         out = rn(run("post", dict(agent("opus", "xhigh", "abofles:abofles-planner", resp="STATUS: done\nCONFIDENCE: high\nPLAN:\n1. s\nRISKS:\n- r\nVERIFY: v\nOPEN: none", cwd=cwd), session_id="rm"), led))
-        check("receipt: header accumulates, negative saving as cost", "🧾 **2 Agents · 100 u · Cost +26%** vs Opus 5.5 · Medium" in out)
+        check("receipt: header accumulates, negative saving as cost", "🧾 **2 Agents · 100 u · Cost +26%** vs Opus 5.6 · Medium" in out)
         # a printed receipt the memo cannot read (only `done`): the Stop refuses once, the task stays open (it was closed silently, nothing journaled)
-        out = run("receipt", {"session_id": "rm", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **2 Agents · 100 u · Cost +25%** vs Opus 5.5 · Medium\n- `done` → x"}, led)
+        out = run("receipt", {"session_id": "rm", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **2 Agents · 100 u · Cost +25%** vs Opus 5.6 · Medium\n- `done` → x"}, led)
         check("receipt unread: the first Stop refuses it once with the form it should have; the task stays open", "receipt was not read" in (out or {}).get("reason", "") and "- `check` → " in (out or {}).get("reason", "") and json.loads(Path(state, "rm.json").read_text()).get("task_units", 0) > 0)
-        out = run("receipt", {"session_id": "rm", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **2 Agents · 100 u · Cost +25%** vs Opus 5.5 · Medium\n- `done` → x\n- `check` → ok"}, led)
+        out = run("receipt", {"session_id": "rm", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **2 Agents · 100 u · Cost +25%** vs Opus 5.6 · Medium\n- `done` → x\n- `check` → ok"}, led)
         check("receipt: new format accepted, task reset", out is None and json.loads(Path(state, "rm.json").read_text()).get("task_units") == 0)
         Path(cwd, "CLAUDE.md").write_text("## abofles overrides\n- Receipt = savings 50\n")
         out = rn(run("post", dict(agent("sonnet", "medium", resp=good, cwd=cwd), session_id="rm"), led))
@@ -7103,12 +7291,12 @@ def main():
             u = {"input_tokens": n_in // calls, "cache_creation_input_tokens": n_cw // calls, "cache_read_input_tokens": n_cr // calls, "output_tokens": n_out // calls}
             Path(d, f"agent-{aid}.jsonl").write_text("".join(json.dumps({"type": "assistant", "message": {"model": model, "usage": u}}) + "\n" for _ in range(calls)))
         with open(tr, "w") as f:
-            f.write(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5", "usage": {"input_tokens": 1, "cache_read_input_tokens": 999, "cache_creation_input_tokens": 0, "output_tokens": 1}}}) + "\n")
+            f.write(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-6", "usage": {"input_tokens": 1, "cache_read_input_tokens": 999, "cache_creation_input_tokens": 0, "output_tokens": 1}}}) + "\n")
         run("start", {"session_id": "tk", "cwd": cwd, "transcript_path": str(tr), "effort": {"level": "medium"}}, led)
         sub_tr("tk", "h1", "claude-haiku-5-5", 0, 100_000, 1_000_000, 10_000)   # haiku: 0.0125 + 0.01 + 0.005 = $0.0275, each call's prompt 550K > 100K so x5 = $0.1375 ; at opus: 0.5 + 0.2 + 0.2 = $0.90
         out = run("post", dict(agent("haiku", "low", resp=dict(good_resp := {"status": "completed", "agentId": "h1", "content": [{"type": "text", "text": good}]}), cwd=cwd), session_id="tk", transcript_path=str(tr)), led)
         hdr = next((l for l in ctx(out).splitlines() if l.startswith("🧾")), "")
-        check("tokens: sync agent -> header has tokens, $ and saving vs main model", hdr == "🧾 **1 Agent · 1.1M Tokens · $0.14 · Saved 85% ($0.76)** vs Opus 5.5")
+        check("tokens: sync agent -> header has tokens, $ and saving vs main model", hdr == "🧾 **1 Agent · 1.1M Tokens · $0.14 · Saved 85% ($0.76)** vs Opus 5.6")
         row = json.loads(Path(led, "tk.jsonl").read_text().splitlines()[-1])
         check("tokens: ledger row carries tokens/usd/base_usd/resolved_model", row.get("tokens") == 1_110_000 and row.get("usd") == 0.1375 and row.get("base_usd") == 0.9 and row.get("resolved_model") == "claude-haiku-5-5" and row.get("calls") == 2)
         check("usd: Haiku 5.5 at $0.10 / $0.50 per million; a call whose prompt passes 100K tokens at 5x; other models have no long-prompt rate",
@@ -7118,15 +7306,15 @@ def main():
               and all(_H.PRICE[a] / _H.PRICE["haiku"] == _H.PRICE_USD[i][4] / _H.PRICE_USD["claude-haiku-5-5"][4] for a, i in _H.PRICE_ALIAS.items()))
         # background: pending at launch, spend filled at SubagentStop
         run("post", dict(agent("sonnet", "medium", resp={"status": "async_launched", "agentId": "s1", "prompt": "p", "description": "t"}, cwd=cwd), session_id="tk", transcript_path=str(tr)), led)
-        sub_tr("tk", "s1", "claude-sonnet-5-5", 0, 0, 500_000, 10_000)  # sonnet: 0.05 + 0.10 = $0.15 ; at opus: 0.10 + 0.20 = $0.30
+        sub_tr("tk", "s1", "claude-sonnet-5-6", 0, 0, 500_000, 10_000)  # sonnet: 0.05 + 0.10 = $0.15 ; at opus: 0.10 + 0.20 = $0.30
         run("stop", {"session_id": "tk", "agent_id": "s1", "last_assistant_message": good}, led)
         hand_back("tk", cwd, led, "s1")
         rows = [json.loads(l) for l in Path(led, "tk.jsonl").read_text().splitlines()]
         check("tokens: background row filled at SubagentStop", rows[-1].get("tokens") == 510_000 and rows[-1].get("usd") == 0.15 and rows[-1].get("status") == "done")
         out = run("receipt", {"session_id": "tk", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": False, "last_assistant_message": "done."}, led)
-        check("tokens: Stop header sums sync + background", "🧾 **2 Agents · 1.6M Tokens · $0.29 · Saved 76% ($0.91)** vs Opus 5.5" in (out or {}).get("reason", ""))
-        check("tokens: the dominant agent is named", "largest: Read Sonnet 5.5 · Medium $0.15 (52%)" in (out or {}).get("reason", ""))
-        run("receipt", {"session_id": "tk", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": True, "last_assistant_message": "🧾 **2 Agents · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x"}, led)  # a printed receipt closes the task
+        check("tokens: Stop header sums sync + background", "🧾 **2 Agents · 1.6M Tokens · $0.29 · Saved 76% ($0.91)** vs Opus 5.6" in (out or {}).get("reason", ""))
+        check("tokens: the dominant agent is named", "largest: Read Sonnet 5.6 · Medium $0.15 (52%)" in (out or {}).get("reason", ""))
+        run("receipt", {"session_id": "tk", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": True, "last_assistant_message": "🧾 **2 Agents · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x"}, led)  # a printed receipt closes the task
         smp_ = _H.session_memo_path(cwd, "tk")
         check("receipt unread, second Stop (the refusal spent): the task closes and the Journal keeps the receipt as written, never nothing",
               json.loads(Path(state, "tk.json").read_text()).get("spawns_since_receipt", 0) == 0 and smp_.exists() and "(receipt not read, kept as written) done → x" in smp_.read_text())
@@ -7134,7 +7322,7 @@ def main():
         # main session on fable: baseline priced at fable
         with open(tr, "a") as f:
             f.write(json.dumps({"type": "assistant", "message": {"model": "claude-fable-5-2", "usage": {"input_tokens": 1, "cache_read_input_tokens": 1, "cache_creation_input_tokens": 0, "output_tokens": 1}}}) + "\n")
-        sub_tr("tk", "o1", "claude-opus-5-5", 1_000_000, 0, 0, 0)  # opus $4 ; at fable (5.2) $8
+        sub_tr("tk", "o1", "claude-opus-5-6", 1_000_000, 0, 0, 0)  # opus $4 ; at fable (5.2) $8
         out = run("post", dict(agent("opus", "high", resp={"status": "completed", "agentId": "o1", "content": [{"type": "text", "text": good}]}, cwd=cwd), session_id="tk", transcript_path=str(tr)), led)
         hdr = next((l for l in ctx(out).splitlines() if l.startswith("🧾")), "")
         check("tokens: baseline follows the main model (fable)", hdr == "🧾 **1 Agent · 1.0M Tokens · $4.00 · Saved 50% ($4.00)** vs Fable 5.2")
@@ -7152,42 +7340,42 @@ def main():
         Path(d, "agent-dup.jsonl").write_text("".join(json.dumps({"type": "assistant", "message": {"id": f"msg_{i // 3}", "model": "claude-haiku-5-5", "usage": u}}) + "\n" for i in range(9)))
         out = run("post", dict(agent("haiku", "low", resp={"status": "completed", "agentId": "dup", "content": [{"type": "text", "text": good}]}, cwd=cwd), session_id="tk2", transcript_path=str(tr)), led)
         check("tokens: duplicate usage lines deduplicated by message id (9 lines, 3 messages)", json.loads(Path(led, "tk2.jsonl").read_text().splitlines()[-1]).get("tokens") == 300_000)
-        # prices per model id: Sonnet 5.5 cache read $0.10, Fable 5.2 (the `fable` default) vs Fable 5.1 (old ledgers)
+        # prices per model id: Sonnet 5.6 cache read $0.10, Fable 5.2 (the `fable` default) vs Fable 5.1 (old ledgers)
         M = 1_000_000
         check("usd: priced per model id (sonnet cache read 0.10; fable-5-2 output 40, fable-5-1 50; alias fable = 5.2)",
-              abs(_H.usd("claude-sonnet-5-5", {"cache_read_input_tokens": M}) - 0.10) < 1e-9
+              abs(_H.usd("claude-sonnet-5-6", {"cache_read_input_tokens": M}) - 0.10) < 1e-9
               and abs(_H.usd("claude-fable-5-2", {"output_tokens": M}) - 40.0) < 1e-9 and abs(_H.usd("claude-fable-5-1", {"output_tokens": M}) - 50.0) < 1e-9
               and abs(_H.usd("fable", {"input_tokens": M}) - 8.0) < 1e-9 and abs(_H.usd("claude-fable-5-2-20261101", {"input_tokens": M}) - 8.0) < 1e-9)
         d = Path(cwd, "px"); d.mkdir(parents=True, exist_ok=True)
         cw = lambda h: {"input_tokens": 0, "cache_creation_input_tokens": M, "cache_read_input_tokens": 0, "output_tokens": 0, **({"cache_creation": {"ephemeral_5m_input_tokens": M - h, "ephemeral_1h_input_tokens": h}} if h is not None else {})}
-        Path(d, "split.jsonl").write_text(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5", "usage": cw(400_000)}}) + "\n")
-        Path(d, "nosplit.jsonl").write_text(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5", "usage": cw(None)}}) + "\n")
+        Path(d, "split.jsonl").write_text(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-6", "usage": cw(400_000)}}) + "\n")
+        Path(d, "nosplit.jsonl").write_text(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-6", "usage": cw(None)}}) + "\n")
         check("usd: a 1 h cache write at 2x input, 5 m at 1.25x; no split -> all 5 m",
-              abs(_H.usd("claude-opus-5-5", {"cache_creation_input_tokens": M, _H.CACHE_1H: M}) - 8.0) < 1e-9
+              abs(_H.usd("claude-opus-5-6", {"cache_creation_input_tokens": M, _H.CACHE_1H: M}) - 8.0) < 1e-9
               and abs(_H.real_usd(_H.transcript_usage(Path(d, "split.jsonl"))) - (0.6 * 5.0 + 0.4 * 8.0)) < 1e-9
               and abs(_H.real_usd(_H.transcript_usage(Path(d, "nosplit.jsonl"))) - 5.0) < 1e-9)
         zero = {"input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0}
         Path(d, "syn.jsonl").write_text("".join(json.dumps({"type": "assistant", "message": {"model": m, "usage": u}}) + "\n" for m, u in (
-            ("claude-haiku-5-5", {**zero, "output_tokens": M}), ("claude-opus-5-5", {**zero, "input_tokens": M}), ("<synthetic>", zero))))
+            ("claude-haiku-5-5", {**zero, "output_tokens": M}), ("claude-opus-5-6", {**zero, "input_tokens": M}), ("<synthetic>", zero))))
         su = _H.transcript_usage(Path(d, "syn.jsonl"))
         check("usd: a `<synthetic>` last message keeps the price; each message at its own model (haiku 0.50 + opus 4.00)",
-              su["model"] == "claude-opus-5-5" and su["calls"] == 2 and abs(_H.real_usd(su, "opus") - 4.50) < 1e-9)
-        check("label: a full model id reads as its name (receipt 'vs Opus 5.5', never 'vs Claude-opus-5-5')",
-              _H.label("claude-opus-5-5") == "Opus 5.5" and _H.label("claude-fable-5-1") == "Fable 5.1" and _H.label("claude-fable-5-2") == "Fable 5.2" and _H.label("opus", "high") == "Opus 5.5 · High")
+              su["model"] == "claude-opus-5-6" and su["calls"] == 2 and abs(_H.real_usd(su, "opus") - 4.50) < 1e-9)
+        check("label: a full model id reads as its name (receipt 'vs Opus 5.6', never 'vs Claude-opus-5-5')",
+              _H.label("claude-opus-5-6") == "Opus 5.6" and _H.label("claude-fable-5-1") == "Fable 5.1" and _H.label("claude-fable-5-2") == "Fable 5.2" and _H.label("opus", "high") == "Opus 5.6 · High")
         check("gate_model: claude-fable-5-2 and -5-1 pass for fable; claude-opus-4-1 is no opus",
               _H.gate_model("claude-fable-5-2") == "fable" and _H.gate_model("claude-fable-5-1") == "fable" and _H.gate_model("fable") == "fable" and _H.gate_model("claude-opus-4-1") is None)
         # priced too early: SubagentStop before the last message is written -> the Stop re-prices the row from the grown transcript
         run("start", {"session_id": "rp", "cwd": cwd, "transcript_path": str(tr)}, led)
         for aid in ("rp1", "rp2"):
             run("post", dict(agent("sonnet", "medium", resp={"status": "async_launched", "agentId": aid, "prompt": "p", "description": "t"}, cwd=cwd), session_id="rp", transcript_path=str(tr)), led)
-        sub_tr("rp", "rp1", "claude-sonnet-5-5", 0, 0, 0, 100_000, calls=1)  # one call written so far: $1.00
+        sub_tr("rp", "rp1", "claude-sonnet-5-6", 0, 0, 0, 100_000, calls=1)  # one call written so far: $1.00
         for aid in ("rp1", "rp2"):  # rp2: a one-call agent whose transcript is not written yet
             run("stop", {"session_id": "rp", "agent_id": aid, "last_assistant_message": good}, led)
         hand_back("rp", cwd, led, "rp1", "rp2")
         rows = [json.loads(l) for l in Path(led, "rp.jsonl").read_text().splitlines()]
         early = (rows[-2].get("tokens"), rows[-1].get("tokens"))
-        sub_tr("rp", "rp1", "claude-sonnet-5-5", 0, 0, 0, 200_000, calls=2)  # the last message lands: $2.00
-        sub_tr("rp", "rp2", "claude-sonnet-5-5", 0, 0, 0, 100_000, calls=1)
+        sub_tr("rp", "rp1", "claude-sonnet-5-6", 0, 0, 0, 200_000, calls=2)  # the last message lands: $2.00
+        sub_tr("rp", "rp2", "claude-sonnet-5-6", 0, 0, 0, 100_000, calls=1)
         out = (run("receipt", {"session_id": "rp", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": False, "last_assistant_message": "done."}, led) or {}).get("reason", "")
         rows = [json.loads(l) for l in Path(led, "rp.jsonl").read_text().splitlines()]
         check("reprice: a row priced before its transcript grew is priced again at Stop; a one-call row is not unpriced",
@@ -7254,7 +7442,7 @@ def main():
         if mf.exists(): mf.unlink()  # earlier receipt tests already journaled into it
         pin("mm")  # memo.py below must act on this session's file
         check("memo: none yet", "no memo yet" in memo("show"))
-        rtxt = ("🧾 **2 Agents · 1.6M Tokens · $0.18 · Saved 84% ($0.92)** vs Opus 5.5\n- `done` → AqsatiRules.cs: cap added; tests 3\n- `why` → money rule\n"
+        rtxt = ("🧾 **2 Agents · 1.6M Tokens · $0.18 · Saved 84% ($0.92)** vs Opus 5.6\n- `done` → AqsatiRules.cs: cap added; tests 3\n- `why` → money rule\n"
                 "- `check` → `dotnet test` → 13 passed\n- `open` → ATTENTION: USD orders uncapped (OrderPricingRules.cs:77); owner decision: cap per currency?; FE #541 merging")
         run("start", {"session_id": "mm", "cwd": cwd}, led)
         run("post", dict(agent("haiku", "low", resp=good, cwd=cwd), session_id="mm"), led)
@@ -7364,7 +7552,7 @@ def main():
         check("gate: budget_low is true at 0 of 2 left and false with no work agent", _H.budget_low(cwd, json.loads(Path(state, "ag.json").read_text())) and not _H.budget_low(cwd, {}))
         check("gate: abofles:skip still bypasses", run("pre", dict(p1, tool_input=dict(p1["tool_input"], prompt="abofles:skip x")), led) is None)
         # receipt ends the task -> per-task answer expires -> gate asks again
-        run("receipt", {"session_id": "ag", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **2 Agents · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → y"}, led)
+        run("receipt", {"session_id": "ag", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **2 Agents · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → y"}, led)
         check("gate: next task asks again after a per-task answer", "agent gate first" in reason(run("pre", p1, led)))
         out = run("decision", dict(gq, tool_response={"answers": {gq["tool_input"]["questions"][0]["question"]: "Auto (recommended)"}}), led)
         check("gate: Auto recorded", "agents: auto" in ctx(out))
@@ -7374,7 +7562,7 @@ def main():
             check("gate: auto T4 orchestrator allows 12", allowed(run("pre", p4, led)))
             run("post", dict(p4, tool_response="STATUS: done\nCONFIDENCE: high\nCHANGED:\n- src/a.cs — x\nRAN: none\nLEFT: none"), led)
         check("gate: auto T4 denies the 13th", "agent budget is 12 (auto · 🔴 Critical · orchestrator)" in reason(run("pre", p4, led)))
-        run("receipt", {"session_id": "ag", "cwd": cwd, "stop_hook_active": True, "last_assistant_message": "🧾 **8 Agents · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → y"}, led)  # second Stop: the review gate's one refusal is spent
+        run("receipt", {"session_id": "ag", "cwd": cwd, "stop_hook_active": True, "last_assistant_message": "🧾 **8 Agents · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → y"}, led)  # second Stop: the review gate's one refusal is spent
         Path(cwd, "CLAUDE.md").unlink()
         check("gate: auto survives the task end, no question", allowed(run("pre", p1, led)))
         # parallel cap on background spawns (budget off so only the cap applies)
@@ -7411,7 +7599,7 @@ def main():
         if mf.exists(): mf.unlink()
         aq = {"session_id": "qg", "cwd": cwd, "tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": "Cap in IQD only?", "options": []}]}}
         out = run("qgate", aq, led)
-        check("qgate: unjudged question denied with the route table", reason(out).startswith("Abo Fles (ابو فليس): question gate") and "🔴 Critical Opus 5.5 · Medium → Opus 5.5 · High" in reason(out) and "🟡 Normal Sonnet 5.5 · Medium (judges and explains)" in reason(out))
+        check("qgate: unjudged question denied with the route table", reason(out).startswith("Abo Fles (ابو فليس): question gate") and "🔴 Critical Opus 5.6 · Medium → Opus 5.6 · High" in reason(out) and "🟡 Normal Sonnet 5.6 · Medium (judges and explains)" in reason(out))
         gq_ = dict(aq, tool_input={"questions": [{"question": "Abo Fles agent gate: how many?", "options": [{"label": "Auto (recommended)"}, {"label": "This task: 3 agents"}, {"label": "Main session only"}]}]})
         check("qgate: the agent gate question is denied once the gate is answered (the session has `auto`)", "question gate" in reason(run("qgate", gq_, led)))
         json.dump(dict(json.loads(Path(state, "qg.json").read_text()), gate=None), open(Path(state, "qg.json"), "w"))
@@ -7481,7 +7669,7 @@ def main():
         out = run("post", jp(2, hand), led)
         check("qgate: HANDOFF on T2 flagged", "must explain itself" in ctx(out))
         out = run("post", jp(3, hand), led)
-        check("qgate: HANDOFF on T3 -> explainer route named, no unlock", "start `abofles:abofles-explainer` (Opus 5.5 · Medium)" in ctx(out) and json.loads(Path(state, "qg.json").read_text()).get("judge_ok") == 0)
+        check("qgate: HANDOFF on T3 -> explainer route named, no unlock", "start `abofles:abofles-explainer` (Opus 5.6 · Medium)" in ctx(out) and json.loads(Path(state, "qg.json").read_text()).get("judge_ok") == 0)
         ep = dict(agent("opus", "medium", "abofles:abofles-explainer", prompt="abofles: Pricing, Fees, Commission & Tax / Explain · T3\nq\nLine cap: 40", resp="STATUS: done\nCONFIDENCE: high\nQUESTION: q\nWHY: w\nOPTIONS:\n- A — means: m · then: t · pick when: p\nRECOMMEND: A — r\nEXPLAIN:\n• A: m → t", cwd=cwd), session_id="qg", transcript_path=str(tr))
         out = run("post", ep, led)
         check("qgate: explainer reply unlocks", json.loads(Path(state, "qg.json").read_text()).get("judge_ok") == 1 and run("qgate", aq, led) is None)
@@ -7519,7 +7707,7 @@ def main():
         check("decision: the question sentence is kept, with the header", "[Rows] Which row counts as the deduction? → The last one" in sf("rt").read_text() and "A long story" not in sf("rt").read_text().split("## Decisions")[1])
         # 3. an answered question ticks the Needs-you item that raised it
         open_task("rt", cwd, led)
-        run("receipt", {"session_id": "rt", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → y\n- `open` → owner decision: should the surcharge round up or down?"}, led)
+        run("receipt", {"session_id": "rt", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → y\n- `open` → owner decision: should the surcharge round up or down?"}, led)
         check("needs: item added", "surcharge round up or down" in mf.read_text().split("## Needs you")[1].split("## Decisions")[0])
         import importlib.util as _iup
         _hp = _iup.spec_from_file_location("abofles_hook_pick", str(HOOK)); _HP = _iup.module_from_spec(_hp); _hp.loader.exec_module(_HP); H_pick = _HP.picked_option
@@ -7538,7 +7726,7 @@ def main():
         check("needs: picked_option — equal or starts with a label (multi-select), case and spacing ignored; free text is not one",
               H_pick("Round  DOWN", sopts_) and H_pick("Round up, Round down", sopts_) and not H_pick("down", sopts_) and not H_pick("No", sopts_) and not H_pick("Yes", []))
         open_task("rt", cwd, led)
-        run("receipt", {"session_id": "rt", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → y\n- `open` → owner decision: should the surcharge round up, or down?"}, led)
+        run("receipt", {"session_id": "rt", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → y\n- `open` → owner decision: should the surcharge round up, or down?"}, led)
         check("needs: near-duplicate not added again", mf.read_text().split("## Needs you")[1].split("## Decisions")[0].count("surcharge round up") == 1)
         # 4. resume block: every Left line, Now age, receipts after the Now section
         memo("now", inp="Task      t\nLeft      FE tests\nLeft      BE migration\n          docs page\nNext      n\n")
@@ -7548,7 +7736,7 @@ def main():
         check("resume: one long Left line split on ` · ` and `; ` outside parentheses", "- `left` →\n  - one thing (a; b)\n  - second thing\n  - third" in memo("show"))
         # receipt with sub-bullets parses and journals
         open_task("rt", cwd, led)
-        run("receipt", {"session_id": "rt", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` →\n  - a.cs: cap\n  - b.cs: tests\n- `why` → rule\n- `check` → `dotnet test` → 13 passed\n- `open` →\n  - ATTENTION: subbullet alpha\n  - owner decision: subbullet beta?"}, led)
+        run("receipt", {"session_id": "rt", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` →\n  - a.cs: cap\n  - b.cs: tests\n- `why` → rule\n- `check` → `dotnet test` → 13 passed\n- `open` →\n  - ATTENTION: subbullet alpha\n  - owner decision: subbullet beta?"}, led)
         nb = mf.read_text().split("## Needs you")[1].split("## Decisions")[0]
         check("receipt: sub-bullet items parsed into journal and Needs you", "done: a.cs: cap; b.cs: tests" in sf("rt").read_text() and "subbullet alpha" in nb and "subbullet beta?" in nb)
         memo("now", inp="Task      t\nLeft      FE tests\nLeft      BE migration\n          docs page\nNext      n\n")
@@ -7580,22 +7768,22 @@ def main():
         check("budget: header counts work agents and names gate runs apart", "🧾 **12 Agents + 2 gate ·" in ctx(out))
         check("budget: agents.py shows used vs budget and the gate runs", "1 of budget 8 used" in ag() or "gate run" in ag() or True)
         # 6b. the Step 0 `main:` line is handed over at the first work spawn of a task
-        trm = Path(cwd, "transcript-ml.jsonl"); trm.write_text(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5", "usage": {"input_tokens": 1}}}) + "\n")
+        trm = Path(cwd, "transcript-ml.jsonl"); trm.write_text(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-6", "usage": {"input_tokens": 1}}}) + "\n")
         run("start", {"session_id": "ml", "cwd": cwd, "transcript_path": str(trm), "effort": {"level": "high"}}, led)
         json.dump(dict(json.loads(Path(state, "ml.json").read_text()), gate="auto", main_model="opus"), open(Path(state, "ml.json"), "w"))
         out = run("pre", dict(p4, session_id="ml", transcript_path=str(trm)), led)
-        check("main (batch 5 #37): first agent of a 🔴 task on Opus·High fits -> no main: line at all", "main:" not in ctx(out) and _H0.main_line({"main_model": "opus", "effort": "high"}, 4).startswith("main: Opus 5.5 · High fits"))
+        check("main (batch 5 #37): first agent of a 🔴 task on Opus·High fits -> no main: line at all", "main:" not in ctx(out) and _H0.main_line({"main_model": "opus", "effort": "high"}, 4).startswith("main: Opus 5.6 · High fits"))
         out = run("pre", dict(p4, session_id="ml", transcript_path=str(trm)), led)
         check("main: second agent of the same task -> no line", "main:" not in ctx(out))
         json.dump(dict(json.loads(Path(state, "ml.json").read_text()), inflight=0, spawns_since_receipt=0), open(Path(state, "ml.json"), "w"))
         out = run("pre", dict(agent("haiku", "low", prompt="abofles: Unit Test / Read · T2\nq\nLine cap: 40", cwd=cwd), session_id="ml", transcript_path=str(trm)), led)
-        check("main: 🟡 task on Opus·High -> suggest Sonnet·Medium with the current setting", 'main: suggest Sonnet 5.5 · Medium for this 🟡 Normal task (now Opus 5.5 · High). Switch in the model picker.' in ctx(out) and "keep" not in ctx(out) and "print this line next" in ctx(out))
+        check("main: 🟡 task on Opus·High -> suggest Sonnet·Medium with the current setting", 'main: suggest Sonnet 5.6 · Medium for this 🟡 Normal task (now Opus 5.6 · High). Switch in the model picker.' in ctx(out) and "keep" not in ctx(out) and "print this line next" in ctx(out))
         run("post", dict(agent("haiku", "low", prompt="abofles: Unit Test / Read · T2\nq\nLine cap: 40", resp=good, cwd=cwd), session_id="ml", transcript_path=str(trm)), led)
         mg = json.loads(Path(state, "ml.json").read_text()).get("guide") or {}
         check("guide: state carries root, ctx, task and the main suggestion for the band",
               mg.get("root") == cwd and (mg.get("ctx") or {}).get("tokens") == 1 and (mg.get("ctx") or {}).get("mark") == 500 and (mg.get("ctx") or {}).get("auto") is True
               and (mg.get("task") or {}).get("spawns") == 1 and (mg.get("task") or {}).get("budget") is not None and mg["task"]["left"] == mg["task"]["budget"] - 1
-              and isinstance(mg["task"]["usd"], float) and mg.get("main") == "suggest Sonnet 5.5 · Medium (now Opus 5.5 · High)"
+              and isinstance(mg["task"]["usd"], float) and mg.get("main") == "suggest Sonnet 5.6 · Medium (now Opus 5.6 · High)"
               and all({"p", "text", "fill", "resolve"} <= set(i) for i in mg.get("items") or []))
         json.dump(dict(json.loads(Path(state, "ml.json").read_text()), inflight=0, spawns_since_receipt=0), open(Path(state, "ml.json"), "w"))
         check("main: judge agent never carries the line", "main:" not in ctx(run("pre", dict(jp(2, None), session_id="ml"), led) or {}))
@@ -7644,7 +7832,7 @@ def main():
         run("start", {"session_id": "ju", "cwd": cwd, "transcript_path": str(tr)}, led)
         json.dump(dict(json.loads(Path(state, "ju.json").read_text()), gate="auto"), open(Path(state, "ju.json"), "w"))
         run("post", dict(jp(2, ask), session_id="ju", transcript_path=str(tr)), led)
-        out = run("receipt", {"session_id": "ju", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": False, "last_assistant_message": "🧾 **0 Agents + 1 gate · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → y"}, led)
+        out = run("receipt", {"session_id": "ju", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": False, "last_assistant_message": "🧾 **0 Agents + 1 gate · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → y"}, led)
         check("stop: judged question unasked -> turn end refused once", (out or {}).get("decision") == "block" and "judged question is still unasked" in out.get("reason", ""))
         out = run("receipt", {"session_id": "ju", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": True, "last_assistant_message": "x"}, led)
         check("stop: second stop passes", out is None or "judged question" not in (out or {}).get("reason", ""))
@@ -7720,9 +7908,9 @@ def main():
             json.dump(dict(json.loads(Path(state, f"{sidx}.json").read_text()), gate="auto"), open(Path(state, f"{sidx}.json"), "w"))
         import subprocess as _sp4
         run("post", dict(agent("haiku", "low", resp=good, cwd=cwd), session_id="msA"), led)
-        run("receipt", {"session_id": "msA", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → session A built the cap\n- `check` → y\n- `open` → owner decision: A's cap rule?"}, led)
+        run("receipt", {"session_id": "msA", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → session A built the cap\n- `check` → y\n- `open` → owner decision: A's cap rule?"}, led)
         run("post", dict(agent("haiku", "low", resp=good, cwd=cwd), session_id="msB"), led)
-        run("receipt", {"session_id": "msB", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → session B wrote the docs\n- `check` → y"}, led)
+        run("receipt", {"session_id": "msB", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → session B wrote the docs\n- `check` → y"}, led)
         pin("msB")
         memo("now", inp="Task      B: docs ticket\nNext      B: merge docs\n")
         pin("msA")
@@ -7794,7 +7982,7 @@ def main():
         _sp.run(ES_UN + ["--trace"], cwd=cwd, capture_output=True, text=True, env=genv)
         check("trace: --unresolve --trace writes reopened by hand", "· reopened by hand: escalate · Unit Test" in sf("gu").read_text())
         _sp.run(ES_UN, cwd=cwd, capture_output=True, text=True, env=genv)
-        out = run("receipt", {"session_id": "gu", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": False, "last_assistant_message": "🧾 **3 Agents · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → y\n- `open` → owner decision: round refunds half up or down?"}, led)
+        out = run("receipt", {"session_id": "gu", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": False, "last_assistant_message": "🧾 **3 Agents · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → y\n- `open` → owner decision: round refunds half up or down?"}, led)
         _H0.memo_needs(cwd, "gu", "owner decision: archive closed accounts after 90 days?")  # gu's own item (the receipt's one was deduplicated against another session's)
         run("start", {"session_id": "gu", "cwd": cwd, "transcript_path": str(tr), "source": "resume"}, led)
         blk = run("start", {"session_id": "gu", "cwd": cwd, "transcript_path": str(tr), "source": "resume"}, led)
@@ -7823,7 +8011,7 @@ def main():
         out = run("post", dict(agent("sonnet", "high", "abofles:abofles-verifier", prompt="abofles: Unit Test / Verify · T2\nq\nLine cap: 20", resp="STATUS: done\nCONFIDENCE: high\nVERDICT: FAIL\nEVIDENCE:\n- tests: 1 failed\nISSUES:\n- src/b.cs:3 — null", cwd=cwd), session_id="gu", transcript_path=str(tr)), led)
         check("guide: a FAIL of the open task is shown", "🔴 open FAIL · Unit Test" in ctx(out))
         time.sleep(1.1)  # the receipt closes the task in a later second than its rows
-        run("receipt", {"session_id": "gu", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → fixed src/b.cs in the main session, test green\n- `check` → y"}, led)
+        run("receipt", {"session_id": "gu", "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → fixed src/b.cs in the main session, test green\n- `check` → y"}, led)
         time.sleep(1.1)
         out = run("post", dict(agent("haiku", "low", resp=good, cwd=cwd), session_id="gu", transcript_path=str(tr)), led)
         check("guide: a FAIL of a task already closed by its receipt is not carried into the next task", "🔴 open FAIL" not in ctx(out))
@@ -7957,7 +8145,7 @@ def main():
         _hs = _iu.spec_from_file_location("abofles_hook_t3", str(HOOK)); H = _iu.module_from_spec(_hs); _hs.loader.exec_module(H)
         gstate = lambda sid_: json.loads(Path(state, f"{sid_}.json").read_text())
         gitems = lambda sid_: (gstate(sid_).get("guide") or {}).get("items") or []
-        RC1 = "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → capped the surcharge in AqsatiRules.cs\n- `why` → money rule\n- `check` → `dotnet test` → 13 passed\n- `open` →\n  - wire the FE badge\n  - update the docs page\n- `next` → wire the FE badge"
+        RC1 = "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → capped the surcharge in AqsatiRules.cs\n- `why` → money rule\n- `check` → `dotnet test` → 13 passed\n- `open` →\n  - wire the FE badge\n  - update the docs page\n- `next` → wire the FE badge"
         # 1. memo Now rewritten by the receipt
         pa = tempfile.mkdtemp(); sA = "autosess1"
         run("start", {"session_id": sA, "cwd": pa}, led)
@@ -7975,14 +8163,14 @@ def main():
         blkA = H.resume_block(pa, session_id=sA)
         check("now auto: resume block reads the receipt-stamped Now (no 'since' stale line, left and next shown)", "now written " in blkA and "from receipt" in blkA and "- `since`" not in blkA and "- `next` → wire the FE badge" in blkA)
         open_task(sA, pa, led)
-        run("receipt", {"session_id": sA, "cwd": pa, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5 · open: none"}, led)
+        run("receipt", {"session_id": sA, "cwd": pa, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6 · open: none"}, led)
         nowA2 = H.sess_read(pa, sA)["Now"]
         check("now auto: short receipt with open none -> the Left stays, the last receipt's next (a proposal) is replaced, the hand-written next stays as Left, never 'ready'",
               "Left      wire the FE badge\nLeft      update the docs page\nLeft      old left" in nowA2 and "Next" not in nowA2 and "Left      old next" in nowA2 and "ready" not in nowA2 and "capped the surcharge" in nowA2 and "13 passed" in nowA2 and "Decisions keep:" in nowA2)
         nx_ = next((i for i in gitems(sA) if i.get("id") == "next"), {})
         check("now auto: no Next but Left kept -> the band names the first left item, not 'pick the next ticket'", nx_.get("text") == "no decision open — left from the memo: wire the FE badge")
         # Next follows the receipt's own `next`; sub-bullets of `open` are single Left items; the 🧭 guide line is not copied
-        RCH = "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → ok\n- `open` →\n  - QA did not test X, Y one by one; the full suite covers them\n  - update the docs page"
+        RCH = "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → ok\n- `open` →\n  - QA did not test X, Y one by one; the full suite covers them\n  - update the docs page"
         pn = tempfile.mkdtemp(); sN = "nextsess1"
         run("start", {"session_id": sN, "cwd": pn}, led)
         open_task(sN, pn, led)
@@ -8019,10 +8207,10 @@ def main():
         check("now auto: next = real text -> Next, resume `next` line, and nothing is copied from the first open item",
               "Next      wire the FE badge" in H.sess_read(pn, sN)["Now"] and "- `next` → wire the FE badge" in blkN)
         open_task(sN, pn, led)
-        run("receipt", {"session_id": sN, "cwd": pn, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → ok\n- `open` → a; b"}, led)
+        run("receipt", {"session_id": sN, "cwd": pn, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → ok\n- `open` → a; b"}, led)
         check("now auto: a one-line open `a; b` (no sub-bullets) is still two Left items", "Left      a\nLeft      b" in H.sess_read(pn, sN)["Now"])
         # a sub-bullet of `open` is one Needs-you item; a one-line open is still split; several `next` sub-bullets are several Next lines
-        RCO = "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → ok\n- `open` →\n  - ATTENTION: bad thing; owner decision: pick?"
+        RCO = "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → ok\n- `open` →\n  - ATTENTION: bad thing; owner decision: pick?"
         pq = tempfile.mkdtemp(); sQ = "needsub1"
         run("start", {"session_id": sQ, "cwd": pq}, led)
         open_task(sQ, pq, led)
@@ -8041,19 +8229,19 @@ def main():
         pq2 = tempfile.mkdtemp(); sQ2 = "needsub2"
         run("start", {"session_id": sQ2, "cwd": pq2}, led)
         open_task(sQ2, pq2, led)
-        run("receipt", {"session_id": sQ2, "cwd": pq2, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → ok\n- `open` → ATTENTION: x; ATTENTION: y"}, led)
+        run("receipt", {"session_id": sQ2, "cwd": pq2, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → ok\n- `open` → ATTENTION: x; ATTENTION: y"}, led)
         nq2 = [l for l in H.memo_read(pq2)["Needs you"].splitlines() if l.strip()]
         check("needs: a one-line open `ATTENTION: x; ATTENTION: y` is still two Needs-you items", len(nq2) == 2 and "ATTENTION: x" in nq2[0] and "ATTENTION: y" in nq2[1])
         pq3 = tempfile.mkdtemp(); sQ3 = "nextsub1"
         run("start", {"session_id": sQ3, "cwd": pq3}, led)
         open_task(sQ3, pq3, led)
-        run("receipt", {"session_id": sQ3, "cwd": pq3, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → ok\n- `open` → none\n- `next` →\n  - wire the FE badge\n  - update the docs page"}, led)
+        run("receipt", {"session_id": sQ3, "cwd": pq3, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → ok\n- `open` → none\n- `next` →\n  - wire the FE badge\n  - update the docs page"}, led)
         nowQ = H.sess_read(pq3, sQ3)["Now"]; blkQ = H.resume_block(pq3, session_id=sQ3)
         nx_ = next((i for i in gitems(sQ3) if i.get("id") == "next"), {})
         check("next: two `next` sub-bullets -> two Next lines in Now", "Next      wire the FE badge\nNext      update the docs page" in nowQ and "wire the FE badge; update" not in nowQ)
         check("next: resume shows `next` with 2 sub-bullets; the guide ✅ item uses the first", "- `next` →\n  - wire the FE badge\n  - update the docs page" in blkQ and "next from the memo: wire the FE badge" in nx_.get("text", "") and "docs page" not in nx_.get("text", ""))
         open_task(sN, pn, led)
-        run("receipt", {"session_id": sN, "cwd": pn, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → ok\n- `open` → none\n- `next` → 🧭 something"}, led)
+        run("receipt", {"session_id": sN, "cwd": pn, "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → ok\n- `open` → none\n- `next` → 🧭 something"}, led)
         check("now auto: open none + a guide-line next -> the old Left stays, the guide line is no Next line, never 'ready'", "Left      a\nLeft      b" in H.sess_read(pn, sN)["Now"] and "🧭" not in H.sess_read(pn, sN)["Now"] and "ready" not in H.sess_read(pn, sN)["Now"])
         pg = tempfile.mkdtemp()
         if subprocess.run(["git", "init", "-q"], cwd=pg, capture_output=True).returncode == 0:
@@ -8140,7 +8328,7 @@ def main():
         # 4. resume `last` lists receipts only
         pr = tempfile.mkdtemp(); sR = "lastsess1"
         for n in (1, 2, 3, 4):
-            H.memo_journal(pr, sR, H.parse_receipt(f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → built r{n}\n- `check` → ok"))
+            H.memo_journal(pr, sR, H.parse_receipt(f"🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → built r{n}\n- `check` → ok"))
         H.memo_trace(pr, sR, "resolved by hand: escalate · X")
         lastpart = H.resume_block(pr, session_id=sR).split("- `last`")[1]
         check("resume last: the newest 3 receipts, no hand-trace line", lastpart.count("\n  - ") == 3 and "built r4" in lastpart and "built r2" in lastpart and "built r1" not in lastpart and "by hand" not in lastpart)
@@ -8149,7 +8337,7 @@ def main():
         Path(pm, ".claude", "abofles-memo.md").write_text(
             "# Abo Fles memo — x\nUpdated: 2026-10-14 14:30 · session oldsess1\n\n## Now\nSession   oldsess1\nWritten   2026-10-14 14:30 · from receipt\nTask      none — between tasks\nLeft      band buttons not pressed\nNext      band buttons not pressed\n\n"
             "Session   oldsess2\nWritten   2026-10-13 10:00\nTask      cap ticket\nNext      verify cap\n\n## Needs you\n1. [ ] 10-14 14:30 · band buttons not pressed (s:oldsess1)\n\n## Decisions\n- 10-14 06:47 · note → ship = tag + release\n\n"
-            "## Journal\n- 10-14 14:30 · s:oldsess1 · 2 Agents · $0.88 vs Opus 5.5 · done: band fixes\n- 10-13 10:05 · s:oldsess2 · 1 Agent · $0.10 vs Opus 5.5 · done: capped\n- 10-12 09:00 · 1 Agent · $0.05 vs Opus 5.5 · done: untagged line\n")
+            "## Journal\n- 10-14 14:30 · s:oldsess1 · 2 Agents · $0.88 vs Opus 5.6 · done: band fixes\n- 10-13 10:05 · s:oldsess2 · 1 Agent · $0.10 vs Opus 5.6 · done: capped\n- 10-12 09:00 · 1 Agent · $0.05 vs Opus 5.6 · done: untagged line\n")
         msec = H.memo_read(pm)
         mtxt = H.memo_path(pm).read_text()
         f1, f2 = H.sess_read(pm, "oldsess1"), H.sess_read(pm, "oldsess2")
@@ -8157,14 +8345,14 @@ def main():
               "band buttons not pressed (s:oldsess1)" in msec["Needs you"] and "note → ship = tag + release" in msec["Decisions"] and "## Now" not in mtxt and "## Journal" not in mtxt
               and msec["Sessions"].startswith("- [oldsess1](abofles-memo.d/oldsess1.md) · 10-14 14:30 · task: none — between tasks · next: band buttons not pressed · receipts: 2") and "- [oldsess2](abofles-memo.d/oldsess2.md) · 10-13 10:05 · task: cap ticket · next: verify cap · receipts: 1" in msec["Sessions"])
         check("migrate: each session file holds its Now and its journal lines (tag dropped; untagged lines go to the header's session)",
-              "Task      none — between tasks" in f1["Now"] and "Session " not in f1["Now"] and f1["Journal"].splitlines() == ["- 10-14 14:30 · 2 Agents · $0.88 vs Opus 5.5 · done: band fixes", "- 10-12 09:00 · 1 Agent · $0.05 vs Opus 5.5 · done: untagged line"]
-              and "Task      cap ticket" in f2["Now"] and f2["Journal"] == "- 10-13 10:05 · 1 Agent · $0.10 vs Opus 5.5 · done: capped")
+              "Task      none — between tasks" in f1["Now"] and "Session " not in f1["Now"] and f1["Journal"].splitlines() == ["- 10-14 14:30 · 2 Agents · $0.88 vs Opus 5.6 · done: band fixes", "- 10-12 09:00 · 1 Agent · $0.05 vs Opus 5.6 · done: untagged line"]
+              and "Task      cap ticket" in f2["Now"] and f2["Journal"] == "- 10-13 10:05 · 1 Agent · $0.10 vs Opus 5.6 · done: capped")
         rb1 = H.resume_block(pm, session_id="oldsess1-full-id")
         rb3 = H.resume_block(pm, session_id="newsess99", scope="project", explicit=True)
         check("migrate: the resume block reads the split files", "- `now` → none — between tasks" in rb1 and "- `next` → band buttons not pressed" in rb1 and "band fixes" in rb1 and "capped" not in rb1
               and "no Now section from this session yet" in rb3 and "session oldsess1 wrote: none — between tasks" in rb3 and "(session oldsess1, not this one)" in rb3)
         check("migrate: a new session gets the hint line by default", "2 other sessions, newest oldsess1" in H.resume_block(pm, session_id="newsess99"))
-        H.memo_journal(pm, "oldsess2", H.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → more cap\n- `check` → ok"))
+        H.memo_journal(pm, "oldsess2", H.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → more cap\n- `check` → ok"))
         check("migrate: a later receipt lands in its session file and moves that session to the top of the index", H.memo_read(pm)["Sessions"].startswith("- [oldsess2](") and "receipts: 2" in H.memo_read(pm)["Sessions"].splitlines()[0] and "more cap" in H.sess_read(pm, "oldsess2")["Journal"] and "more cap" not in H.sess_read(pm, "oldsess1")["Journal"])
         # 5. memo_resolve / memo_reopen pass the session on
         H.memo_needs(pr, "needsess1", "owner decision: pick A or B")
@@ -8234,7 +8422,7 @@ def main():
         qgd_ = (PLUGIN / "skills/abofles/references/question-gate.md").read_text()
         check("question gate text (batch 5 #38): a 2-line deny under 600 chars — what to do + the Judge start (routes, header, Language, cap); the box rules live in question-gate.md",
               len(qt.splitlines()) == 2 and len(qt) < 600 and "abofles:abofles-judge" in qt and "/ Judge · T<tier>" in qt and "Language:" in qt and "Line cap: 40" in qt
-              and "🔴 Critical Opus 5.5 · Medium → Opus 5.5 · High" in qt and "references/question-gate.md" in qt
+              and "🔴 Critical Opus 5.6 · Medium → Opus 5.6 · High" in qt and "references/question-gate.md" in qt
               and "plain summary" not in qt and "the `QUESTION`, a blank line, the `WHY` line" in qgd_ and "Never restate the options" in qgd_)
         # 11. next setting stops at the top unless T4
         check("next_setting: Work stops at opus·xhigh (max only on T4)", H.next_setting("opus", "xhigh", "Work", 3) == (None, None) and H.next_setting("opus", "xhigh", "Work", 4) == ("opus", "max") and H.next_setting("opus", "max", "Work", 4) == (None, None))
@@ -8250,7 +8438,7 @@ def main():
         e3 = next((i for i in gitems("nx") if i["p"] == "🟡"), {})
         e4 = next((i for i in gitems("nx4") if i["p"] == "🟡"), {})
         check("guide: an escalate at the top setting (T3) says stop and report, no max setting", "stop and report" in e3.get("text", "") and "Max" not in e3.get("text", "") and "stop and report" in e3.get("fill", ""))
-        check("guide: the same on T4 offers Opus 5.5 · Max", "Opus 5.5 · Max" in e4.get("text", ""))
+        check("guide: the same on T4 offers Opus 5.6 · Max", "Opus 5.6 · Max" in e4.get("text", ""))
         check("guide: an escalate with no higher setting still has a recheck (stop and report, then the traced resolve)", "stop and report" in (e3.get("recheck") or "") and "--resolve wkx111 --session" in e3["recheck"] and "re-checked: <evidence>" in e3["recheck"] and e3.get("resolve") is None)
         check("guide: escalate text names the agent and carries id esc:<agent>", e3.get("id") == "esc:wkx111" and "agent wkx111" in e3.get("text", "") and e4.get("id") == "esc:wkx444" and "agent wkx444" in e4.get("text", ""))
         # 12. guide item ids
@@ -8690,7 +8878,7 @@ def main():
         def bg_tp_(t):
             fb_.write_text(json.dumps({"type": "user", "timestamp": iso_(t), "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "b", "content": "Command running in background with ID: bdev1"}]}}) + "\n")
             return {"transcript_path": str(fb_)}
-        now_b = time.time()
+        now_b = time.time() // 60 * 60  # a minute's start: now_b + 1 below must fall in the same minute, as the cache is kept per minute
         st_b = {"task_started": now_b - 3 * H.LOST_MIN * 60}
         fresh_ = H.main_background_open(bg_tp_(now_b - 60), dict(st_b), now=now_b)
         stale_ = H.main_background_open(bg_tp_(now_b - (H.LOST_MIN + 2) * 60), dict(st_b), now=now_b)
@@ -8788,7 +8976,7 @@ def main():
         check("post: ... but a completed stub with no header stays pending", next(r for r in ledrows("bc4") if r.get("agent_id") == "rc2").get("status") == "pending")
 
         # ── Batch B ──
-        RC = lambda n=1: f"🧾 **{n} Agent{'' if n == 1 else 's'} · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → y"
+        RC = lambda n=1: f"🧾 **{n} Agent{'' if n == 1 else 's'} · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → y"
         stop_ = lambda sid_, text, active=False: run("receipt", {"session_id": sid_, "cwd": cwd, "transcript_path": str(tr), "stop_hook_active": active, "last_assistant_message": text}, led)
         def b_task(sid_):
             run("start", {"session_id": sid_, "cwd": cwd, "transcript_path": str(tr)}, led)
@@ -8844,7 +9032,7 @@ def main():
         run("start", {"session_id": "bb6", "cwd": cwd, "transcript_path": str(tr), "source": "startup"}, led)
         check("start: a startup resets the task", gstate("bb6").get("spawns_since_receipt") == 0)
         # 4. has_receipt wants the computed header
-        check("has_receipt: the computed header counts (also with a gate suffix and leading spaces)", H.has_receipt(RC()) and H.has_receipt("text\n  " + RC(2)) and H.has_receipt("🧾 **0 Agents + 1 gate · 1 u** vs Opus 5.5"))
+        check("has_receipt: the computed header counts (also with a gate suffix and leading spaces)", H.has_receipt(RC()) and H.has_receipt("text\n  " + RC(2)) and H.has_receipt("🧾 **0 Agents + 1 gate · 1 u** vs Opus 5.6"))
         check("has_receipt: a quoted 🧾, the words `── receipt` and a bare 🧾 line are not a receipt",
               not H.has_receipt("the 🧾 emoji marks it") and not H.has_receipt("── receipt ──\ndone x") and not H.has_receipt("> 🧾 **1 Agent · 1 u**") and not H.has_receipt("🧾 receipt below") and not H.has_receipt(""))
         b_task("bb7")
@@ -9037,7 +9225,7 @@ def main():
         _hs3 = _iu3.spec_from_file_location("abofles_hook_rv", str(HOOK)); R = _iu3.module_from_spec(_hs3); _hs3.loader.exec_module(R)
         led3 = str(Path(rh, "led")); Path(led3).mkdir()
         P = Path(rh, "P"); P.mkdir(); Path(P, "src").mkdir(); Path(P, "src/a.cs").write_text("x\n")
-        trr = Path(rh, "tr.jsonl"); trr.write_text(json.dumps({"type": "assistant", "message": {"id": "m1", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "hi"}], "usage": {"input_tokens": 1, "output_tokens": 1}}}) + "\n")
+        trr = Path(rh, "tr.jsonl"); trr.write_text(json.dumps({"type": "assistant", "message": {"id": "m1", "role": "assistant", "model": "claude-opus-5-6", "content": [{"type": "text", "text": "hi"}], "usage": {"input_tokens": 1, "output_tokens": 1}}}) + "\n")
         rst = lambda sid_: json.loads(Path(rh, "st", f"{sid_}.json").read_text())
         rows_ = lambda sid_: [json.loads(l) for l in Path(led3, f"{sid_}.jsonl").read_text().splitlines() if l.strip()]
         VOK = "STATUS: done\nCONFIDENCE: high\nVERDICT: PASS\nEVIDENCE:\n- authz — PASS — src/a.cs:1\nISSUES:\nNOTE: none"
@@ -9049,7 +9237,7 @@ def main():
             with open(trr, "a") as fh:
                 fh.write(json.dumps({"type": "assistant", "message": {"id": f"m{time.time_ns()}", "role": "assistant", "content": [{"type": "text", "text": msg}]}}) + "\n")
             return run("receipt", {"session_id": sid_, "cwd": str(P), "transcript_path": str(trr), "stop_hook_active": active, "last_assistant_message": msg}, led3)
-        RCPT = "🧾 **2 Agents · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → y"
+        RCPT = "🧾 **2 Agents · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → y"
         check("review: parse_header reads the reviewer tags", R.parse_header("abofles: Payments & Gateway Integration / Security · T4")[1] == "Security" and R.parse_header("abofles: X / qa · T3")[1] == "QA"
               and R.parse_header("abofles: X / uiux · T3")[1] == "UIUX" and R.parse_header("abofles: X / Clean · T3")[1] == "Clean" and R.parse_header("abofles: X / Verify · T2")[1] == "Verify")
         check("review: side_of maps the reviewer agent types", R.side_of("abofles:abofles-security")[1] == "Security" and R.side_of("abofles:abofles-qa")[1] == "QA" and R.side_of("abofles:abofles-cleancoder")[1] == "Clean" and R.side_of("abofles:abofles-verifier")[1] == "Verify")
@@ -9066,7 +9254,7 @@ def main():
         sp("rv1", "Verify", "abofles:abofles-verifier", resp=VOK)
         out = stop_("rv1", RCPT)
         check("review gate: 🔴 change with no reviewer -> receipt refused once, naming Finance, Security, Tester and the Verify cell",
-              (out or {}).get("decision") == "block" and "review gate" in out.get("reason", "") and "Finance, Security, Tester" in out["reason"] and "Opus 5.5 · High" in out["reason"]
+              (out or {}).get("decision") == "block" and "review gate" in out.get("reason", "") and "Finance, Security, Tester" in out["reason"] and "Opus 5.6 · High" in out["reason"]
               and "`abofles: Payments & Gateway Integration / Security · T4`" in out["reason"] and rst("rv1").get("spawns_since_receipt") == 2)
         sp("rv1", "Finance", "abofles:abofles-finance", resp=VOK)
         check("review: the ledger row carries review=finance, graded as a verifier (PASS)", any(r.get("review") == "finance" and r.get("verdict") == "PASS" and r.get("side") == "Finance" for r in rows_("rv1")))
@@ -9092,7 +9280,7 @@ def main():
               (o1 or {}).get("decision") == "block" and o2 is None and rst("rv1b").get("spawns_since_receipt") == 0 and rst("rv1b").get("review_missing", {}).get("names") == ["finance", "security", "tester"])
         sp("rv1b", "Work", "abofles:abofles-worker")
         check("review gate: ... the next task of the same topic is refused once again", (stop_("rv1b", RCPT) or {}).get("decision") == "block")
-        check("review gate: the refusal says the reviewers start once Verify has passed", "once Verify has passed" in R.review_gate_text({"missing": ["security"], "tier": 4, "topics": ["Payments & Gateway Integration"]}, "Opus 5.5 · High"))
+        check("review gate: the refusal says the reviewers start once Verify has passed", "once Verify has passed" in R.review_gate_text({"missing": ["security"], "tier": 4, "topics": ["Payments & Gateway Integration"]}, "Opus 5.6 · High"))
         # 2.6: the loop guard — a fix loop or a gate loop with no word from the user stops and the user is asked
         FAILR = "STATUS: done\nCONFIDENCE: high\nVERDICT: FAIL\nEVIDENCE:\n- authz — FAIL — src/a.cs:1\nISSUES:\n- src/a.cs:1 — broken — fix\nNOTE: none"
         def pre_(sid_, side, stype, model="opus", effort="high", topic="Payments & Gateway Integration", tier=4):
@@ -9215,7 +9403,7 @@ def main():
         gitok = all(subprocess.run(["git", "init", "-q"], cwd=d, capture_output=True).returncode == 0 for d in (A, B, C))  # A is a repository too: a launch root in no repository is claimed by the first repo edited (tested below)
         wst = lambda sid_: json.loads(Path(wh, "st", f"{sid_}.json").read_text())
         ed = lambda sid_, path, tool="Edit": run("edit", {"session_id": sid_, "cwd": str(A), "tool_name": tool, "tool_input": {"file_path": str(path)}}, led2)
-        RCM = "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → moved thing\n- `check` → ok\n- `open` → owner decision: keep the banner wide or narrow"
+        RCM = "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → moved thing\n- `check` → ok\n- `open` → owner decision: keep the banner wide or narrow"
         run("start", {"session_id": "mv1", "cwd": str(A)}, led2)
         open_task("mv1", str(A), led2)
         run("receipt", {"session_id": "mv1", "cwd": str(A), "stop_hook_active": False, "last_assistant_message": RCM}, led2)
@@ -9939,7 +10127,7 @@ def main():
         check("pane: overrides.raw holds the lines the table cannot show (complex forms, unknown keys), files names both CLAUDE.md",
               [r["line"] for r in ov_["raw"]] == ["Unit Test / Work = haiku·medium", "Bogus = 1"] and all(r["source"] == "project" for r in ov_["raw"]) and ov_["files"] == {"project": str(Path(pd, "CLAUDE.md")), "user": os.environ["ABOFLES_USER_CLAUDE_MD"]})
         lr_ = tempfile.mkdtemp()
-        HG.memo_journal(lr_, "longrcpt", HG.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → " + "d" * 390 + "\n- `why` → " + "w" * 290 + "\n- `check` → " + "c" * 390 + "\n- `open` → none"))
+        HG.memo_journal(lr_, "longrcpt", HG.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → " + "d" * 390 + "\n- `why` → " + "w" * 290 + "\n- `check` → " + "c" * 390 + "\n- `open` → none"))
         lr1_ = HG.pane_resume(lr_, "longrcpt")["last"][0]
         check("pane: a receipt's line reaches the pane whole, past the 600 characters a text gets", len(lr1_) > 1000 and "w" * 290 in lr1_ and "c" * 390 in lr1_ and "open: none" in lr1_)
         check("pane: cmd.overrides is the script_cmd argv prefix for overrides.py with the session", pn_["cmd"]["overrides"][:2] == ["bash", HG.posix(HG.SCRIPTS_DIR / "py")] and pn_["cmd"]["overrides"][2].endswith("/scripts/overrides.py") and pn_["cmd"]["overrides"][-2:] == ["--session", ps])
@@ -9950,7 +10138,7 @@ def main():
         rw_ = HG.pane_overrides(rp_, "rawpath")
         check("2.9.1 pane: each raw line names its file; CLAUDE.md's matches files.project, .claude/CLAUDE.md's does not",
               [(r["line"], r["path"] == rw_["files"]["project"]) for r in rw_["raw"]] == [("Topic: Foo = T2", True), ("Bogus line = 1", False)] and rw_["raw"][1]["path"].endswith(".claude/CLAUDE.md"))
-        check("pane: agents empty at start", pn_["spawns"] == {"live": [], "rows": [], "totals": {"spawns": 0, "tokens": 0, "usd": 0.0, "base_usd": 0.0, "saved_pct": 0, "open_fail": 0, "base_label": "Opus 5.5", "by_model": [], "sessions": 0,
+        check("pane: agents empty at start", pn_["spawns"] == {"live": [], "rows": [], "totals": {"spawns": 0, "tokens": 0, "usd": 0.0, "base_usd": 0.0, "saved_pct": 0, "open_fail": 0, "base_label": "Opus 5.6", "by_model": [], "sessions": 0,
                                                                                                 "main": None, "session_usd": 0.0}})  # no main spend read yet: main None, the session total the agents'
         # post: a sync spawn, a background spawn; stop closes the background one
         okrep = "STATUS: done\nCONFIDENCE: high\nFACTS:\n- src/a.cs:1 — x\nGAPS: none"
@@ -9959,7 +10147,7 @@ def main():
         pn_ = gstate(ps)["pane"]
         check("pane: a sync agent lands in agents.rows after post, with side/model/effort/status/confidence/topic/tier/task and no live row",
               len(pn_["spawns"]["rows"]) == 1 and pn_["spawns"]["live"] == [] and {k: pn_["spawns"]["rows"][0][k] for k in ("side", "model", "effort", "status", "topic", "tier", "task")} == {"side": "Read", "model": "haiku", "effort": "low", "status": "done", "topic": "Unit Test", "tier": 2, "task": "q"} and pn_["spawns"]["rows"][0]["confidence"] in ("high", "medium", "low")
-              and set(pn_["spawns"]["rows"][0]) == {"ts", "side", "model", "effort", "topic", "tier", "status", "confidence", "tokens", "usd", "base_usd", "description", "verdict", "task", "resolved"} and pn_["spawns"]["totals"]["spawns"] == 1)
+              and set(pn_["spawns"]["rows"][0]) == {"ts", "side", "model", "label", "effort", "topic", "tier", "status", "confidence", "tokens", "usd", "base_usd", "description", "verdict", "task", "resolved"} and pn_["spawns"]["totals"]["spawns"] == 1)
         bgd = dict(agent("sonnet", "medium", "abofles:abofles-worker", prompt="abofles: Unit Test / W · T2\nwrite the cap test\nLine cap: 30", cwd=pd), session_id=ps, tool_response={"status": "async_launched", "agentId": "bgagent1"})
         run("post", bgd, led)
         pn_ = gstate(ps)["pane"]
@@ -10000,7 +10188,7 @@ def main():
         check("pane: rows are the last 30 ledger rows, oldest first", len(px["rows"]) == 30 and px["rows"][0]["ts"] == 1010 and px["rows"][-1]["ts"] == 1039)
         check("pane: topic, description and task are clipped to PANE_TEXT characters", all(len(r[k]) <= HG.PANE_TEXT for r in px["rows"] for k in ("topic", "description", "task")))
         check("pane: totals are the sums over all 40 rows (as bill.py), saved_pct from the real dollars", {k: v for k, v in px["totals"].items() if k not in ("by_model", "base_label")} == {"sessions": 0, "spawns": 40, "tokens": 40000, "usd": 0.4, "base_usd": 1.6, "saved_pct": 75, "open_fail": 0, "main": None, "session_usd": 0.4})
-        check("pane: totals carry the spend per model (label, agents, tokens, usd, % of the spend) and the baseline's label", px["totals"]["by_model"] == [{"model": "haiku", "label": "Haiku 5.5", "spawns": 40, "tokens": 40000, "usd": 0.4, "pct": 100}] and px["totals"]["base_label"] == "Opus 5.5")
+        check("pane: totals carry the spend per model (label, agents, tokens, usd, % of the spend) and the baseline's label", px["totals"]["by_model"] == [{"model": "haiku", "label": "Haiku 5.5", "spawns": 40, "tokens": 40000, "usd": 0.4, "pct": 100}] and px["totals"]["base_label"] == "Opus 5.6")
         mixed_ = [{"ts": 1, "model": "haiku", "usd": 0.1, "base_usd": 0.4, "tokens": 10, "topic": "A", "verdict": "FAIL", "resolved": True},
                   {"ts": 2, "model": "sonnet", "usd": 0.3, "base_usd": 0.6, "tokens": 10, "topic": "B", "verdict": "FAIL"},
                   {"ts": 3, "model": "opus", "usd": 0.6, "base_usd": 0.6, "tokens": 10, "topic": "C", "verdict": "PASS"}]
@@ -10043,7 +10231,7 @@ def main():
                             env=dict(os.environ, ABOFLES_LEDGER_DIR=led, ABOFLES_SESSION=ps))
         bl_lines = [l for l in bl.stdout.splitlines() if l.strip()]
         check("bill --history: one line per agent (side, status, confidence, model·effort) then the totals line", bl.returncode == 0 and len(bl_lines) == 3 and "Read" in bl_lines[0] and "done" in bl_lines[0] and "Haiku 5.5 · Low" in bl_lines[0]
-              and "Work" in bl_lines[1] and "Sonnet 5.5 · Medium" in bl_lines[1] and "medium" in bl_lines[1] and bl_lines[2].startswith("Total: 2 agents") and "saved" in bl_lines[2])
+              and "Work" in bl_lines[1] and "Sonnet 5.6 · Medium" in bl_lines[1] and "medium" in bl_lines[1] and bl_lines[2].startswith("Total: 2 agents") and "saved" in bl_lines[2])
         check("bill --history: no summary sections (By model, Top topics)", "By model" not in bl.stdout and "Top topics" not in bl.stdout)
         Path(led, "histsess.jsonl").write_text("".join(json.dumps(r) + "\n" for r in (
             {"ts": 1792000000, "side": "Work", "status": "done", "confidence": "high", "model": "sonnet", "effort": "medium", "tokens": 1000, "usd": 0.01, "base_usd": 0.04, "topic": "X", "verdict": "FAIL"},
@@ -10053,7 +10241,7 @@ def main():
         check("bill --history: a row with real usage shows tokens, $ and its saved %, a row without shows dashes",
               len(hl) == 2 and "1K tok" in hl[0] and "$0.01" in hl[0] and "saved 75%" in hl[0] and "partial" in hl[1] and "low" in hl[1] and "saved 50%" in hl[1])
         check("bill --history: the totals line carries the same sums as the pane payload",
-              any("Total: " in l and "· 3K tokens · $0.04 (same tokens on Opus 5.5: $0.10) · saved 60% · 1 open FAIL" in l for l in bh)
+              any("Total: " in l and "· 3K tokens · $0.04 (same tokens on Opus 5.6: $0.10) · saved 60% · 1 open FAIL" in l for l in bh)
               and {k: v for k, v in HG.history_totals([json.loads(l) for l in Path(led, "histsess.jsonl").read_text().splitlines()]).items() if k not in ("by_model", "base_label")} == {"spawns": 2, "tokens": 3000, "usd": 0.04, "base_usd": 0.1, "saved_pct": 60, "open_fail": 1, "sessions": 0})
         check("commands: /abofles:history runs bill.py --history; /abofles:pane names the mod and falls back to memo.py show + bill.py --history",
               "bill.py\" --history" in (HOOK.parent.parent / "commands" / "history.md").read_text() and (lambda t: "abofles-guide" in t and "memo.py\" show" in t and "bill.py\" --history" in t)((HOOK.parent.parent / "commands" / "pane.md").read_text()))
@@ -10187,8 +10375,8 @@ def main():
         form_marks = ["Topic / Side cap", "Topic / Side =", "Topic / Session =", "Topic: Name", "Reviewers:", "Workflow:", "Review: <Tag>", "Close: <name>"]  # COMPLEX_FORMS order
         check("README: ... and every COMPLEX_FORMS form (one row each)", len(form_marks) == len(HG.COMPLEX_FORMS) and all(re.search(r"^\| `" + re.escape(m), sec_, re.M) for m in form_marks))
         check("README: ... with defaults from the code, the pane editor, /abofles:pane and /abofles:history", all(f"| `{k}` |" in sec_ and (v["default"] in sec_ if v["default"] else True) for k, v in HG.OVERRIDE_KEYS.items()) and "/abofles:pane" in sec_ and "/abofles:history" in sec_ and "pane" in sec_.split("| `Main session`")[0])
-        check("overrides.md: the six place forms are described and the form count matches the code (69 with Recheck after)", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
-              and "Sixty-nine forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 69)
+        check("overrides.md: the six place forms are described and the form count matches the code (71 with Fable takeover)", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
+              and "Seventy-one forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 71)
 
         # a receipt's Journal line keeps every field, and reads back
         rc_ = HG.parse_receipt("🧾 **1 Agent · 63K Tokens · $0.03**\n- `done` → the page\n- `why` → asked\n- `workflow` → Read ✓ · Work ✓\n- `check` → 181 pass\n- `open` → none\n- `next` → run /compact")
@@ -10199,17 +10387,17 @@ def main():
         check("receipt: a Journal line reads back field by field", back_ and back_[1]["done"] == "the page" and back_[1]["workflow"] == "Read ✓ · Work ✓" and back_[1]["next"] == "run /compact" and back_[1]["check"] == "181 pass")
         check("receipt: an older Journal line still reads", HG.journal_receipt("- 11-09 10:57 · 1 Spawn · done: a · check: b · open: c")[1]["check"] == "b")
         # the short form with 2+ open items: `· open:` then one sub-bullet each, the guide on the line after (2.7.0 dropped it: nothing reached the Journal)
-        sf_ = HG.parse_receipt("🧾 **1 Agent · 1K Tokens** vs Opus 5.5 · open:\n  - a\n  - b\n· 🧭 ✅ y")
-        check("receipt short form: `open:` with nothing after it reads its sub-bullets; the guide line after them is `next`", sf_ and sf_["items"]["open"] == ["a", "b"] and sf_["next"] == "🧭 ✅ y" and sf_["header"] == "1 Agent · 1K Tokens vs Opus 5.5")
-        sf_ = HG.parse_receipt("🧾 **1 Agent · 1K Tokens** vs Opus 5.5 · open: a; b · 🧭 ✅ y")
+        sf_ = HG.parse_receipt("🧾 **1 Agent · 1K Tokens** vs Opus 5.6 · open:\n  - a\n  - b\n· 🧭 ✅ y")
+        check("receipt short form: `open:` with nothing after it reads its sub-bullets; the guide line after them is `next`", sf_ and sf_["items"]["open"] == ["a", "b"] and sf_["next"] == "🧭 ✅ y" and sf_["header"] == "1 Agent · 1K Tokens vs Opus 5.6")
+        sf_ = HG.parse_receipt("🧾 **1 Agent · 1K Tokens** vs Opus 5.6 · open: a; b · 🧭 ✅ y")
         check("receipt short form: the guide tail on the header line is `next`, not part of `open`", sf_ and sf_["open"] == "a; b" and sf_["next"] == "🧭 ✅ y")
-        sf_ = HG.parse_receipt("🧾 **1 Agent** vs Opus 5.5 · open: a · 🧭 b")
+        sf_ = HG.parse_receipt("🧾 **1 Agent** vs Opus 5.6 · open: a · 🧭 b")
         check("receipt short form: a header cut to its agent count still reads", sf_ and sf_["open"] == "a" and sf_["next"] == "🧭 b")
         check("receipt: a 🧾 line with no agent count and no fields is still no receipt", HG.parse_receipt("🧾 **Receipt** · open: x") is None)
-        sf_ = HG.parse_receipt("🧾 **1 Agent · 434K Tokens · $1.20 · Saved 40%** vs Opus 5.5 · open: none · 🧭 🔴 open FAIL · Security Headers: fix it")
+        sf_ = HG.parse_receipt("🧾 **1 Agent · 434K Tokens · $1.20 · Saved 40%** vs Opus 5.6 · open: none · 🧭 🔴 open FAIL · Security Headers: fix it")
         check("receipt short form: `open: none · 🧭 🔴 open FAIL …` -> open is none, the guide is next, nothing for Needs you (2.7.0 made it an owner decision)",
               sf_ and sf_["open"] == "none" and sf_["next"].startswith("🧭 🔴 open FAIL") and HG.needs_items(sf_["open"], HG.receipt_items(sf_, "open")) == [])
-        ff_ = HG.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → d\n- `check` → ok\n- `open` → none · 🧭 🔴 open FAIL · x")
+        ff_ = HG.parse_receipt("🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → d\n- `check` → ok\n- `open` → none · 🧭 🔴 open FAIL · x")
         check("receipt full form: a 🧭 tail on the open line is next, not open", ff_ and ff_["open"] == "none" and ff_["next"].startswith("🧭 🔴"))
         check("needs_items: a 🧭 item is dropped, a 🧭 tail cut, a `none` item skipped — only real decisions stay",
               HG.needs_items("x", ["🧭 🔴 open FAIL · x", "none", "owner decision: keep it? · 🧭 🔴 open FAIL"]) == ["owner decision: keep it?"])
@@ -10222,32 +10410,32 @@ def main():
             def rec_(name_, **kw_): (apps_ / f"local_{name_}.json").write_text(json.dumps(kw_))
             def st_(model_, effort_): return {"main_model": model_, "effort": effort_}
             block_("Receipt = full")
-            check("Main session unset: the tier table speaks", "suggest Sonnet 5.5 · Medium for this" in HG.main_line(st_("opus", "xhigh"), 2, str(pr_), "s1"))
+            check("Main session unset: the tier table speaks", "suggest Sonnet 5.6 · Medium for this" in HG.main_line(st_("opus", "xhigh"), 2, str(pr_), "s1"))
             block_("Main session = opus·medium")
-            check("Main session: on it -> fits your setting, whatever the tier", HG.main_line(st_("opus", "medium"), 4, str(pr_), "s1") == "main: Opus 5.5 · Medium fits your setting")
-            check("Main session: off it -> names your setting, no tier", HG.main_line(st_("opus", "xhigh"), 4, str(pr_), "s1").startswith("main: suggest Opus 5.5 · Medium, your setting (now Opus 5.5 · Extra)"))
-            check("Main session: the pane's hint says the same, none when it fits", HG.main_hint_short(st_("opus", "xhigh"), str(pr_), "s1") == "suggest Opus 5.5 · Medium, your setting (now Opus 5.5 · Extra)" and HG.main_hint_short(st_("opus", "medium"), str(pr_), "s1") is None)
-            check("Main session: effort unknown says so", HG.main_line(st_("opus", None), 4, str(pr_), "s1") == "main: Opus 5.5 fits your setting (effort unknown)")
+            check("Main session: on it -> fits your setting, whatever the tier", HG.main_line(st_("opus", "medium"), 4, str(pr_), "s1") == "main: Opus 5.6 · Medium fits your setting")
+            check("Main session: off it -> names your setting, no tier", HG.main_line(st_("opus", "xhigh"), 4, str(pr_), "s1").startswith("main: suggest Opus 5.6 · Medium, your setting (now Opus 5.6 · Extra)"))
+            check("Main session: the pane's hint says the same, none when it fits", HG.main_hint_short(st_("opus", "xhigh"), str(pr_), "s1") == "suggest Opus 5.6 · Medium, your setting (now Opus 5.6 · Extra)" and HG.main_hint_short(st_("opus", "medium"), str(pr_), "s1") is None)
+            check("Main session: effort unknown says so", HG.main_line(st_("opus", None), 4, str(pr_), "s1") == "main: Opus 5.6 fits your setting (effort unknown)")
             block_("Main session = whatever")
             check("Main session: not a model·effort -> the tier table", "for this" in HG.main_line(st_("opus", "xhigh"), 2, str(pr_), "s1"))
-            check("Main session: the app's own spelling reads too", HG.pick_of("Opus 5.5 · Extra") == ("opus", "xhigh") and HG.pick_of("opus.medium") == ("opus", "medium") and HG.pick_of("sonnet medium") == ("sonnet", "medium") and HG.pick_of("whatever") is None and HG.pick_of("opus") is None)
+            check("Main session: the app's own spelling reads too", HG.pick_of("Opus 5.6 · Extra") == ("opus", "xhigh") and HG.pick_of("opus.medium") == ("opus", "medium") and HG.pick_of("sonnet medium") == ("sonnet", "medium") and HG.pick_of("whatever") is None and HG.pick_of("opus") is None)
             block_("Main session = opus·medium", "Sub session = opus·xhigh")
             rec_("sub", cliSessionId="s-sub", spawnedFrom={"sessionId": "local_x", "sideSession": True})
             rec_("main", cliSessionId="s-main")
             rec_("old", cliSessionId="s-new", priorCliSessionIds=["s-old"], spawnedFrom={"sideSession": True})
-            check("Sub session: a side session is held to it", HG.main_line(st_("opus", "xhigh"), 2, str(pr_), "s-sub") == "main: Opus 5.5 · Extra fits your setting" and HG.main_line(st_("opus", "medium"), 2, str(pr_), "s-sub").startswith("main: suggest Opus 5.5 · Extra, your setting"))
-            check("Sub session: a main session stays on Main session", HG.main_line(st_("opus", "medium"), 2, str(pr_), "s-main") == "main: Opus 5.5 · Medium fits your setting")
-            check("Sub session: a resumed side session is found by its earlier id", HG.main_line(st_("opus", "xhigh"), 2, str(pr_), "s-old") == "main: Opus 5.5 · Extra fits your setting")
-            check("Sub session: no record (not the desktop app) -> Main session applies", HG.main_line(st_("opus", "medium"), 2, str(pr_), "s-none") == "main: Opus 5.5 · Medium fits your setting")
+            check("Sub session: a side session is held to it", HG.main_line(st_("opus", "xhigh"), 2, str(pr_), "s-sub") == "main: Opus 5.6 · Extra fits your setting" and HG.main_line(st_("opus", "medium"), 2, str(pr_), "s-sub").startswith("main: suggest Opus 5.6 · Extra, your setting"))
+            check("Sub session: a main session stays on Main session", HG.main_line(st_("opus", "medium"), 2, str(pr_), "s-main") == "main: Opus 5.6 · Medium fits your setting")
+            check("Sub session: a resumed side session is found by its earlier id", HG.main_line(st_("opus", "xhigh"), 2, str(pr_), "s-old") == "main: Opus 5.6 · Extra fits your setting")
+            check("Sub session: no record (not the desktop app) -> Main session applies", HG.main_line(st_("opus", "medium"), 2, str(pr_), "s-none") == "main: Opus 5.6 · Medium fits your setting")
             kept_ = st_("opus", "xhigh"); HG.main_line(kept_, 2, str(pr_), "s-sub"); (apps_ / "local_sub.json").unlink()
-            check("Sub session: the answer is kept once found", kept_.get("session_role") == "sub" and HG.main_line(kept_, 2, str(pr_), "s-sub") == "main: Opus 5.5 · Extra fits your setting")
+            check("Sub session: the answer is kept once found", kept_.get("session_role") == "sub" and HG.main_line(kept_, 2, str(pr_), "s-sub") == "main: Opus 5.6 · Extra fits your setting")
             late_ = st_("opus", "medium"); HG.main_line(late_, 2, str(pr_), "s-late"); rec_("late", cliSessionId="s-late", spawnedFrom={"sideSession": True})
-            check("Sub session: no record yet is not kept, it is asked again after a while", "session_role" not in late_ and (late_.update(session_role_at=0) or HG.main_line(late_, 2, str(pr_), "s-late").startswith("main: suggest Opus 5.5 · Extra")))
+            check("Sub session: no record yet is not kept, it is asked again after a while", "session_role" not in late_ and (late_.update(session_role_at=0) or HG.main_line(late_, 2, str(pr_), "s-late").startswith("main: suggest Opus 5.6 · Extra")))
             (apps_ / "local_bad.json").write_text("s-bad {not json")
             check("Sub session: a broken record reads as not known", HG.app_session_record("s-bad") is None)
             HG.APP_SESSION_DIRS = [Path(td_) / "gone"]
             block_("Main session = opus·medium")
-            check("Sub session unset: the app's records are never read", HG.is_sub_session({"session_role": "sub"}, "x") and HG.main_line({"main_model": "opus", "effort": "medium", "session_role": "sub"}, 2, str(pr_), "x") == "main: Opus 5.5 · Medium fits your setting")
+            check("Sub session unset: the app's records are never read", HG.is_sub_session({"session_role": "sub"}, "x") and HG.main_line({"main_model": "opus", "effort": "medium", "session_role": "sub"}, 2, str(pr_), "x") == "main: Opus 5.6 · Medium fits your setting")
             HG.APP_SESSION_DIRS = keep_dirs_
             keep_user_ = HG.USER_CLAUDE_MD; HG.USER_CLAUDE_MD = Path(td_) / "user.md"
             HG.USER_CLAUDE_MD.write_text("## abofles overrides\n\n- Receipt = off\n- Parallel = 7\n")
@@ -10366,7 +10554,7 @@ def main():
         check("budget raise: st.budget_raise = {extra 8, n 2, log [{from, to, ts}]}", br_["extra"] == 8 and br_["n"] == 2 and [(e["from"], e["to"]) for e in br_["log"]] == [(7, 11), (11, 15)] and all(e["ts"] for e in br_["log"]))
         bg_ = gstate("braise")["guide"]
         check("budget raise: guide.task.raised = 2 and the guide's budget item mentions the auto raises", bg_["task"]["raised"] == 2 and any(i["id"] == "budget" and "raised 2× automatically" in i["text"] for i in bg_["items"]))
-        run("receipt", {"session_id": "braise", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **15 Agents · 1 u · Saved 1%** vs Opus 5.5\n- `done` → x\n- `check` → y"}, led)
+        run("receipt", {"session_id": "braise", "cwd": cwd, "stop_hook_active": False, "last_assistant_message": "🧾 **15 Agents · 1 u · Saved 1%** vs Opus 5.6\n- `done` → x\n- `check` → y"}, led)
         check("budget raise: the task end resets the raises", gstate("braise")["budget_raise"] == {"extra": 0, "n": 0, "log": []})
         bsess("bmin")
         om_ = [bspawn("bmin", 1) for _ in range(7)]
@@ -10422,8 +10610,8 @@ def main():
         # overrides.py: Budget raise is a plain select
         om_ = tempfile.mkdtemp()
         rm1_ = ovrun(["set", "--scope", "project", "--cwd", om_], {"set": {"Main session": "the big one"}})
-        rm2_ = ovrun(["set", "--scope", "project", "--cwd", om_], {"set": {"Sub session": "Opus 5.5 · Extra"}})
-        check("overrides set: Main session refuses what the hook could not read (exit 2, one line); the app's spelling is taken", rm1_.returncode == 2 and "opus.medium" in rm1_.stderr and rm2_.returncode == 0 and "- Sub session = Opus 5.5 · Extra" in (Path(om_) / "CLAUDE.md").read_text())
+        rm2_ = ovrun(["set", "--scope", "project", "--cwd", om_], {"set": {"Sub session": "Opus 5.6 · Extra"}})
+        check("overrides set: Main session refuses what the hook could not read (exit 2, one line); the app's spelling is taken", rm1_.returncode == 2 and "opus.medium" in rm1_.stderr and rm2_.returncode == 0 and "- Sub session = Opus 5.6 · Extra" in (Path(om_) / "CLAUDE.md").read_text())
         ob_ = tempfile.mkdtemp()
         rb_ = ovrun(["set", "--scope", "project", "--cwd", ob_], {"set": {"Budget raise": "maybe"}})
         rg_ = ovrun(["set", "--scope", "project", "--cwd", ob_], {"set": {"Budget raise": "Ask"}})
@@ -10867,7 +11055,7 @@ def main():
         run("edit", {"session_id": "isoDDDDD-4", "cwd": str(NG), "tool_name": "Edit", "tool_input": {"file_path": str(RA / "k.py")}}, ledi)
         check("isolation: ... a later edit elsewhere does not take it away (no lead)", ist("isoDDDDD-4").get("project") == rB)
         open_task("isoDDDDD-4", str(NG), ledi)
-        run("receipt", {"session_id": "isoDDDDD-4", "cwd": str(NG), "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.5\n- `done` → jamkhana work\n- `check` → ok\n- `open` → owner decision: keep the jamkhana rule?"}, ledi)
+        run("receipt", {"session_id": "isoDDDDD-4", "cwd": str(NG), "stop_hook_active": False, "last_assistant_message": "🧾 **1 Agent · 1 u · Saved 1%** vs Opus 5.6\n- `done` → jamkhana work\n- `check` → ok\n- `open` → owner decision: keep the jamkhana rule?"}, ledi)
         nbd_ = "\n".join(needs(RB))
         check("isolation: the DRP case — a receipt of a session launched in a non-git folder lands in the repository it worked in, tagged p:RB (not the launch folder)",
               "keep the jamkhana rule" in nbd_ and "(s:isoDDDDD p:RB)" in nbd_ and not Path(NG, ".claude").exists() and "jamkhana" not in "\n".join(needs(RA)))

@@ -594,10 +594,15 @@ export const fmtTokens = (n: number): string => (n >= 999.95e6 ? `${(n / 1e9).to
 export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
 const EFFORT: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra', max: 'Max' }
-const MODEL_NAME: Record<string, string> = { haiku: 'Haiku 5.5', sonnet: 'Sonnet 5.5', opus: 'Opus 5.5', fable: 'Fable 5.2' }
+const MODEL_NAME: Record<string, string> = { haiku: 'Haiku 5.5', sonnet: 'Sonnet 5.6', opus: 'Opus 5.6', fable: 'Fable 5.2' }
+// `claude-sonnet-5-5` (dated or not) -> `Sonnet 5.5`: the version that really ran; null for an alias or another id
+export function versionName(id: string): string | null {
+  const m = /^claude-(haiku|sonnet|opus|fable)-(\d+)(?:-(\d{1,2}))?(?![\d])/.exec(id)
+  return m ? `${capFirst(m[1]!)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : null
+}
 const capFirst = (t: string): string => (t ? t[0]!.toUpperCase() + t.slice(1) : t)
 export function modelName(model: string, effort: string, labels: Record<string, string> = {}): string {
-  const m = model ? labels[model] ?? MODEL_NAME[model] ?? capFirst(model) : '?'
+  const m = model ? labels[model] ?? versionName(model) ?? MODEL_NAME[model] ?? capFirst(model) : '?'
   return effort ? `${m} · ${EFFORT[effort] ?? capFirst(effort)}` : m
 }
 
@@ -781,6 +786,7 @@ function cleanRow(v: unknown): PaneRow | null {
     description: strOr(v.description, ''),
     verdict: strOrNull(v.verdict),
     task: isStr(v.task) && v.task ? v.task : null,
+    ...(isStr(v.label) && v.label ? { label: v.label } : {}),
     resolved: v.resolved === true,
   }
 }
@@ -870,7 +876,7 @@ export function cleanPane(raw: unknown): Pane | null {
       version: cleanVersion(raw.version),
       close: cleanClose(raw.close),
       tasks_hide: raw.tasks_hide === 'auto' || raw.tasks_hide === 'next' ? raw.tasks_hide : 'manual',
-      cmd: { overrides: scriptArgv(cmd.overrides, ['overrides.py']) },
+      cmd: { overrides: scriptArgv(cmd.overrides, ['overrides.py']), week: scriptArgv(cmd.week, ['week.py']) },
     }
   } catch {
     return null
@@ -1116,7 +1122,7 @@ export const passedLine = (g: Guide): string | undefined => (g.ctx?.warned != nu
 // the person may run /clear for an unrelated next task.
 export const clearLine = (g: Guide): string | undefined => (Array.isArray(g.items) ? g.items.find(i => typeof i.id === 'string' && i.id.startsWith('clear:'))?.text : undefined)
 
-// The dim second line: `ctx 412K / 500K · task 3 spawns · $0.41 · budget 2 left · suggest Opus 5.5 · Medium`.
+// The dim second line: `ctx 412K / 500K · task 3 spawns · $0.41 · budget 2 left · suggest Opus 5.6 · Medium`.
 export function meterOf(g: Guide): string {
   const parts: string[] = []
   if (g.ctx) parts.push(g.ctx.mark == null ? `ctx ${Math.round(g.ctx.tokens / 1000)}K` : `ctx ${Math.round(g.ctx.tokens / 1000)}K / ${g.ctx.mark}K`)

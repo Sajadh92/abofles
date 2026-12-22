@@ -50,12 +50,12 @@ test('Resolve is absent when the top item carries no command', async ($, on) => 
 test('the meter shows context, task cost and the main suggestion', async ($, on) => {
   const guide = {
     line: '🧭 🔴 open FAIL', ts: 1, root: '/p', items: [FAIL], ctx: { tokens: 412000, mark: 500 }, task: TASK,
-    main: 'main: suggest Opus 5.5 · Medium',
+    main: 'main: suggest Opus 5.6 · Medium',
   }
   const ui = await mount($, on, guide)
   expect(await ui.find({ type: 'Text', text: 'ctx 412K / 500K' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '$0.41' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: 'budget 2 left · suggest Opus 5.5 · Medium' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'budget 2 left · suggest Opus 5.6 · Medium' })).toBeDefined()
   await ui.unmount()
 })
 

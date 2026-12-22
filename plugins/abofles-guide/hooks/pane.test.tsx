@@ -4,8 +4,9 @@ import type { PlanStatus } from '../types'
 import type { OpEventResult } from 'claude-code'
 import { checkRelease, newer, releasesOf, updatePrompt, versionView } from './version'
 
-import { clearTitle, fmtWhen, fmtTokens, headParts, receiptOf, spendOf } from './pane'
+import { clearTitle, fmtCost, fmtWhen, fmtTokens, headParts, modelName, receiptOf, spendOf } from './pane'
 import { spendCard } from './html'
+import { liveWeek, weekOf } from './week'
 import { rawBase, shortPath } from './editor'
 import { QUIET_MS, canStop, fmtElapsed, isQuiet, liveOf, loopQuietSince, toolLabel, withSizes } from './running'
 import { cleanClose, cleanPane, cleanSpawns, COLOR_PAIRS, CONTINUE_PROMPT, shortHash } from './shared'
@@ -39,7 +40,7 @@ const panePayload = (over: object = {}) => ({
   spawns: {
     live: [{ side: 'Work', model: 'sonnet', effort: 'high', description: 'build the card', ts: NOW - 125 }],
     rows: ROWS,
-    totals: { spawns: 3, tokens: 92000, usd: 0.41, base_usd: 0.9, saved_pct: 54, open_fail: 1, base_label: 'Opus 5.5', by_model: [{ model: 'haiku', label: 'Haiku 5.5', spawns: 1, tokens: 2000, usd: 0.01, pct: 2 }, { model: 'sonnet', label: 'Sonnet 5.5', spawns: 1, tokens: 90000, usd: 0.4, pct: 98 }, { model: 'opus', label: 'Opus 5.5', spawns: 1, usd: 0, pct: 0 }] },
+    totals: { spawns: 3, tokens: 92000, usd: 0.41, base_usd: 0.9, saved_pct: 54, open_fail: 1, base_label: 'Opus 5.6', by_model: [{ model: 'haiku', label: 'Haiku 5.5', spawns: 1, tokens: 2000, usd: 0.01, pct: 2 }, { model: 'sonnet', label: 'Sonnet 5.6', spawns: 1, tokens: 90000, usd: 0.4, pct: 98 }, { model: 'opus', label: 'Opus 5.6', spawns: 1, usd: 0, pct: 0 }] },
   },
   overrides: {
     files: { project: '/proj/CLAUDE.md', user: '/home/.claude/CLAUDE.md' },
@@ -213,7 +214,7 @@ test('every card draws from the state file, on every surface', async ($, on) => 
       expect(guide?.props.width).toBe(4096)
       expect(guide?.props.source).toContain('<foreignObject')
       expect(String(guide?.props.alt).split('\n')).toContain('Context 82% of the next mark')
-      expect(await altLines(ui)).toContain('Spend by model: Haiku 5.5 2%, Sonnet 5.5 98%, Opus 5.5 0%')
+      expect(await altLines(ui)).toContain('Spend by model: Haiku 5.5 2%, Sonnet 5.6 98%, Opus 5.6 0%')
       for (const t of ['Guide', 'Resume', 'Agents', 'Overrides']) expect([t, svgs.some((x: any) => String(x.props.alt).split('\n')[0] === t)]).toEqual([t, true]) // each section's header strip
       expect(svgs.filter((x: any) => !(x.props.height === undefined && /viewBox="0 0 \d+ \d+"/.test(x.props.source))).map((x: any) => x.props.alt)).toEqual([]) // laid out at the pane's width, scaled keeping the ratio
       expect([String(/^[━─]+$/), await said(ui, /^[━─]+$/)]).toEqual([String(/^[━─]+$/), false])
@@ -233,7 +234,7 @@ test('every card draws from the state file, on every surface', async ($, on) => 
     for (const re of [/^Session$/, /^sid-pane$/, /^Memo saved$/, /^Oct 20, 09:00$/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
     expect([String(/now written/), await said(ui, /now written/)]).toEqual([String(/now written/), false]) // the noisy part of the head is left out
     // Spawns: the saving first, the split by model, then Running and History (chip, ask, cost, dim detail), newest first
-    for (const re of [/^54% saved$/, /^\$0\.41 of \$0\.90 on Opus 5\.5$/, /^Haiku 5\.5(: .*)?$/, /^Sonnet 5\.5(: .*)?$/, /(^|, )98%( of spend)?$/, /^Tokens$/, /^92K$/, /^Open FAIL$/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
+    for (const re of [/^54% saved$/, /^0\.41\$ of 0\.90\$ on Opus 5\.6$/, /^Haiku 5\.5(: .*)?$/, /^Sonnet 5\.6(: .*)?$/, /(^|, )98%( of spend)?$/, /^Tokens$/, /^92K$/, /^Open FAIL$/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
     if (surface === 'terminal') expect([String(/^■$/), await said(ui, /^■$/)]).toEqual([String(/^■$/), true]) // the model swatches (the desktop draws them in its card)
     expect([String(/^3 agents · \$0\.41$/), await said(ui, /^3 agents · \$0\.41$/)]).toEqual([String(/^3 agents · \$0\.41$/), true]) // the card's summary
     expect([String(/Fix login/), await said(ui, /Fix login/)]).toEqual([String(/Fix login/), false]) // a spawn's prompt line is no heading
@@ -241,9 +242,9 @@ test('every card draws from the state file, on every surface', async ($, on) => 
     expect([String(new RegExp(`^${hhmm(NOW - 900)} · Haiku 5\\.5 · Low · 12K tokens$`)), await said(ui, new RegExp(`^${hhmm(NOW - 900)} · Haiku 5\\.5 · Low · 12K tokens$`))]).toEqual([String(new RegExp(`^${hhmm(NOW - 900)} · Haiku 5\\.5 · Low · 12K tokens$`)), true])
     expect([String(/^\$0\.01$/), await said(ui, /^\$0\.01$/)]).toEqual([String(/^\$0\.01$/), true])
     expect([String(/^patch it$/), await said(ui, /^patch it$/)]).toEqual([String(/^patch it$/), true])
-    expect([String(/Sonnet 5\.5 · Medium · 80K tokens · PASS$/), await said(ui, /Sonnet 5\.5 · Medium · 80K tokens · PASS$/)]).toEqual([String(/Sonnet 5\.5 · Medium · 80K tokens · PASS$/), true])
+    expect([String(/Sonnet 5\.6 · Medium · 80K tokens · PASS$/), await said(ui, /Sonnet 5\.6 · Medium · 80K tokens · PASS$/)]).toEqual([String(/Sonnet 5\.6 · Medium · 80K tokens · PASS$/), true])
     expect([String(/^check it$/), await said(ui, /^check it$/)]).toEqual([String(/^check it$/), true])
-    expect([String(/Opus 5\.5 · High$/), await said(ui, /Opus 5\.5 · High$/)]).toEqual([String(/Opus 5\.5 · High$/), true]) // no tokens, plain done: no status word
+    expect([String(/Opus 5\.6 · High$/), await said(ui, /Opus 5\.6 · High$/)]).toEqual([String(/Opus 5\.6 · High$/), true]) // no tokens, plain done: no status word
     expect([String(/^DONE$/), await said(ui, /^DONE$/)]).toEqual([String(/^DONE$/), false])
     expect([String(/^Updated \d\d:\d\d · refreshes when a turn ends$/), await said(ui, /^Updated \d\d:\d\d · refreshes when a turn ends$/)]).toEqual([String(/^Updated \d\d:\d\d · refreshes when a turn ends$/), true])
     const asks = /^(read the docs|patch it|check it)$/
@@ -1142,14 +1143,16 @@ for (const surface of SURFACES) {
     await ui.unmount()
   })
 
-  test(`${surface}: Context warn, Resume context, Fable by request and Fable workflow sit in Session and Agents with a help line each`, async ($, on) => {
+  test(`${surface}: Context warn, Resume context, Fable by request, Fable workflow and Fable takeover sit in Session and Agents with a help line each`, async ($, on) => {
     const sel = (key: string, options: string[], d: string) => ({ key, kind: 'select', options, value: d, source: 'default', default: d })
     const keys = [sel('Context warn', ['pane', 'chat'], 'pane'), sel('Resume context', ['changes', 'always'], 'changes'), sel('Fable by request', ['on', 'off'], 'on'), sel('Fable workflow', ['suggest', 'on', 'off'], 'suggest')]
-    await harness($, on, ovState(keys, []))
+    const take = { key: 'Fable takeover', kind: 'number', options: [], value: '2', source: 'default', default: '2' }
+    await harness($, on, ovState([...keys, take], []))
     const ui = await mountEditor($, surface)
     expect(await said(ui, /^More$/)).toBe(false)
     for (const k of keys) expect(await has(ui, `sel:${k.key}`)).toBe(true)
-    for (const re of [/Marks that only warn/, /only when it changed/, /when you name it/, /asks once when you name Fable/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
+    expect(await has(ui, 'in:Fable takeover')).toBe(true)
+    for (const re of [/Marks that only warn/, /only when it changed/, /when you name it/, /asks once when you name Fable/, /before Fable does the fix itself/]) expect([String(re), await said(ui, re)]).toEqual([String(re), true])
     await ui.unmount()
   })
 
@@ -1216,8 +1219,8 @@ for (const surface of SURFACES) {
 }
 
 test('a journal receipt line reads as a table row (time, spawns, $, saved), its done / check / open as details', () => {
-  const line = '10-22 07:19 · 1 Spawn · 319K Tokens · $0.28 · Saved 46% ($0.24) vs Opus 5.5 · done: the pane · check: `79 pass` · open: none'
-  expect(receiptOf(line)).toEqual({ time: '10-22 07:19', spawns: '1 agent', usd: '$0.28', saved: '46%', over: null, tokens: '319K tokens', money: '46% saved ($0.24) vs Opus 5.5', text: '', details: ['done: the pane', 'check: 79 pass', 'open: none'] })
+  const line = '10-22 07:19 · 1 Spawn · 319K Tokens · $0.28 · Saved 46% ($0.24) vs Opus 5.6 · done: the pane · check: `79 pass` · open: none'
+  expect(receiptOf(line)).toEqual({ time: '10-22 07:19', spawns: '1 agent', usd: '$0.28', saved: '46%', over: null, tokens: '319K tokens', money: '46% saved ($0.24) vs Opus 5.6', text: '', details: ['done: the pane', 'check: 79 pass', 'open: none'] })
   expect(receiptOf('10-22 08:00 · 11 Spawns · $7.96 · Saved 27% ($2.93) vs Opus 5.5').spawns).toBe('11 agents') // a line written before the rename reads the same
   expect(receiptOf('10-22 08:00 · 2 Agents · $7.96 · Saved 27% ($2.93) vs Opus 5.5').spawns).toBe('2 agents')
   expect(receiptOf('10-22 08:00 · done: only a note')).toEqual({ time: '10-22 08:00', spawns: null, usd: null, saved: null, tokens: null, money: null, text: 'done: only a note', details: [] })
@@ -1230,7 +1233,7 @@ test('a journal receipt line reads as a table row (time, spawns, $, saved), its 
 
 for (const surface of SURFACES) {
   test(`${surface}: Last receipts are one row each (caret, time, spawns, $, saved); a row's caret opens its details`, async ($, on) => {
-    const last = ['10-22 07:19 · 1 Spawn · 319K Tokens · $0.28 · Saved 46% ($0.24) vs Opus 5.5 · done: the pane · check: 79 pass']
+    const last = ['10-22 07:19 · 1 Spawn · 319K Tokens · $0.28 · Saved 46% ($0.24) vs Opus 5.6 · done: the pane · check: 79 pass']
     const w = await harness($, on, { guide: guideOf([item()]), pane: panePayload({ resume: { ...panePayload().resume, last } }) })
     const ui = await mountPane($, surface)
     for (const re of [/^Last receipts$/, /^Oct 22 07:19$/, /^1 agent$/, /^\$0\.28$/, /^46%( saved)?$/]) expect(await said(ui, re)).toBe(true)
@@ -1330,13 +1333,13 @@ test('a history row meta line: time, the model as the app names it, tokens, the 
   ]
   await harness($, on, { guide: guideOf([item()]), pane: panePayload({ spawns: { live: [], rows, totals: { spawns: 4, tokens: 1, usd: 0, base_usd: 0, saved_pct: 0, open_fail: 0, by_model: [] } } }) })
   const ui = await mountPane($, 'desktop')
-  const lines = (await altLines(ui)).filter(l => /^\d\d:\d\d · Opus 5\.5 · Extra · 810K tokens/.test(l)).map(l => l.replace(/^\d\d:\d\d/, 'T'))
-  expect(lines).toEqual(['T · Opus 5.5 · Extra · 810K tokens · PARTIAL', 'T · Opus 5.5 · Extra · 810K tokens · FAIL', 'T · Opus 5.5 · Extra · 810K tokens · PASS', 'T · Opus 5.5 · Extra · 810K tokens']) // newest first; DONE has no word
+  const lines = (await altLines(ui)).filter(l => /^\d\d:\d\d · Opus 5\.6 · Extra · 810K tokens/.test(l)).map(l => l.replace(/^\d\d:\d\d/, 'T'))
+  expect(lines).toEqual(['T · Opus 5.6 · Extra · 810K tokens · PARTIAL', 'T · Opus 5.6 · Extra · 810K tokens · FAIL', 'T · Opus 5.6 · Extra · 810K tokens · PASS', 'T · Opus 5.6 · Extra · 810K tokens']) // newest first; DONE has no word
   const src = String((await ui.findAll({ type: 'Svg' })).find((x: any) => /^History\n/.test(String(x.props.alt)))?.props.source)
   for (const [word, tone] of [['PASS', 'green'], ['FAIL', 'red'], ['PARTIAL', 'amber']]) expect(src).toContain(`<span class="word ink t-${tone}">${word}</span>`) // the word in its tone
   await ui.unmount()
   const term = await mountPane($, 'terminal')
-  expect(await said(term, /^\d\d:\d\d · Opus 5\.5 · Extra · 810K tokens · PASS$/)).toBe(true) // the terminal: the same line, no Svg
+  expect(await said(term, /^\d\d:\d\d · Opus 5\.6 · Extra · 810K tokens · PASS$/)).toBe(true) // the terminal: the same line, no Svg
   expect(await term.find({ type: 'Svg' })).toBeUndefined()
   await term.unmount()
 })
@@ -1637,11 +1640,11 @@ for (const surface of SURFACES) {
       const alt = String(hist?.props.alt).split('\n')
       expect(alt).toContain('Session') // the alt keeps the plain name
       expect(alt).toContain('docs sync')
-      expect(alt.some(l => /Sonnet 5\.5 · Medium · OPEN$/.test(l))).toBe(true)
+      expect(alt.some(l => /Sonnet 5\.6 · Medium · OPEN$/.test(l))).toBe(true)
     } else {
       expect(await said(ui, /^🪟 Session$/)).toBe(true)
       expect(await said(ui, /^docs sync$/)).toBe(true)
-      expect(await said(ui, /Sonnet 5\.5 · Medium · OPEN$/)).toBe(true)
+      expect(await said(ui, /Sonnet 5\.6 · Medium · OPEN$/)).toBe(true)
       expect(await said(ui, /FAIL/)).toBe(false)
       expect(await said(ui, /^Work$/)).toBe(true) // the other sides keep their name alone
     }
@@ -1793,7 +1796,7 @@ test('desktop: a nav bar of icons shows one page at a time: each page its header
   const alts = (await ui.findAll({ type: 'Svg' })).map((x: any) => String(x.props.alt))
   expect(alts.some(a => /^Next up, urgent priority\nopen FAIL$/.test(a))).toBe(true)
   expect(alts.some(a => a.startsWith('At a glance') && a.includes('Needs you\n2') && !a.includes('Running') && a.includes('Open FAIL\n1') && !a.includes('Saved'))).toBe(true)
-  expect(alts.some(a => a.startsWith('Agents\n3\n54% saved\n$0.41 of $0.90 on Opus 5.5') && a.includes('Sonnet 5.5: 90K tokens, 1 agent, $0.40, 98% of spend') && !a.includes('Open FAIL'))).toBe(true) // the Spawns page's card; the open FAIL stays in the glance
+  expect(alts.some(a => a.startsWith('Agents\n3\n54% saved\n0.41$ of 0.90$ on Opus 5.6') && a.includes('Sonnet 5.6: 90K tokens, 1 agent, 0.40$, 98% of spend') && !a.includes('Open FAIL'))).toBe(true) // the Spawns page's card; the open FAIL stays in the glance
   expect(alts.some(a => a.startsWith('Now\nwiring the pane'))).toBe(true)
   expect(alts.some(a => a.startsWith('Last decision') && a.includes('answer 0'))).toBe(true)
   expect((await ui.find({ key: 'check-all' }))?.props.variant).toBe('primary')
@@ -1823,7 +1826,7 @@ test('the spend card: five titled columns with the tokens per model, on the Agen
   const spendPic = async (ui: any, first: string) => (await ui.findAll({ type: 'Svg' })).find((x: any) => String(x.props.alt).startsWith(first))
   const home = await $.ui.mount({ plugin: 'abofles-guide', surface: 'desktop', component: 'Pane', requestId: 'abofles', props: PANE_PROPS })
   const card = await spendPic(home, 'Agents\n3\n')
-  for (const title of ['Model', 'Tokens', 'Agents', 'Cost', '%']) expect([title, card?.props.source.includes(`>${title}</span>`)]).toEqual([title, true])
+  for (const title of ['Model', 'Tokens', 'Agents', 'Cost', 'Share']) expect([title, card?.props.source.includes(`>${title}</span>`)]).toEqual([title, true])
   for (const cell of ['>2K<', '>90K<', '>—<']) expect([cell, card?.props.source.includes(cell)]).toEqual([cell, true]) // Opus reported no tokens: a dash, not 0
   expect(card?.props.source.indexOf('>Tokens<')).toBeLessThan(card?.props.source.lastIndexOf('>Agents<')) // the columns in the asked order (the card's own title says Agents too)
   await home.press({ key: 'nav:spawns' })
@@ -1837,16 +1840,16 @@ test('the spend card: five titled columns with the tokens per model, on the Agen
   const small = await spendPic(narrow, 'Agents\n3\n')
   expect(small?.props.source).toContain('54% saved')
   expect(small?.props.source).not.toContain('class="row thead"') // no column titles here
-  expect(small?.props.source).toContain('90K tokens · 1 agent · $0.40')
+  expect(small?.props.source).toContain('90K · 0.40$')
   await narrow.unmount()
   // the terminal has the same five columns in text
   const term = await mountPane($, 'terminal')
-  for (const re of [/^Model$/, /^Tokens$/, /^Agents$/, /^Cost$/, /^%$/, /^90K$/, /^—$/]) expect([String(re), await said(term, re)]).toEqual([String(re), true])
+  for (const re of [/^Model$/, /^Tokens$/, /^Agents$/, /^Cost$/, /^Share$/, /^90K$/, /^—$/]) expect([String(re), await said(term, re)]).toEqual([String(re), true])
   await term.unmount?.()
 })
 
 test('nothing spawned: Home has no spend card', async ($, on) => {
-  await harness($, on, { guide: guideOf([item()]), pane: panePayload({ spawns: { live: [], rows: [], totals: { spawns: 0, tokens: 0, usd: 0, base_usd: 0, saved_pct: 0, open_fail: 0, base_label: 'Opus 5.5', by_model: [] } } }) })
+  await harness($, on, { guide: guideOf([item()]), pane: panePayload({ spawns: { live: [], rows: [], totals: { spawns: 0, tokens: 0, usd: 0, base_usd: 0, saved_pct: 0, open_fail: 0, base_label: 'Opus 5.6', by_model: [] } } }) })
   const ui = await $.ui.mount({ plugin: 'abofles-guide', surface: 'desktop', component: 'Pane', requestId: 'abofles', props: PANE_PROPS })
   const alts = (await ui.findAll({ type: 'Svg' })).map((x: any) => String(x.props.alt))
   expect(alts.some(a => a.startsWith('Next up'))).toBe(true) // Home is the page drawn
@@ -1854,30 +1857,30 @@ test('nothing spawned: Home has no spend card', async ($, on) => {
   await ui.unmount()
 })
 
-const MAIN_SWITCH = 'main: suggest Opus 5.5 · Medium for this 🟠 Sensitive task (now Opus 5.5 · Extra). Switch in the model picker.'
+const MAIN_SWITCH = 'main: suggest Opus 5.6 · Medium for this 🟠 Sensitive task (now Opus 5.6 · Extra). Switch in the model picker.'
 
 test('Main model shows the model in use like the other facts; what to do about it is a whole sentence under it, wrapped, never cut', async ($, on) => {
   await harness($, on, { guide: guideOf([item()], { main: MAIN_SWITCH }), pane: panePayload() })
   const card = async (u: any) => (await u.findAll({ type: 'Svg' })).find((x: any) => String(x.props.alt).includes('Main model'))
   const wide = await mountPane($, 'desktop')
   const c = await card(wide)
-  expect(String(c.props.alt)).toContain('Main model\nOpus 5.5 · Extra\nUse Opus 5.5 · Medium for this task. Switch in the model picker.')
-  expect(String(c.props.source)).toContain('ink t-amber">Opus 5.5 · Medium</span>') // the part to act on
+  expect(String(c.props.alt)).toContain('Main model\nOpus 5.6 · Extra\nUse Opus 5.6 · Medium for this task. Switch in the model picker.')
+  expect(String(c.props.source)).toContain('ink t-amber">Opus 5.6 · Medium</span>') // the part to act on
   expect(String(c.props.source)).not.toContain('v ink t-amber') // the value itself stays plain, like the other facts
   await wide.unmount()
   const narrow = await mountPane($, 'desktop', { bodyColumns: 30 })
   expect(String((await card(narrow)).props.source)).toContain('small tuck clamp') // two lines, no ellipsis in the middle of the advice
   await narrow.unmount()
   const term = await mountPane($, 'terminal')
-  for (const re of [/^Main model$/, /^Opus 5\.5 · Extra$/, /^Use Opus 5\.5 · Medium for this task\. Switch in the model picker\.$/]) expect([String(re), await said(term, re)]).toEqual([String(re), true])
+  for (const re of [/^Main model$/, /^Opus 5\.6 · Extra$/, /^Use Opus 5\.6 · Medium for this task\. Switch in the model picker\.$/]) expect([String(re), await said(term, re)]).toEqual([String(re), true])
   await term.unmount()
 })
 
 test('Main model that fits says so, with no colour on the value', async ($, on) => {
-  await harness($, on, { guide: guideOf([item()], { main: 'main: Opus 5.5 · Medium fits this 🟠 Sensitive task' }), pane: panePayload() })
+  await harness($, on, { guide: guideOf([item()], { main: 'main: Opus 5.6 · Medium fits this 🟠 Sensitive task' }), pane: panePayload() })
   const ui = await mountPane($, 'desktop')
   const c = (await ui.findAll({ type: 'Svg' })).find((x: any) => String(x.props.alt).includes('Main model'))
-  expect(String(c.props.alt)).toContain('Main model\nOpus 5.5 · Medium\nFits this Sensitive task')
+  expect(String(c.props.alt)).toContain('Main model\nOpus 5.6 · Medium\nFits this Sensitive task')
   await ui.unmount()
 })
 
@@ -1930,7 +1933,7 @@ function workOn(on: any, list: { value: object[]; fail?: boolean }, calls: any[]
   })
   on('turn.start', ($: any, e: any) => ({ turnId: e.turnId, text: e.text }))
   on('turn.step', async function* ($: any, e: any) {
-    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: { model: 'claude-sonnet-5-5', input_tokens: 500, output_tokens: 100, cache_read_input_tokens: 400, cache_creation_input_tokens: 0 } }
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: { model: 'claude-sonnet-5-6', input_tokens: 500, output_tokens: 100, cache_read_input_tokens: 400, cache_creation_input_tokens: 0 } }
   })
   on('tool.call', ($: any, e: any) => {
     calls.push(e)
@@ -1940,7 +1943,7 @@ function workOn(on: any, list: { value: object[]; fail?: boolean }, calls: any[]
   on('classic.SubagentStop', () => ({}))
 }
 const step = async ($: any, agentId?: string) => {
-  for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'claude-sonnet-5-5', effort: 'high', messageCount: 1, agentId })) void _
+  for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'claude-sonnet-5-6', effort: 'high', messageCount: 1, agentId })) void _
 }
 const mountDesk = async ($: any, tab: string, props: object = {}) => {
   const ui = await $.ui.mount({ plugin: 'abofles-guide', surface: 'desktop', component: 'Pane', requestId: 'abofles', props: { ...PANE_PROPS, ...props } })
@@ -1990,7 +1993,7 @@ test('a running agent: its side, ask, last tool, model, tool count, tokens and e
   const home = await mountDesk($, 'home')
   const lines = await altLines(home)
   expect(lines).toContain('Running')
-  for (const t of ['Work', 'build the card', 'Read html.ts', 'Sonnet 5.5 · High · 1 tool · 1K tokens', '2m 05s']) expect([t, lines.includes(t)]).toEqual([t, true]) // the side comes from the hook's row of this agent
+  for (const t of ['Work', 'build the card', 'Read html.ts', 'Sonnet 5.6 · High · 1 tool · 1K tokens', '2m 05s']) expect([t, lines.includes(t)]).toEqual([t, true]) // the side comes from the hook's row of this agent
   const tile = (await home.findAll({ type: 'Svg' })).find((x: any) => String(x.props.alt).startsWith('Running, 1 running'))
   expect(tile).toBeDefined()
   expect(lines).not.toContain('At a glance\nRunning') // the card holds it: At a glance does not say it twice
@@ -2243,7 +2246,7 @@ test('terminal: a Running card only while something runs; a note that fails neve
 
 test('Main model with your own setting: it fits with no colour, or names your setting in amber', async ($, on) => {
   on('classic.Stop', () => ({}))
-  const w = await harness($, on, { guide: guideOf([item()], { main: 'Opus 5.5 · Medium fits your setting' }), pane: panePayload() })
+  const w = await harness($, on, { guide: guideOf([item()], { main: 'Opus 5.6 · Medium fits your setting' }), pane: panePayload() })
   const lines = async () => {
     const ui = await mountPane($, 'desktop')
     const out = await altLines(ui)
@@ -2251,11 +2254,11 @@ test('Main model with your own setting: it fits with no colour, or names your se
     return out
   }
   expect(await lines()).toContain('Fits your setting')
-  w.state = { guide: guideOf([item()], { main: 'suggest Opus 5.5 · Medium, your setting (now Opus 5.5 · Extra)' }), pane: panePayload() }
+  w.state = { guide: guideOf([item()], { main: 'suggest Opus 5.6 · Medium, your setting (now Opus 5.6 · Extra)' }), pane: panePayload() }
   await $.classic.Stop({ stop_hook_active: false } as never)
   const out = await lines()
-  expect(out).toContain('Opus 5.5 · Extra')
-  expect(out).toContain('Your setting is Opus 5.5 · Medium. Switch in the model picker.')
+  expect(out).toContain('Opus 5.6 · Extra')
+  expect(out).toContain('Your setting is Opus 5.6 · Medium. Switch in the model picker.')
 })
 
 test('the nav bar is always one row: edge to edge when full, in the middle with few pages, smaller tiles in a narrow pane', async ($, on) => {
@@ -2557,9 +2560,9 @@ test('a Full details page spaces its cards like the main page and says its count
 })
 
 test('a receipt keeps all it said: its numbers on every line form, and its Full details page shows why, workflow, check, open and next', async ($, on) => {
-  const line = '11-09 10:57 · 1 Agent + 1 memo · 63K Tokens · $0.03 · Saved 73% ($0.09) vs Opus 5.5 · largest: Read Haiku 5.5 · Low $0.02 (72%) · done: the page · why: asked · workflow: Read ✓ · Work ✓ · check: 181 pass · open: ship it · next: run /compact'
+  const line = '11-09 10:57 · 1 Agent + 1 memo · 63K Tokens · $0.03 · Saved 73% ($0.09) vs Opus 5.6 · largest: Read Haiku 5.5 · Low $0.02 (72%) · done: the page · why: asked · workflow: Read ✓ · Work ✓ · check: 181 pass · open: ship it · next: run /compact'
   const x = receiptOf(line)
-  expect(x).toMatchObject({ spawns: '1 agent + 1 memo', tokens: '63K tokens', usd: '$0.03', saved: '73%', money: '73% saved ($0.09) vs Opus 5.5' })
+  expect(x).toMatchObject({ spawns: '1 agent + 1 memo', tokens: '63K tokens', usd: '$0.03', saved: '73%', money: '73% saved ($0.09) vs Opus 5.6' })
   expect(x.details).toEqual(['largest: Read Haiku 5.5 · Low $0.02 (72%)', 'done: the page', 'why: asked', 'workflow: Read ✓ · Work ✓', 'check: 181 pass', 'open: ship it', 'next: run /compact'])
   const base = panePayload() as any
   await harness($, on, { guide: guideOf([item()]), pane: { ...base, resume: { ...base.resume, last: [line] } } })
@@ -2570,7 +2573,7 @@ test('a receipt keeps all it said: its numbers on every line form, and its Full 
   expect(card).not.toContain('Read ✓') // the short card stays short
   await ui.press({ key: 'detail:receipt:0' })
   const src = (await ui.findAll({ type: 'Svg' })).map((p: any) => String(p.props.source)).join('')
-  for (const t of ['the page', '63K tokens', '73% saved ($0.09) vs Opus 5.5', '>why<', 'asked', '>workflow<', 'Read ✓ · Work ✓', '>check<', '>open<', '>next<', 'run /compact', '>largest<']) expect([t, src.includes(t)]).toEqual([t, true])
+  for (const t of ['the page', '63K tokens', '73% saved ($0.09) vs Opus 5.6', '>why<', 'asked', '>workflow<', 'Read ✓ · Work ✓', '>check<', '>open<', '>next<', 'run /compact', '>largest<']) expect([t, src.includes(t)]).toEqual([t, true])
   await ui.unmount()
 })
 
@@ -2992,17 +2995,17 @@ for (const [name, checkup] of [['no hits yet', { agent: 0, user: 0, denied: 0, l
 }
 
 test('agents that cost more than the base model read as an over cost in red, never a negative saving', () => {
-  const t = { spawns: 7, tokens: 29_200_000, usd: 31.55, base_usd: 17.47, saved_pct: -81, open_fail: 0, base_label: 'Opus 5.5', by_model: [{ model: 'fable', label: 'Fable 5.2', spawns: 5, tokens: 24_300_000, usd: 31.05, pct: 98 }] }
+  const t = { spawns: 7, tokens: 29_200_000, usd: 31.55, base_usd: 17.47, saved_pct: -81, open_fail: 0, base_label: 'Opus 5.6', by_model: [{ model: 'fable', label: 'Fable 5.2', spawns: 5, tokens: 24_300_000, usd: 31.05, pct: 98 }] }
   const s = spendOf(t as never, false)
   expect(s.saved).toBe('81% over cost')
   expect(s.tone).toBe('red')
-  expect(s.versus).toBe('$31.55 · $14.08 more than $17.47 on Opus 5.5')
+  expect(s.versus).toBe('31.55$ · 14.08$ more than 17.47$ on Opus 5.6')
   expect(s.models[0]!.tone).toBe('violet') // Fable has its own colour, not grey
   expect(spendCard(s, 400).html).toContain('class="big ink t-red">81% over cost')
   const ok = spendOf({ ...t, usd: 0.41, base_usd: 0.9, saved_pct: 54 } as never, false)
   expect([ok.saved, ok.tone]).toEqual(['54% saved', null])
-  const r = receiptOf('11-23 05:00 · 4 Agents · 23.6M Tokens · $29.01 · Cost +110% ($15.17) vs Opus 5.5 · done: analysis')
-  expect([r.saved, r.over, r.money]).toEqual([null, '110%', '110% over cost ($15.17) vs Opus 5.5'])
+  const r = receiptOf('11-23 05:00 · 4 Agents · 23.6M Tokens · $29.01 · Cost +110% ($15.17) vs Opus 5.6 · done: analysis')
+  expect([r.saved, r.over, r.money]).toEqual([null, '110%', '110% over cost ($15.17) vs Opus 5.6'])
 })
 
 // ---- the close check on Home (st["close"], written by memo.py close-check). Fixture lines read as memo.py writes them.
@@ -3173,20 +3176,20 @@ test('token counts of a billion and more read in B, millions and K stay', () => 
 })
 
 test('the spend card with the main session: Agent tokens, Main session and Session total; the saving says agents only', () => {
-  const t = { spawns: 3, tokens: 2_000_000, usd: 0.41, base_usd: 0.8, saved_pct: 49, open_fail: 0, base_label: 'Opus 5.5', by_model: [], sessions: 0, main: { tokens: 1_200_000, usd: 3.1, unpriced_tokens: 0 }, session_usd: 3.51 }
+  const t = { spawns: 3, tokens: 2_000_000, usd: 0.41, base_usd: 0.8, saved_pct: 49, open_fail: 0, base_label: 'Opus 5.6', by_model: [], sessions: 0, main: { tokens: 1_200_000, usd: 3.1, unpriced_tokens: 0 }, session_usd: 3.51 }
   const s = spendOf(t, false)
   expect(s.versus.endsWith(' · agents only')).toBe(true)
   expect(s.facts.map(f => f.label)).toEqual(['Agents', 'Main session', 'Session total'])
-  expect(s.facts[0]!.value).toBe('2.0M T · $0.41')
-  expect(s.facts[1]!.value).toBe('1.2M T · $3.10')
-  expect(s.facts[2]!.value).toBe('3.2M T · $3.51')
+  expect(s.facts[0]!.value).toBe('2.0M · 0.41$')
+  expect(s.facts[1]!.value).toBe('1.2M · 3.10$')
+  expect(s.facts[2]!.value).toBe('3.2M · 3.51$')
   expect(s.alt.join(' ')).toContain('Session total')
 })
 
 test('the spend card: an unknown price keeps the tokens and makes the total a floor, never $0; older payloads look as before', () => {
   const base = { spawns: 1, tokens: 1000, usd: 0.1, base_usd: 0.2, saved_pct: 50, open_fail: 0, base_label: '', by_model: [], sessions: 0 }
   const s = spendOf({ ...base, main: { tokens: 50_000, usd: 0, unpriced_tokens: 40_000 } }, false)
-  expect(s.facts[1]!.value).toBe('90K T · ≥ $0.00')
+  expect(s.facts[1]!.value).toBe('90K · ≥ 0.00$')
   expect(s.facts[2]!.value).toContain('≥ ')
   const old = spendOf(base, false)
   expect(old.facts.map(f => f.label)).toEqual(['Tokens'])
@@ -3197,4 +3200,115 @@ test('a main session with only unknown-price tokens still shows', () => {
   const s = cleanSpawns({ live: [], rows: [], totals: { spawns: 0, tokens: 0, usd: 0, base_usd: 0, saved_pct: 0, open_fail: 0, base_label: '', by_model: [], main: { tokens: 0, usd: 0, unpriced_tokens: 30_000 } } })
   expect(s.totals.main?.unpriced_tokens).toBe(30_000)
   expect(cleanSpawns({ totals: {} }).totals.main).toBeUndefined()
+})
+
+const WEEK = { percent: 37, resetsAt: '2026-12-26T14:00:00.000Z', usd: 777.59, main: 54.54, agents: 47.87, by_model: { 'Opus 5.6': 30.08, 'Sonnet 5.6': 0.01 }, at: 1 }
+
+test('the weekly share: every total and model says its part of the limit; none under 2% used, none without a reading', () => {
+  const t = { spawns: 3, tokens: 65_400_000, usd: 47.87, base_usd: 40, saved_pct: 20, open_fail: 0, base_label: 'Opus 5.6', by_model: [{ model: 'opus', label: 'Opus 5.6', spawns: 2, tokens: 52_600_000, usd: 30.08, pct: 63 }, { model: 'sonnet', label: 'Sonnet 5.6', spawns: 1, tokens: 1000, usd: 0.01, pct: 0 }, { model: 'haiku', label: 'Haiku 5.5', spawns: 1, tokens: 1000, usd: 0.03, pct: 0 }], sessions: 0, main: { tokens: 81_600_000, usd: 54.54, unpriced_tokens: 0 }, session_usd: 102.41, week: WEEK }
+  const s = spendOf(t, false)
+  expect(s.facts.map(f => [f.label, f.value])).toEqual([['Agents', '65.4M · 47.87$ · ≈ 2.3%'], ['Main session', '81.6M · 54.54$ · ≈ 2.6%'], ['Session total', '147.0M · 102.41$ · ≈ 4.9%'], ['Weekly limit', '37% used · resets Sat']])
+  expect(s.models.map(m => m.week)).toEqual(['≈ 1.4%', '<0.1%', '0%']) // a model that ran only before this week took none of it
+  expect(spendCard(s, 480).html).toContain('>Week</span>')
+  expect(spendCard(s, 240).html).toContain('52.6M · 30.08$ · ≈ 1.4%')
+  for (const week of [undefined, { ...WEEK, percent: 1.5 }, { ...WEEK, usd: 0 }]) {
+    const none = spendOf({ ...t, week }, false)
+    expect([none.facts.length, none.facts[2]!.value, none.models[0]!.week]).toEqual([3, '147.0M · 102.41$', ''])
+    expect(spendCard(none, 480).html).not.toContain('>Week</span>')
+  }
+})
+
+test('week.py is read only as its one line: anything else gives no share', () => {
+  const ok = weekOf('{"v":1,"usd":10,"session":{"main":2,"agents":1,"by_model":{"Opus 5.6":1,"x":"y"}}}\n', 40, WEEK.resetsAt, 5)
+  expect(ok).toEqual({ percent: 40, resetsAt: WEEK.resetsAt, usd: 10, main: 2, agents: 1, by_model: { 'Opus 5.6': 1 }, at: 5 })
+  for (const bad of ['', 'x', '{}', '{"usd":1}', '{"usd":"1","session":{}}']) expect(weekOf(bad, 40, WEEK.resetsAt, 5)).toBeNull()
+})
+
+const WEEK_ARGV = ['bash', '/x/plugins/abofles/scripts/py', '/x/plugins/abofles/scripts/week.py']
+const limits = (on: any, rateLimits: object[]) => on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits } }) as never)
+const RESETS = new Date(NOW * 1000 + 4 * 86_400_000).toISOString()
+
+test('the weekly share end to end: the percent of the account, week.py once in two minutes, the card on both surfaces', async ($, on) => {
+  const w = await harness($, on, { guide: guideOf([item()]), pane: panePayload({ cmd: { overrides: null, week: WEEK_ARGV } }) }, { start: false })
+  limits(on, [{ kind: 'five_hour', percentUsed: 90, resetsAt: RESETS }, { kind: 'seven_day', percentUsed: 40, resetsAt: RESETS }])
+  w.stdouts.push('{"v":1,"usd":100,"session":{"main":10,"agents":5,"by_model":{}}}')
+  await $.session.start({ cwd: '/p', surface: 'desktop', isInteractive: true })
+  await (await mountPane($, 'desktop')).unmount() // the read runs beside the start: a drawing gives it its turn
+  expect(w.runs.map(r => r.argv)).toEqual([[...WEEK_ARGV, '--resets', RESETS, '--session', 'sid-pane', '--json']])
+  await $.turn.complete({ answer: 'x', durationMs: 1, isAborted: false, turnId: 't-week', reason: 'answered' } as never)
+  await (await mountPane($, 'desktop')).unmount()
+  expect(w.runs.length).toBe(1) // same percent, under two minutes
+  for (const surface of ['desktop', 'terminal'] as const) {
+    const ui = await mountPane($, surface)
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).some((x: any) => String(x.props.alt).includes('Weekly limit\n40% used'))).toBe(true)
+    else expect(await said(ui, /^40% used · resets/)).toBe(true)
+    await ui.unmount()
+  }
+})
+
+test('the weekly share: a failed run waits its two minutes, a reset that moves by a second is the same week, and the share goes at the reset', async ($, on) => {
+  const pane = panePayload({ cmd: { overrides: null, week: WEEK_ARGV } })
+  const w = await harness($, on, { guide: guideOf([item()]), pane }, { start: false })
+  let resetsAt = RESETS
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: [{ kind: 'seven_day', percentUsed: 40, resetsAt }] } }) as never)
+  const turn = async (id: string) => {
+    await $.turn.complete({ answer: 'x', durationMs: 1, isAborted: false, turnId: id, reason: 'answered' } as never)
+    const ui = await mountPane($, 'desktop')
+    const shown = (await ui.findAll({ type: 'Svg' })).some((v: any) => String(v.props.alt).includes('Weekly limit'))
+    await ui.unmount()
+    return shown
+  }
+  w.exits.push(1)
+  await turn('w1')
+  expect([await turn('w2'), w.runs.length]).toEqual([false, 1]) // the failed run counts
+  w.clock.advance(121_000)
+  w.stdouts.push('{"v":1,"usd":100,"session":{"main":10,"agents":5,"by_model":{}}}')
+  await turn('w3')
+  resetsAt = new Date(Date.parse(RESETS) + 1).toISOString()
+  expect([await turn('w4'), w.runs.length]).toEqual([true, 2])
+  w.state = { guide: guideOf([item()]), pane: panePayload({ cmd: { overrides: null } }) } // Weekly share = off: gone with the next payload
+  expect(await turn('w5')).toBe(false)
+})
+
+test('the share is drawn only in the week it was read in; the longest total keeps its % in the narrowest pane', () => {
+  expect([liveWeek(WEEK, Date.parse(WEEK.resetsAt) - 1) === WEEK, liveWeek(WEEK, Date.parse(WEEK.resetsAt)), liveWeek(null, 0)]).toEqual([true, null, null])
+  const s = { saved: '9% over cost', versus: '', models: [], facts: [{ label: 'Session total', value: '981.6M · ≥ 859.20$ · ≈ 22.4%' }] }
+  expect(spendCard(s as never, 220).html).toContain('981.6M\u00a0· ≥\u00a0859.20$\u00a0· ≈\u00a022.4%</div>')
+  expect(spendCard(s as never, 480).html).toContain('dir="auto">981.6M · ≥ 859.20$ · ≈ 22.4%</span>')
+})
+
+test('tabular digits: an amount with many 1s gets the lines it needs; no cents from 10,000$', () => {
+  const s = { saved: '9% over cost', versus: '111.11$ of 211.10$ on Opus 5.6 · agents only', models: [], facts: [{ label: 'Session total', value: '131.1M · ≥ 114.11$ · ≈ 11.2%' }] }
+  expect(spendCard(s as never, 288).html).toContain('-webkit-line-clamp:2')
+  expect(spendCard(s as never, 225).html).toContain('131.1M\u00a0· ≥\u00a0114.11$\u00a0· ≈\u00a011.2%</div>')
+  expect([9999.99, 9999.996, 12859.2].map(fmtCost)).toEqual(['9999.99$', '10000$', '12859$'])
+})
+
+test('no weekly limit (an API key) or Weekly share = off: week.py never runs', async ($, on) => {
+  const w = await harness($, on, { guide: guideOf([item()]), pane: panePayload({ cmd: { overrides: null } }) }, { start: false })
+  limits(on, [])
+  await $.session.start({ cwd: '/p', surface: 'desktop', isInteractive: true })
+  w.state = { guide: guideOf([item()]), pane: panePayload({ cmd: { overrides: null, week: WEEK_ARGV } }) }
+  await $.turn.complete({ answer: 'x', durationMs: 1, isAborted: false, turnId: 't-week', reason: 'answered' } as never)
+  await (await mountPane($, 'desktop')).unmount()
+  expect(w.runs.length).toBe(0)
+})
+
+test('a model id names the version that ran, so an agent on 5.5 never reads 5.6', () => {
+  expect(['claude-sonnet-5-5', 'claude-opus-5-6', 'claude-opus-5-20260101', 'claude-opus-5-5-20261101', 'opus'].map(m => modelName(m, ''))).toEqual(['Sonnet 5.5', 'Opus 5.6', 'Opus 5', 'Opus 5.5', 'Opus 5.6'])
+})
+
+test('two versions of one model: each history row and each spend row names the one that ran', async ($, on) => {
+  const base = panePayload() as any
+  const row = base.spawns.rows.find((r: any) => r.model === 'sonnet')
+  const byModel = [{ model: 'sonnet', label: 'Sonnet 5.5', spawns: 1, tokens: 90_000, usd: 0.4, pct: 60 }, { model: 'sonnet', label: 'Sonnet 5.6', spawns: 1, tokens: 80_000, usd: 0.3, pct: 40 }]
+  const rows = [{ ...row, description: 'ran before the update', label: 'Sonnet 5.5' }, { ...row, description: 'ran after it', label: 'Sonnet 5.6' }]
+  await harness($, on, { guide: guideOf([item()]), pane: { ...base, spawns: { ...base.spawns, rows, totals: { ...base.spawns.totals, by_model: byModel } } } })
+  const ui = await mountPane($, 'desktop')
+  const alts = (await ui.findAll({ type: 'Svg' })).map((x: any) => String(x.props.alt))
+  expect(alts.some((a: string) => a.includes('Sonnet 5.5: 90K tokens') && a.includes('Sonnet 5.6: 80K tokens'))).toBe(true)
+  const history = alts.join('\n')
+  expect(history).toMatch(/ran before the update[\s\S]{0,80}Sonnet 5\.5/)
+  expect(history).toMatch(/ran after it[\s\S]{0,80}Sonnet 5\.6/)
+  await ui.unmount()
 })

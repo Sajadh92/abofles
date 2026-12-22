@@ -7,10 +7,10 @@
 <section class="page-hero"><div class="wrap">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>The pane</span></nav>
   <h1>The uncle's <span class="gold">ledger.</span></h1>
-  <p class="lede">The abofles-guide mod puts a pane beside your chat in the Claude desktop app. One page at a time, a row of icon tiles on top. Every screen below is real.</p>
-  <div class="callout" style="max-width:760px"><p><strong>How these were made.</strong> The first image is a screen capture of the Claude app. The rest are drawn by the pane's own code from a real session's state — the session that built this website — exported at 2×. No mockups, no invented numbers.</p></div>
+  <p class="lede">The abofles-guide mod puts a pane beside your chat in the Claude desktop app. One page at a time, a row of icon tiles on top. Every screen below is real; the one card with sample numbers says so.</p>
+  <div class="callout" style="max-width:760px"><p><strong>How these were made.</strong> The first image is a screen capture of the Claude app. The rest are drawn by the pane's own code from a real session's state — the session that built this website — exported at 2×. No mockups, no invented numbers. They were taken on 2.13.0, when Opus was 5.5. One picture is newer: the spend card of today, drawn by the same code with sample numbers.</p></div>
   <nav class="pane-nav" aria-label="Pane pages">
-    <a href="#home">🏠 Home</a><a href="#tasks">☑️ All tasks</a><a href="#running">📈 Running</a><a href="#guide">🧭 Guide</a><a href="#resume">🔖 Resume</a><a href="#decisions">⚖️ Decisions</a><a href="#agents">🧾 Agents</a><a href="#overrides">🎛️ Overrides</a><a href="#editor">✏️ Editor</a>
+    <a href="#home">🏠 Home</a><a href="#tasks">☑️ All tasks</a><a href="#running">📈 Running</a><a href="#guide">🧭 Guide</a><a href="#resume">🔖 Resume</a><a href="#decisions">⚖️ Decisions</a><a href="#agents">🧾 Agents</a><a href="#weekly">📅 Weekly limit</a><a href="#overrides">🎛️ Overrides</a><a href="#editor">✏️ Editor</a>
   </nav>
 </div></section>
 
@@ -94,6 +94,17 @@
       <span class="eyebrow">Agents</span>
       <h2>The bill, itemised.</h2>
       <p>What was saved against your main model, the spend by model, and one row per agent: side, model, effort, tokens, dollars, verdict. This session: <strong>24% saved — $3.27 instead of $4.30.</strong> Opus did the heavy work; the reading cost two cents. When agents cost more than your main model would, it says so in red: “N% over cost”, with the extra dollars.</p>
+    </div>
+  </div>
+
+  <div class="gal-item" id="weekly">
+    <div class="shot"><img src="/assets/pane/spend-card.webp" width="1016" height="698" alt="The spend card with sample numbers: 24% saved, 8.00$ of 10.53$ on Opus 5.6; one row each for Haiku 5.5, Sonnet 5.6 and Opus 5.6 with tokens, agents, cost, share and week; then Agents, Main session and Session total with tokens, amount and part of the weekly limit, and Weekly limit 37% used, resets Sat." loading="lazy"></div>
+    <div class="gal-copy reveal">
+      <span class="eyebrow">Weekly limit</span>
+      <h2>How much of the week did that eat?</h2>
+      <p>On a Claude plan with a weekly limit, the spend card shows the part each model, the agents, the main session and the whole session took: tokens, dollars, then <strong>≈ 2.8%</strong>. Each model is named by the version that ran, so 5.5 and 5.6 are counted apart.</p>
+      <p>It is an estimate. Claude Code gives the percent for the whole account, and the pane splits it by this week's spend on this computer. What you use elsewhere (claude.ai, a phone, another computer) is in the percent but not in that spend, so a part can read high. It reads only files on your machine. <code>Weekly share = off</code> hides it.</p>
+      <p class="small muted">Sample numbers, drawn by the pane's own code.</p>
     </div>
   </div>
 

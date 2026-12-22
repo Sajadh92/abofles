@@ -13,7 +13,9 @@ A free plugin for Claude Code that picks the model and effort for every subagent
 
 <p align="center"><img src="site/src/assets/pane/pane-spawns.webp" width="360" alt="The Abo Fles pane, Agents page: 24% saved, $3.27 instead of $4.30 on Opus 5.5, split by model, with one row per agent"></p>
 
-The screenshot is the real pane from one real session: 10 agents cost **$3.27 instead of $4.30** on Opus 5.5 (24% saved). Opus did the writing; the reading cost two cents.
+The screenshot is the real pane from one real session on version 2.13.0: 10 agents cost **$3.27 instead of $4.30** on Opus 5.5 (24% saved). Opus did the writing; the reading cost two cents.
+
+Today the plugin runs on **Haiku 5.5, Sonnet 5.6, Opus 5.6 and Fable 5.2**, and the same card also shows what part of your weekly limit each model, the agents and the session took ([see it](https://abofles.com/pane/#weekly)).
 
 | Plugin | What it does |
 |---|---|
@@ -29,6 +31,8 @@ The screenshot is the real pane from one real session: 10 agents cost **$3.27 in
 ```
 
 Then add to `~/.claude/CLAUDE.md`: `- Use the abofles skill once per session, before the first coding, design or marketing task or subagent (never re-invoke it per task: it stays in context), and tier every task with it.`
+
+Requirements: Python 3.8+, and Claude Code 2.1.354 or later for Sonnet 5.6 and Opus 5.6 (an older one still runs 5.5; run `claude update`). The pane needs the Claude desktop app.
 
 ## Updates
 

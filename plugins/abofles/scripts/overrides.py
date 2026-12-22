@@ -30,7 +30,7 @@ def _KEY_LINE(key):
     """`- Key = value` (also `*` / `+` bullets and the key's old name): groups bullet, name, ` = `, value, trailing space."""
     names = "|".join(re.escape(n) for n in (key, H.OLD_KEY_NAMES.get(key)) if n)
     return re.compile(r"^(\s*(?:-\s*|[*+]\s+))(" + names + r")(\s*=\s*)(.+?)(\s*)$", re.I)
-_OFF_KEYS = ("Break", "Loop guard", "Context stop", "Sub sessions", "Context marks")  # keys that also take off: every OFF_WORDS word is written `off` (Sub sessions = 0 is its own value: no sub session)
+_OFF_KEYS = ("Break", "Loop guard", "Fable takeover", "Context stop", "Sub sessions", "Context marks")  # keys that also take off: every OFF_WORDS word is written `off` (Sub sessions = 0 is its own value: no sub session)
 MAX_VALUE = 500  # characters per value or line: an override is one short line
 BOM = b"\xef\xbb\xbf"
 

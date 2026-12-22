@@ -455,11 +455,14 @@ Install in Claude Code:
 
 ## Key facts
 - Routing: each task maps to a topic with a risk tier T1 Minor, T2 Normal, T3 Sensitive, T4 Critical. Each tier × side (Read, Analyse, Plan, Work, Verify) cell sets model, effort and a reply cap. Default matrix "quality": Opus writes, plans and analyses at every tier; Haiku and Sonnet read and verify.
-- Hooks enforce it: an agent without model and effort is refused; Fable only on Analyse and Plan, or on Work and Verify when the user asks for it by name.
+- Hooks enforce it: an agent without model and effort is refused; Fable only on Analyse and Plan, or on any side when the user asks for it by name.
 - Receipt at the end of a task: agents, real tokens, real dollars and the saving versus the main session's model.
 - Question gate: a Judge agent tries to answer a question from the repo before the user is asked.
 - Specialist reviewers after Verify: Security, Finance, Compliance, Tester, QA, UIUX, Clean, DBA, Ops, Perf, Data, Design, Marketing.
 - Git guard and a Git agent, a work memo with resume, context watch, Prompt checkup, sub-session routing, a Scrum agent for Jira/Linear/ClickUp and more.
+- Models: Haiku 5.5, Sonnet 5.6, Opus 5.6, Fable 5.2. Sonnet 5.6 and Opus 5.6 need Claude Code 2.1.354 or later; an older one still runs 5.5.
+- Fable workflow (when the user names Fable): Read on Sonnet, Analyse and Plan on Fable, Work and Verify on Opus, then a final Approve on Fable. After two Approve FAILs on one topic Fable does the fix itself (override: Fable takeover = N | off).
+- Weekly share (abofles-guide pane, override: Weekly share = on | off): the estimated part of the account's weekly limit that each model, the agents and the session took, computed from local transcripts with no network call.
 - Requires Python 3.8+ (macOS, Linux, Windows with Git Bash).
 
 ## Links

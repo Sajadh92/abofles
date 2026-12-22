@@ -2,6 +2,16 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.21.0 · abofles-guide 0.23.0 — 2026-12-22
+
+- abofles, abofles-guide: **the current Sonnet and Opus are 5.6.** Route lines, the receipt's `vs Opus 5.6`, the pane and the guide name Sonnet 5.6 and Opus 5.6, and agents are priced at their prices (the same as 5.5). Sub sessions start on `claude-sonnet-5-6` and `claude-opus-5-6`. Haiku stays Haiku 5.5 and Fable stays Fable 5.2.
+- abofles: **5.5 work still reads.** Transcripts from before are priced at the 5.5 prices, the session gate still takes the 5.5 ids, and an agent-gate answer written for Opus 5.5 still counts.
+- abofles: **an agent is named by the version it ran on.** The pane, `/abofles:bill`, `/abofles:history`, `/abofles:status` and the receipt say `Opus 5.5` for an agent that ran on 5.5 and `Opus 5.6` for one on 5.6, and count the two apart; an older row that stored no version goes by its date. A model version newer than the price list is priced as the current model of its name, never as an old one.
+- abofles, abofles-guide: **the spend card shows each model's and the session's share of your weekly limit.** The new `week.py` adds up the week's spend from the transcripts on this computer, each message once at its own model's price, with no network call. The share is an estimate: the account's percent also counts usage elsewhere (claude.ai, a phone, another computer), which this computer's spend does not hold, so a session's share can read high. New override `Weekly share = on | off` (default on).
+- abofles: **agents need Claude Code 2.1.354 or later** for the `sonnet` and `opus` names to reach 5.6. An older Claude Code still runs 5.5: run `claude update`.
+- abofles, abofles-guide: **Fable takes the fix over after two Approve FAILs.** In the Fable workflow a fix goes to Opus; after the second Approve FAIL on one topic it now goes to a Work agent on Fable, which fixes it and runs the tests, and a fresh Approve agent must pass it. FAILs of one round count once; a PASS or the end of the task starts the count over, a message of yours does not. It is a suggestion, never a block, and the loop guard still asks you at the third FAIL. New override `Fable takeover = N | off` (default 2), New override `Fable takeover = N | off` (default 2), in the pane's Agents group too.
+- abofles: **topics match in any case and spacing**, so the loop guard, the open FAILs and the takeover never miss a topic typed another way. `Loop guard = 00` is now off, and a value like `5x` is marked as unknown and uses the default.
+
 ## abofles 2.20.0 · abofles-guide 0.22.0 — 2026-12-21
 
 - abofles: **the clear hint shows when it should.** Items already saved in the memo — the Now's Left lines and Needs you — no longer hold it back, so it also comes in long sessions. The hint says how many there are: `3 open items are saved in the memo`. Anything a `/clear` would lose still holds it back: running agents, an open task list, an owed receipt, a FAIL or ATTENTION not settled, a question waiting for you.

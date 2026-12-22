@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 try:
-    from abofles_hook import label, newest_state, newest_session_id, usd, fmt_tokens, fmt_usd, PRICE_USD, session_arg, history_totals, load_state, reprice_rows
+    from abofles_hook import label, row_label, newest_state, newest_session_id, usd, fmt_tokens, fmt_usd, PRICE_USD, session_arg, history_totals, load_state, reprice_rows
     from abofles_hook import PRICE, EFFORT, units as cost, saving_text, base_label_of  # the hook's tables and wording: never a copy here
     from abofles_hook import main_spend_read, main_spend_text, session_total_text, main_spend_partial, open_problem_rows
 except Exception:  # pragma: no cover
@@ -33,6 +33,7 @@ except Exception:  # pragma: no cover
     newest_session_id = lambda *a, **k: ""
     session_arg = lambda argv, keep=False: None
     label = lambda m, e=None: f"{m} · {e}" if e else m
+    row_label = lambda r, e=None: label(r.get("resolved_model") or r.get("model") or "?", e)
     usd = lambda m, u: 0.0
     fmt_tokens = str
     fmt_usd = lambda x: f"${x:.2f}"
@@ -161,7 +162,7 @@ def main():
     open_fail = {}
     total = 0.0
     for r in rows:
-        key = label(r.get("model") or "?", r.get("effort") or "?")
+        key = row_label(r, r.get("effort") or "?")
         by_model[key] += 1
         by_side[SIDE_FULL.get(r.get("side") or "?", r.get("side") or "?")] += 1
         by_topic[r.get("topic") or "(no header)"] += 1
@@ -228,7 +229,7 @@ def print_history(rows, bm, be, ms=None):
         saved = saving_text(r.get("usd") or 0, r["base_usd"], money=False) if real else "saved -"
         side = "🪟 Session" if r.get("side") == "Session" else (r.get("side") or "?")  # the pane's label
         print(f"{t}  {side:<8} {(r.get('status') or '?'):<8} {(r.get('confidence') or '?'):<6} "
-              f"{label(r.get('model') or '?', r.get('effort')):<22} {fmt_tokens(r['tokens']) if r.get('tokens') else '-':>6} tok  "
+              f"{row_label(r, r.get('effort')):<22} {fmt_tokens(r['tokens']) if r.get('tokens') else '-':>6} tok  "
               f"{fmt_usd(r['usd']) if r.get('usd') is not None else '-':>7}  {saved}")
     t = history_totals(rows, bm, be)
     print(f"Total: {t['spawns']} agent{'' if t['spawns'] == 1 else 's'} · {fmt_tokens(t['tokens'])} tokens · {fmt_usd(t['usd'])} "

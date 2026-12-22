@@ -432,7 +432,10 @@ def build_workflow_md():
         "",
         f"**Approve** runs at {', '.join(f'T{t}' for t in FABLE_WORKFLOW['approve_tiers'])} after Verify and the reviewers, before the receipt: it checks the plan against the diff and the Verify and reviewer replies (read-only; VERDICT PASS or FAIL, the verifier's format). "
         "Its effort is the topic's Analyse cell, its cap the Verify cap; header `abofles: <Topic> / Approve · T<tier>`, route modifier `Fable Workflow`. "
-        "A FAIL counts in the loop guard like a Verify FAIL. The receipt of a change with no Approve PASS is refused once; `Approve skipped: <reason>` in its `workflow` line lets it pass. "
+        "A FAIL counts in the loop guard like a Verify FAIL. "
+        "**Fable takeover** (`- Fable takeover = N | off`, default 2): after the Nth Approve FAIL on one topic, Work on that topic runs on Fable. "
+        "The Fable Work agent fixes and runs the tests, no Opus Verify round; a fresh Approve must PASS. One round's FAILs count once; a PASS or the task's end resets. "
+        "The receipt of a change with no Approve PASS is refused once; `Approve skipped: <reason>` in its `workflow` line lets it pass. "
         "The workflow only suggests models and never refuses an agent: the user's Fable request beats it (Fable on any step passes), and another model on a step, Approve included, gets an advice note (none with a `Fallback:` or `Scope` modifier). "
         "Only an Approve agent with neither the workflow nor the user's Fable request is refused.",
         "",

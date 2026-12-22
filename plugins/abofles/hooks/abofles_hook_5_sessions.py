@@ -1,7 +1,7 @@
 # ── Sub-session routing (docs/sub-session-routing.md): the desktop app's start_session gets a Session cell, a gate and a cap ──
 SESSION_TOOL = "mcp__ccd_session__start_session"
 SESSION_CELL = {1: ("sonnet", "medium"), 2: ("sonnet", "medium"), 3: ("opus", "medium"), 4: ("opus", "high")}  # a sub session orchestrates its own agents: routed by its task's tier, the same column under both matrices; never Fable
-MODEL_ID = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5", "fable": "claude-fable-5-2"}  # the ids start_session and set_session_model take
+MODEL_ID = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-6", "opus": "claude-opus-5-6", "fable": "claude-fable-5-2"}  # the ids start_session and set_session_model take
 MODEL_RANK = {"haiku": 1, "sonnet": 2, "opus": 3, "fable": 4}
 EFFORT_RANK = {"low": 1, "medium": 2, "high": 3, "xhigh": 4, "max": 5}
 SESSION_ROW = "open"  # a Session ledger row's status while the sub session is not archived (it may be idle): no reader of `pending` (background_running, pending_count, Parallel, the Stop hook, the guide) sees it; `done` once archived
@@ -882,7 +882,12 @@ def post(data):
         elif not memo and not skip and not closer:
             st["inflight"] = max(0, st.get("inflight", 0) - 1)  # the slot reserved in pre is now a counted spawn (the memo agent and a skip agent reserved none)
         if not is_async:
-            loop_count_verdict(st, entry)  # a Verify or reviewer FAIL is one more round of that check
+            began = (rsv_pre.get("ts") if isinstance(rsv_pre, dict) else None) or time.time()  # the start pre() stored: this row's ts is the reply's; none stored: a round of its own
+            loop_count_verdict(st, entry, began)  # a Verify or reviewer FAIL is one more round of that check
+            tk = takeover_count(st, entry, project_root(data, st), began)
+            if tk:  # Fable takes the fix over: the warning says so
+                warnings = takeover_warnings(warnings, entry.get("topic"), tk)
+                entry["warnings"] = warnings or None
         if not is_async:
             st.pop("agents_async", None)  # an agent whose reply comes with the call: this app does run them in the foreground
         elif "run_in_background" not in ti:
@@ -899,7 +904,7 @@ def post(data):
         entry["base_model"] = st.get("main_model") or "opus"  # the base this agent is priced against, now and at every re-price (a later model switch moves no old row)
         if not is_async:
             entry.update(spend_apart(st, entry["session"], agent_id, entry["model"], entry["base_model"]) if closer else
-                         add_spend(st, entry["session"], agent_id, entry["model"], f"{side} {label(entry['model'], entry['effort'])}", entry["base_model"]))  # real tokens + $ from its transcript
+                         add_spend(st, entry["session"], agent_id, entry["model"], side, entry["effort"], entry["base_model"]))  # real tokens + $ from its transcript
         st["last_spawn_offset"] = transcript_size(data.get("transcript_path") or "")
         root = project_root(data, st)
         st["running_bg"] = pending_count(data.get("session_id", ""))

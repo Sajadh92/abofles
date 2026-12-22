@@ -2323,7 +2323,8 @@ def decision(data):
 
 FWF_RECORDED = {  # the note for each answer to the Fable workflow offer
     "on": "Fable workflow on for this task: Read on Sonnet, Analyse and Plan on Fable, Work, Verify and the reviewers (Tester too) on Opus, then an Approve agent "
-          "(abofles:abofles-approver) on Fable before the receipt; every agent keeps its cell's effort",
+          "(abofles:abofles-approver) on Fable before the receipt; every agent keeps its cell's effort. "
+          "After `Fable takeover` Approve FAILs on one topic (default 2) Fable does that fix itself",
     "all": "Everything on Fable for this task: any agent of the work may run on Fable (the memo agent keeps its cell); no workflow notes",
     "no": "Fable only where the user asked: Fable by request as before, no workflow",
 }

@@ -16,7 +16,7 @@ export type Guide = {
   ctx_wait?: { marks: number[]; auto: boolean } | null // a compact ran and the hooks have no size yet: every mark in K tokens, for the mod's own figure; absent in older state files
   task: { spawns: number; usd: number; budget: number | null; left: number | null; raised?: number } | null // raised: automatic agent-budget raises this task
   all?: { n: number; fill: string } | null // 2+ items open: what Check all puts in the prompt box; absent in older state files
-  main: string | null // "suggest Opus 5.5 · Medium (now Fable 5.2 · Medium)"; null when the main session fits
+  main: string | null // "suggest Opus 5.6 · Medium (now Fable 5.2 · Medium)"; null when the main session fits
   // Claude's last resolve, kept by the hook until the Stop of the turn after it; null when nothing. Undo runs `unresolve` (cwd = root).
   last_resolved: { text: string; unresolve: string[]; ts: number } | null
 }
@@ -69,12 +69,18 @@ export type PaneRow = {
   description: string
   verdict: string | null
   task: string | null // the first line of the spawn's prompt
+  label?: string // the model by the version that really ran, `Opus 5.5` (newer hooks)
   resolved: boolean // a FAIL closed by hand with evidence (status.py --resolve)
 }
 
 export type PaneModel = { model: string; label: string; spawns: number; tokens: number; usd: number; pct: number } // pct: share of the spend
 
-export type PaneTotals = { spawns: number; tokens: number; usd: number; base_usd: number; saved_pct: number; open_fail: number; base_label: string; by_model: PaneModel[]; sessions?: number; main?: PaneMain; session_usd?: number } // main: the main session's own spend (newer hooks); session_usd: agents + main; sessions: Session rows (no agents), counted apart
+export type PaneTotals = { spawns: number; tokens: number; usd: number; base_usd: number; saved_pct: number; open_fail: number; base_label: string; by_model: PaneModel[]; sessions?: number; main?: PaneMain; session_usd?: number; week?: WeekShare } // main: the main session's own spend (newer hooks); session_usd: agents + main; sessions: Session rows (no agents), counted apart
+
+// This session's part of the account's weekly limit: `percent` used of it, and this week's local spend that stands for it (usd: every session's; main, agents, by_model: this session's). Set by the mod (week.ts), never by the hooks.
+export type WeekShare = { percent: number; resetsAt: string; usd: number; main: number; agents: number; by_model: Record<string, number>; at: number }
+
+export type WeekTry = { percent: number; reset: number; at: number } // the last run of week.py, good or not: what it was asked for, and when
 
 export type PaneMain = { tokens: number; usd: number; unpriced_tokens: number } // unpriced_tokens: tokens of a model with no known price, never counted as $0
 
@@ -112,7 +118,7 @@ export type Pane = {
   checkup?: PaneCheckup | null // Prompt checkup hits this session (agent prompts, the user's risky asks); absent in older state files: no block
   tasks_hide?: 'manual' | 'auto' | 'next' // when a finished task list hides itself; absent in older state files: manual
   close?: PaneClose | null // the stored close check (st["close"], written by `memo.py close-check`); absent: no check ran
-  cmd: { overrides: string[] | null } // argv prefix of the script the overrides editor runs
+  cmd: { overrides: string[] | null; week?: string[] | null } // argv prefixes: the script the overrides editor runs, and the week's spend (absent with `Weekly share = off`)
 }
 
 // ---- versions: what the hooks run, what Claude Code installed (installed_plugins.json), the Update check override
@@ -154,6 +160,7 @@ declare module 'claude-code' {
     // `workConfirm`: the row whose Stop waits for its confirmation.
     // `plan`: the session's task list (Plan), kept after the turn ends until a new list replaces it.
     // `release`: the newest releases on GitHub (Release), checked at most every 6 hours; also in $.store under `release`.
+    // `week`: this session's part of the weekly limit (WeekShare), read again after a turn; null without a subscription. `weekTry`: its last run (WeekTry).
     // `paneFolds`: open (true) or folded (false) by id: a card, an editor group (`g:<name>`), a long list (`more:<id>`); also in $.store.
     'abofles-guide': {
       guide: Guide | null
@@ -179,6 +186,8 @@ declare module 'claude-code' {
       mainOn: boolean
       plan: Plan | null
       release: Release | null
+      week: WeekShare | null
+      weekTry: WeekTry | null
     }
   }
 }

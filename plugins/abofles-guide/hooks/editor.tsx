@@ -53,6 +53,8 @@ const KEY_INFO: Record<string, { group: (typeof GROUPS)[number]; help: string }>
   Matrix: { group: 'Agents', help: 'quality: Opus writes the code; economy: Sonnet writes most, cheaper, more rework' },
   'Fable by request': { group: 'Agents', help: 'on: any agent may run on Fable when you name it in your message' },
   'Fable workflow': { group: 'Agents', help: 'suggest: asks once when you name Fable · on: always · off: never' },
+  'Fable takeover': { group: 'Agents', help: 'Approve FAILs on one topic before Fable does the fix itself; off = never' },
+  'Weekly share': { group: 'Agents', help: 'The spend card shows what part of your weekly limit this session took (an estimate)' },
   Parallel: { group: 'Agents', help: 'Background agents at once' },
   'Agent budgets': { group: 'Agents', help: 'Per tier T1 to T4, under auto' },
   'Review gate': { group: 'Agents', help: 'Holds the receipt for reviewers' },

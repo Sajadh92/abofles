@@ -37,6 +37,7 @@ NOTE is the last line of the reply. Nothing after it.
 - VERDICT covers the plan, the ask and the checks above: FAIL if any EVIDENCE line fails, PASS if all pass. No "mostly passes".
 - Issues outside them never flip the verdict. They go under ISSUES, ranked. A `critical` one (money, auth, data loss) also sets `CONFIDENCE: medium` and makes NOTE start with `ATTENTION:`.
 - Run the given command. If none is given and tests exist, run the relevant tests. Never report a result you did not observe.
+- A fix made by a Fable Work agent is checked like any other: run the tests yourself; never approve work you did.
 - Never edit files. If a fix is obvious, write it in the ISSUES line as the fix.
 - A plan, diff or reply you were not given and cannot read: write it in NOTE, mark that check `partial`, `CONFIDENCE: low`; never guess it.
 - `STATUS: done` only when every check has an EVIDENCE line with proof.

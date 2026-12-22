@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 try:
-    from abofles_hook import label, context_tokens, context_marks, newest_transcript, newest_state, newest_session_id, usd, fmt_tokens, fmt_usd, PRICE_USD, session_arg
+    from abofles_hook import label, row_label, alias_of, context_tokens, context_marks, newest_transcript, newest_state, newest_session_id, usd, fmt_tokens, fmt_usd, PRICE_USD, session_arg
     from abofles_hook import PRICE, EFFORT, units as cost, saving_text, base_label_of, reprice_rows, load_state  # the hook's tables, wording and re-price rule: never a copy here
     from abofles_hook import clear_line, main_spend_read, main_spend_text, open_problem_rows, rerun_ok
 except Exception:  # pragma: no cover
@@ -34,6 +34,8 @@ except Exception:  # pragma: no cover
     newest_session_id = lambda *a, **k: ""
     session_arg = lambda argv, keep=False: None
     label = lambda m, e=None: f"{m} · {e}" if e else m
+    row_label = lambda r, e=None: label(r.get("resolved_model") or r.get("model") or "?", e)
+    alias_of = lambda m: next((a for a in ("haiku", "sonnet", "opus", "fable") if a in (m or "")), None)
     usd = lambda m, u: 0.0
     fmt_tokens = str
     fmt_usd = lambda x: f"${x:.2f}"
@@ -309,7 +311,7 @@ def main():
     if not rows:
         print("abofles: no agents in this session yet (only sub sessions; `/abofles:history` lists them).")
         return
-    by_model = Counter((r.get("model") or "?") for r in rows)
+    by_model = Counter((alias_of(r.get("resolved_model") or r.get("model")), row_label(r)) for r in rows)  # per version that ran
     by_side = Counter(SIDE_FULL.get(r.get("side") or "?", r.get("side") or "?") for r in rows)
     conf = Counter((r.get("confidence") or "?") for r in rows)
     total = sum(cost(r.get("model"), r.get("effort")) for r in rows)
@@ -347,8 +349,8 @@ def main():
     print("Agents per model")
     mx = max(by_model.values()) if by_model else 1
     for m in ("haiku", "sonnet", "opus", "fable"):
-        if by_model.get(m):
-            print(f"  {label(m):<11}{bar(by_model[m], 24, mx)} {by_model[m]}")
+        for k in sorted((k for k in by_model if k[0] == m), key=lambda k: (k[1] == label(m), k[1])):  # the current version last, as in the pane
+            print(f"  {k[1]:<11}{bar(by_model[k], 24, mx)} {by_model[k]}")
     print()
     print("Sides:      " + "  ".join(f"{s} {by_side[s]}" for s in ("Read", "Analyse", "Plan", "Work", "Git", "Verify", "Judge", "Explain") if by_side.get(s)))
     print("Confidence: " + "  ".join(f"{c} {n}" for c, n in conf.most_common()))

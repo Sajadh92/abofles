@@ -29,7 +29,7 @@ and the overrides editor's `Save` (`scripts/overrides.py`, which edits the `## a
 
 When nothing is open (every item ✅) the band is hidden, except when the memo is due: then it shows just the meter and
 `Compact` (`Memo` with `Memo on compact = off`). A dim second line, the meter, shows
-`ctx 412K / 500K · task 3 agents · $0.41 · budget 2 left · suggest Opus 5.5 · Medium` (parts without data omitted).
+`ctx 412K / 500K · task 3 agents · $0.41 · budget 2 left · suggest Opus 5.6 · Medium` (parts without data omitted).
 A toast fires once for each 🔴 item that was not toasted before (by item id), not on every refresh while the top stays
 red. Fields of the state file with the wrong type are ignored (a bad item is dropped, a bad `task` or `ctx` left out)
 rather than taking the band away. The ✅ suggestion in the band follows the memo's Now, which the abofles hook
@@ -37,7 +37,7 @@ rewrites after every receipt. It needs `abofles` installed; without it the band 
 
 ## Data and privacy
 
-The pane and the band only draw what the abofles hooks keep on your machine (`~/.abofles/` and the project's `.claude/abofles-memo*`); the overrides editor writes only the `## abofles overrides` block of the project's `CLAUDE.md`. No telemetry, no server of ours.
+The pane and the band only draw what the abofles hooks keep on your machine (`~/.abofles/` and the project's `.claude/abofles-memo*`); for the weekly share it reads your weekly percent from Claude Code and runs the abofles plugin's `scripts/week.py`, which adds up this week's spend from the Claude transcripts on this machine (numbers only, nothing leaves it); the overrides editor writes only the `## abofles overrides` block of the project's `CLAUDE.md`. No telemetry, no server of ours.
 
 One network call: **Update check** (`on` by default) asks GitHub's public releases API (`api.github.com/repos/Sajadh92/abofles/releases`) for the newest version, at most every 6 hours. It sends no project data, only the request and the `User-Agent: abofles-guide` header. `- Update check = off` stops it.
 
@@ -105,13 +105,13 @@ first rows and `Show all N` (`Show fewer` to fold it back).
 - **Running**: what works now, from the engine's own events, with no model call: the main turn, each agent (its side, ask, last tool, model, tool count, tokens, elapsed), background commands and scheduled wake-ups. A command whose output has not grown for 30 minutes (a server, a watcher), or an
   agent with no tool returned for as long, turns grey with `quiet Nm`: it still shows, the Tasks card and the close check do not wait
   on it, and its time moves once a minute. An agent inside one long tool is never quiet. An agent has `Full details` (the tools it ran, newest first) and, when TaskStop can stop it (a background, named or teammate agent), `Stop`; a command has `Full details` (the end of its output) and `Stop`, and Stop asks first. In the terminal an agent has `Open` instead, which puts its transcript in the main view: a desktop has no main view a plugin can switch. The nav icon carries a dot while an agent or a command runs, and Home shows the first three of them. `Running place = off` hides the page and the card.
-- **Agents**: the saving first (`32% saved`, `$14.36 of $21.26 on Opus 5.5`; the agents against the main model), a meter split by model and a table with five titled
-  columns (Model, Tokens, Agents, Cost, %; a pane too narrow for them puts the numbers under each model, each with its word), total Tokens, and Open FAIL in red when a FAIL is still open (one resolved by
-  hand with evidence is not). Under the table the spend card shows `Main session` (the main session's own tokens and $) and `Session total` (agents + main). History (newest first, five rows, then `Show all`) holds activity rows: the status dot
+- **Agents**: the saving first (`32% saved`, `14.36$ of 21.26$ on Opus 5.6`; the agents against the main model), a meter split by model and a table with titled
+  columns (Model, Tokens, Agents, Cost, Share of the agents' spend, and Week, its part of your weekly limit; a pane too narrow for them puts the agents and the share beside the name, and `52.6M · 30.08$ · ≈ 1.4%` under it), and Open FAIL in red when a FAIL is still open (one resolved by
+  hand with evidence is not). Under the table the spend card shows `Main session` (the main session's own) and `Session total` (agents + main), each as tokens, amount and its part of the weekly limit (with older hooks one `Tokens` line instead), and `Weekly limit` (`37% used · resets Sat`). The part is an estimate: Claude Code gives the percent for the whole account, and it is split by this week's spend on this computer. What you use elsewhere (claude.ai, a phone, another computer) is in the percent but not in that spend, so a part can read high. The amounts cover the whole session, the part only this week. No part without a weekly limit (an API key), under 2% used, or with `Weekly share = off`. History (newest first, five rows, then `Show all`) holds activity rows: the status dot
   (green done/pass, red fail, amber partial/blocked, orange pending while a background agent still works; a sub session's row is
   `open`, grey with its word, until it is `done`, green; a status it does not know is grey with its word, never red), the side in
   semibold (a sub session the main session started reads `🪟 Session`, its title as the ask) and the ask (two rows, then Read more), the
-  cost at the right, and a muted line under them (`14:24 · Sonnet 5.5 · Medium · 810K tokens · PASS`; the status word only when it
+  cost at the right, and a muted line under them (`14:24 · Sonnet 5.6 · Medium · 810K tokens · PASS`; the status word only when it
   means something). History is grouped by day under a small `Today` / `Yesterday` / `Nov 3` caption. What `/abofles:history` prints
   (`Agents place = pane`, the default).
 - **Overrides**: `Edit` at the end of the title row, which turns the pane into the editor page below; a link to the other lines; then a card
@@ -139,8 +139,8 @@ draft is kept). It edits the simple keys of the `## abofles overrides` block (th
 
 - Each setting has its own target, so a project value and an all-projects value can sit side by side. The project file wins
   over the user file when both set a key.
-- The keys in folding groups: **Session** (Main session, Sub session, Session cap, Context marks, Context stop, Context warn, Break, Resume context, Pace, Continue after compact, Side question hint, Clear hint, Clear hint at), **Agents** (Agents,
-  Matrix, Fable by request, Fable workflow, Parallel, Sub sessions, Session routing, Budget raise, Loop guard, Git guard, Poll guard, Prompt checkup, Agent budgets, Questions, Review gate, Review memory, Rewind hint, Plan mode hint, Batch hint, Ultra review hint), **Memo** (Judge notes, Memo agent, Memo agent every, Memo on compact, Archive items, Recheck after, Archive sessions, Other items, Memo repair), **Output** (Receipt, Guide, Resume, Language), **Where it shows**
+- The keys in folding groups: **Session** (Main session, Sub session, Session cap, Context marks, Context stop, Context warn, Break, Resume context, Pace, Continue after compact, Side question hint, Clear hint, Clear hint at), **Agents** (Agents, Weekly share,
+  Matrix, Fable by request, Fable workflow, Fable takeover, Parallel, Sub sessions, Session routing, Budget raise, Loop guard, Git guard, Poll guard, Prompt checkup, Agent budgets, Questions, Review gate, Review memory, Rewind hint, Plan mode hint, Batch hint, Ultra review hint), **Memo** (Judge notes, Memo agent, Memo agent every, Memo on compact, Archive items, Recheck after, Archive sessions, Other items, Memo repair), **Output** (Receipt, Guide, Resume, Language), **Where it shows**
   (Guide place, Resume place, Agents place, Running place, Tasks place, Tasks nudge, Update check, Tasks hide, Receipt place, Close place), **Close** (Close check, Close git, Close agent,
   Close PR check); a key the table adds later goes to **More**. `Close: <name> = <rule>` lines go in **Other overrides**. Each group's summary says
   `default`, how many keys a file sets, or how many are edited.

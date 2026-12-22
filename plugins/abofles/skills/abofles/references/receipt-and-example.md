@@ -12,7 +12,7 @@ abofles [■■■□□] 3/5 · Plan ✓ · Work ✓ · Work ▶ · Verify · 1
 
 At the end of every task that started agents, print the receipt as **plain markdown — never inside a code block** — five lines, this order, nothing after it except what the user asked for:
 
-🧾 **4 Agents + 2 gate · 2.1M Tokens · $1.12 · Saved 71% ($2.74)** vs Opus 5.5
+🧾 **4 Agents + 2 gate · 2.1M Tokens · $1.12 · Saved 71% ($2.74)** vs Opus 5.6
 - `done` → <what changed, one line, files named>
 - `why` → <the reason or rule that drove it, one line>
 - `check` → <the command that proves it → its decisive result>
@@ -39,23 +39,23 @@ The first line is **computed by the hook** — never by you. `Agents` counts the
 
 ## Example
 
-Orchestrator mode (main = Opus 5.5 · Medium); the agent gate was answered `Auto` earlier in the session.
+Orchestrator mode (main = Opus 5.6 · Medium); the agent gate was answered `Auto` earlier in the session.
 
 Task: "Add commission calculation to the wallet transfer, with tests."
 
-main: suggest Opus 5.5 · High for this 🔴 Critical task (now Opus 5.5 · Medium). Switch in the model picker.
+main: suggest Opus 5.6 · High for this 🔴 Critical task (now Opus 5.6 · Medium). Switch in the model picker.
 
-- 🔍 `Read` → **Pricing, Fees, Commission & Tax** · Sonnet 5.5 · Low · Cap 100 · 🔴 Critical
-- 📐 `Plan` → **Pricing, Fees, Commission & Tax** · Opus 5.5 · Extra · Cap 150 · 🔴 Critical
-- 🛠️ `Work` → **Pricing, Fees, Commission & Tax** · Opus 5.5 · Extra · Cap 40 · 🔴 Critical
-- 🛠️ `Work` → **Unit Test** · Opus 5.5 · Medium · Cap 20 · 🟡 Normal
-- ✅ `Verify` → **Financial & Amount Calculations** · Sonnet 5.5 · Extra · Cap 60 · 🔴 Critical
+- 🔍 `Read` → **Pricing, Fees, Commission & Tax** · Sonnet 5.6 · Low · Cap 100 · 🔴 Critical
+- 📐 `Plan` → **Pricing, Fees, Commission & Tax** · Opus 5.6 · Extra · Cap 150 · 🔴 Critical
+- 🛠️ `Work` → **Pricing, Fees, Commission & Tax** · Opus 5.6 · Extra · Cap 40 · 🔴 Critical
+- 🛠️ `Work` → **Unit Test** · Opus 5.6 · Medium · Cap 20 · 🟡 Normal
+- ✅ `Verify` → **Financial & Amount Calculations** · Sonnet 5.6 · Extra · Cap 60 · 🔴 Critical
 
 ```
 abofles [■■■■■] 5/5 · Read ✓ · Plan ✓ · Work ✓ · Work ✓ · Verify ✓ · 300 u
 ```
 
-🧾 **5 Agents · 3.4M Tokens · $2.95 · Saved 8% ($0.26)** vs Opus 5.5
+🧾 **5 Agents · 3.4M Tokens · $2.95 · Saved 8% ($0.26)** vs Opus 5.6
 - `done` → commission = amount × rate, capped at 5,000 IQD — AqsatiRules.cs, AqsatiRulesTester.cs
 - `why` → T4 money rule: cap per unit, rounding once, tests at under/at/over
 - `check` → `dotnet test …AqsatiRules` → Passed 13, Failed 0

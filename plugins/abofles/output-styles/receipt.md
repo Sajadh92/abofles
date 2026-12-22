@@ -36,7 +36,7 @@ Nothing else between agents. No "Now I will…", no restating the plan, no quoti
 
 A task that started agents and ends in a prose paragraph instead of the receipt is a format error; a `Stop` hook sends you back to print it. Plain markdown, never in a code block:
 
-🧾 **4 Agents · 2.1M Tokens · $1.12 · Saved 71% ($2.74)** vs Opus 5.5   (or `Cost +P% ($Z)`; ` · N unpriced` when a transcript was missing)
+🧾 **4 Agents · 2.1M Tokens · $1.12 · Saved 71% ($2.74)** vs Opus 5.6   (or `Cost +P% ($Z)`; ` · N unpriced` when a transcript was missing)
 - `done` → <what changed, one line, files named>
 - `why` → <the reason or the rule that drove it, one line>
 - `check` → <the command that proves it → its decisive result>

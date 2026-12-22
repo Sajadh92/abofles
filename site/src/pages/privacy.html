@@ -12,11 +12,12 @@
 <section><div class="wrap narrow prose">
   <h2>Who we are</h2>
   <p>Abo Fles and abofles.com are made and run by Jamkhana LLC, a company registered in the United States (<a href="https://jamkhana.com" rel="noopener">jamkhana.com</a>). This policy covers the abofles and abofles-guide plugins and this website.</p>
-  <p>This policy covers the two Claude Code plugins <code>abofles</code> and <code>abofles-guide</code>, and this website. Last updated 14 December 2026.</p>
+  <p>This policy covers the two Claude Code plugins <code>abofles</code> and <code>abofles-guide</code>, and this website. Last updated 22 December 2026.</p>
 
   <h2>What stays on your machine</h2>
   <ul>
     <li><code>~/.abofles/</code>: the ledger of agents per session (model, effort, tokens, cost), hook state, compact summaries and your user-wide settings.</li>
+    <li><code>~/.abofles/week/cache.json</code>: the numbers behind the pane's weekly share. The plugin's <code>week.py</code> reads the Claude transcripts on this machine for their token counts and keeps each transcript's path and, per message, its id, model and cost, never its text. Nothing leaves the machine. Turn it off with <code>- Weekly share = off</code>.</li>
     <li><code>.claude/abofles-memo.md</code> and <code>.claude/abofles-memo.d/</code> in each project: the work memo. The plugin adds them to <code>.git/info/exclude</code>, so git does not commit them.</li>
     <li>The <code>## abofles overrides</code> block in a project's <code>CLAUDE.md</code>, written only when you save it from the pane.</li>
   </ul>

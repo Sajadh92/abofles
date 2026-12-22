@@ -34,6 +34,7 @@ import errno
 import hashlib
 import itertools
 import json
+import math
 import os
 import re
 import shlex
@@ -269,12 +270,15 @@ EFFORT = {"low": 0.5, "medium": 1, "high": 1.5, "xhigh": 2.5, "max": 4}
 
 
 # How the Claude app names them — use in every line shown to the user. Agent call params stay lowercase.
-MODEL_LABEL = {"haiku": "Haiku 5.5", "sonnet": "Sonnet 5.5", "opus": "Opus 5.5", "fable": "Fable 5.2"}
+MODEL_LABEL = {"haiku": "Haiku 5.5", "sonnet": "Sonnet 5.6", "opus": "Opus 5.6", "fable": "Fable 5.2"}
 EFFORT_LABEL = {"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra", "max": "Max"}
 # older ids the app can still run (2.1.345 switches a flagged message from Opus 5.5 to Opus 5, Fable 5.2 to 5.1), by their PRICE_USD key (price_id):
-# a dated id keeps its own name (`claude-opus-5-5-20261101` is Opus 5.5, `claude-opus-5-20260101` is Opus 5)
-OLD_MODEL_LABEL = {"claude-opus-5": "Opus 5", "claude-fable-5": "Fable 5", "claude-sonnet-5": "Sonnet 5", "claude-fable-5-1": "Fable 5.1"}
-OLD_ID_TAIL = re.compile(r"(-\d{8})?(\[[^\]]*\])?")  # what may follow an OLD_MODEL_LABEL id: a date, `[1m]`; `claude-opus-5-6` is no Opus 5
+# a dated id keeps its own name (`claude-opus-5-5-20261101` is Opus 5.5, `claude-opus-5-20260101` is Opus 5); Sonnet 5.5 and Opus 5.5 (before 2026-12-21)
+# stay named in ledgers and transcripts
+OLD_MODEL_LABEL = {"claude-opus-5": "Opus 5", "claude-fable-5": "Fable 5", "claude-sonnet-5": "Sonnet 5", "claude-fable-5-1": "Fable 5.1",
+                   "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5", "claude-opus-4-8": "Opus 4.8", "claude-opus-4-7": "Opus 4.7",
+                   "claude-opus-4-6": "Opus 4.6", "claude-opus-4-5": "Opus 4.5", "claude-sonnet-4-6": "Sonnet 4.6", "claude-haiku-4-5": "Haiku 4.5"}
+OLD_ID_TAIL = re.compile(r"(-\d{8})?(\[[^\]]*\])?")  # what may follow an OLD_MODEL_LABEL id: a date, `[1m]`; `claude-opus-5-6` is no Opus 5 or 5.5
 
 
 def old_label(k):
@@ -284,27 +288,41 @@ def old_label(k):
 
 
 def label(model, effort=None):
-    """`opus`, `xhigh` -> `Opus 5.5 · Extra`; unknown names are capitalised as they are."""
+    """`opus`, `xhigh` -> `Opus 5.6 · Extra`; unknown names are capitalised as they are."""
     k = (model or "").lower()
-    # a full model id (`claude-opus-5-5`) names its alias; an older id (OLD_MODEL_LABEL) keeps its own version in the name
+    # a full model id (`claude-opus-5-6`) names its alias; an older id (OLD_MODEL_LABEL) keeps its own version in the name
     m = (MODEL_LABEL.get(k) or old_label(k) or ("Fable 5.1" if "fable-5-1" in k else MODEL_LABEL.get(alias_of(k) or ""))
          or (model or "?").capitalize())
     return f"{m} · {EFFORT_LABEL.get((effort or '').lower(), effort.capitalize())}" if effort else m
 
 
+# what an alias meant before a release: (epoch it changed, {alias: the id until then}), oldest first; a model change adds a line
+ALIAS_BEFORE = ((1797811200, {"sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}),)  # 2026-12-21T00:00Z: 5.6
+
+
+def row_label(r, effort=None):
+    """The name of the model a ledger row's agent really ran on: its `resolved_model` (the transcript's id: an old row stays `Opus 5.5`), else what
+    its alias meant when the row was stamped (ALIAS_BEFORE), else the alias's current name."""
+    m, ts = r.get("model") or "?", r.get("ts")
+    then = next((ids for until, ids in ALIAS_BEFORE if isinstance(ts, (int, float)) and ts < until), {})
+    return label(r.get("resolved_model") or then.get(m.lower()) or m, effort)
+
+
 # List price per million tokens (Claude API, 2026-11), per model id: input, cache write 5 m (1.25x input), cache write 1 h (2x input),
 # cache read, output. An id not listed is priced by its alias (alias_of -> PRICE_ALIAS: `fable` = Fable 5.2); Fable 5.1 stays listed for old
 # ledgers. The cost units (PRICE: haiku 1, sonnet 20, opus 40, fable 80) are the output prices / $0.50.
-PRICE_USD = {"claude-haiku-5-5": (0.10, 0.125, 0.20, 0.01, 0.50), "claude-sonnet-5-5": (2.0, 2.5, 4.0, 0.10, 10.0),
-             "claude-opus-5-5": (4.0, 5.0, 8.0, 0.20, 20.0), "claude-fable-5-2": (8.0, 10.0, 16.0, 0.20, 40.0),
+PRICE_USD = {"claude-haiku-5-5": (0.10, 0.125, 0.20, 0.01, 0.50), "claude-sonnet-5-6": (2.0, 2.5, 4.0, 0.10, 10.0),
+             "claude-opus-5-6": (4.0, 5.0, 8.0, 0.20, 20.0), "claude-fable-5-2": (8.0, 10.0, 16.0, 0.20, 40.0),
              "claude-fable-5-1": (10.0, 12.5, 20.0, 0.25, 50.0),
+             "claude-sonnet-5-5": (2.0, 2.5, 4.0, 0.10, 10.0), "claude-opus-5-5": (4.0, 5.0, 8.0, 0.20, 20.0),  # 5.5, before 2026-12-21: same prices as 5.6
              # older ids still in ledgers and transcripts, at the app's own prices (Claude Code's additionalModelCostsCache, 2026-11-23): an alias's
-             # default id would misprice them (Opus 5 is $5 / $25, not Opus 5.5's $4 / $20; Fable 5 reads its cache at $1)
+             # default id would misprice them (Opus 5 is $5 / $25, not Opus 5.6's $4 / $20; Fable 5 reads its cache at $1)
              "claude-fable-5": (10.0, 12.5, 20.0, 1.0, 50.0), "claude-opus-5": (5.0, 6.25, 10.0, 0.50, 25.0), "claude-sonnet-5": (2.0, 2.5, 4.0, 0.20, 10.0),
              "claude-opus-4-8": (5.0, 6.25, 10.0, 0.50, 25.0), "claude-opus-4-7": (5.0, 6.25, 10.0, 0.50, 25.0), "claude-opus-4-6": (5.0, 6.25, 10.0, 0.50, 25.0),
              "claude-opus-4-5": (5.0, 6.25, 10.0, 0.50, 25.0), "claude-sonnet-4-6": (3.0, 3.75, 6.0, 0.30, 15.0), "claude-haiku-4-5": (1.0, 1.25, 2.0, 0.10, 5.0)}
-GATE_IDS = ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1")  # the ids that name an alias at the session gate (gate_model): the older priced ones do not
-PRICE_ALIAS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5", "fable": "claude-fable-5-2"}
+GATE_IDS = ("claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1")  # the ids that name an alias at the session gate (gate_model): the older priced ones do not
+NEXT_VERSION = re.compile(r"-\d{1,3}(?!\d)")  # after a listed id: one more version number (`claude-opus-5` + `-7`), so another model; a date has 8 digits
+PRICE_ALIAS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-6", "opus": "claude-opus-5-6", "fable": "claude-fable-5-2"}
 USAGE_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 CACHE_1H = "cache_creation_1h_tokens"  # the 1 h share of cache_creation_input_tokens (usage.cache_creation.ephemeral_1h_input_tokens); absent = all 5 m
 LONG_PROMPT_TOKENS = 100_000  # a call whose prompt (input + cache write + cache read) passes this is a long-prompt call
@@ -320,24 +338,24 @@ def tier_name(t):
 
 
 def alias_of(model_id):
-    """`claude-opus-5-5` -> `opus`; an alias passes through; unknown (`<synthetic>`, an API error) -> None."""
+    """`claude-opus-5-6` -> `opus`; an alias passes through; unknown (`<synthetic>`, an API error) -> None."""
     m = (model_id or "").lower()
     return next((a for a in PRICE_ALIAS if a in m), None)
 
 
 def price_of(model):
-    """The PRICE_USD tuple of a model id (a dated id `claude-opus-5-5-20261101` too), else of its alias's default id; None when unknown."""
+    """The PRICE_USD tuple of a model id (a dated id `claude-opus-5-6-20261221` too), else of its alias's default id; None when unknown."""
     k = price_id(model)
     return PRICE_USD[k] if k else None
 
 
 def price_id(model):
     """The PRICE_USD key a model id is priced by: the id itself, else the longest listed id it starts with (`claude-opus-5-5-20261101` is Opus 5.5,
-    never Opus 5), else its alias's default id; None when unknown."""
+    never Opus 5; `claude-opus-5-6` never Opus 5 or 5.5), else its alias's default id (a version not listed, `claude-opus-5-7`, too); None when unknown."""
     m = (model or "").lower()
     if m in PRICE_USD:
         return m
-    k = max((k for k in PRICE_USD if m.startswith(k + "-") or m.startswith(k + "[")), key=len, default=None)
+    k = max((k for k in PRICE_USD if (m.startswith(k + "-") or m.startswith(k + "[")) and not NEXT_VERSION.match(m[len(k):])), key=len, default=None)
     return k or (PRICE_ALIAS.get(alias_of(m) or "") if alias_of(m) else None)
 
 
@@ -364,6 +382,14 @@ def real_usd(u, model=None):
     if not u.get("by_model"):
         return usd(u.get("model") or model, u)
     return sum(usd(m or model, part) for m, part in u["by_model"].items())
+
+
+def usage_vals(u):
+    """(sums, long) of one message's `usage`: USAGE_KEYS and the 1 h share (CACHE_1H), and whether its prompt passed LONG_PROMPT_TOKENS."""
+    cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
+    vals = {k: int(u.get(k) or 0) for k in USAGE_KEYS}
+    vals[CACHE_1H] = min(int(cc.get("ephemeral_1h_input_tokens") or 0), vals["cache_creation_input_tokens"])
+    return vals, sum(vals[k] for k in USAGE_KEYS[:3]) > LONG_PROMPT_TOKENS
 
 
 def usage_scan(path, start=0, seen=(), main_only=False, since=0):
@@ -427,10 +453,7 @@ def usage_scan(path, start=0, seen=(), main_only=False, since=0):
                     continue  # `<synthetic>` or an unknown id: no price, and no model to name the agent by
                 calls += 1
                 model = mm or model
-                cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
-                vals = {k: int(u.get(k) or 0) for k in USAGE_KEYS}
-                vals[CACHE_1H] = min(int(cc.get("ephemeral_1h_input_tokens") or 0), vals["cache_creation_input_tokens"])
-                big = sum(vals[k] for k in USAGE_KEYS[:3]) > LONG_PROMPT_TOKENS
+                vals, big = usage_vals(u)
                 bm = by_model.setdefault(mm, {**dict.fromkeys(USAGE_KEYS + (CACHE_1H,), 0), "long": dict.fromkeys(USAGE_KEYS + (CACHE_1H,), 0)})
                 for k, v in vals.items():
                     tot[k] += v
@@ -547,8 +570,9 @@ def spend_fields(sp):
     return {"tokens": u["total"], "calls": u["calls"], "usd": round(cost, 4), "base_usd": round(base, 4), "resolved_model": u.get("model"), "priced_size": size}
 
 
-def add_spend(st, session_id, agent_id, model, what="", base_model=None):
-    """Read the subagent's transcript and add its real tokens and cost to the task. Returns the usage fields for the ledger."""
+def add_spend(st, session_id, agent_id, model, side="", effort=None, base_model=None):
+    """Read the subagent's transcript and add its real tokens and cost to the task (`side` and `effort` name it in the header, with the model
+    that ran). Returns the usage fields for the ledger."""
     sp = spend_of(st, session_id, agent_id, model, base_model)
     if not sp:
         st["task_unpriced"] = st.get("task_unpriced", 0) + 1  # no transcript: this spawn is missing from the $ figures
@@ -560,7 +584,7 @@ def add_spend(st, session_id, agent_id, model, what="", base_model=None):
     bm = base_model or st.get("main_model") or "opus"
     st["task_base_models"] = sorted(set(st.get("task_base_models") or []) | {bm})  # what the base was priced at: the header names it
     if cost > (st.get("task_top") or {}).get("usd", 0.0):
-        st["task_top"] = {"usd": cost, "what": what or label(u.get("model") or model)}  # the costliest spawn of the task, named in the header when it dominates
+        st["task_top"] = {"usd": cost, "what": f"{side} {label(u.get('model') or model, effort)}".strip()}  # the costliest spawn of the task, named in the header when it dominates
     return spend_fields(sp)
 
 
@@ -825,6 +849,7 @@ OVERRIDE_KEYS = {
     "Matrix": {"kind": "select", "options": ["quality", "economy"], "default": "quality"},  # quality: Opus writes, plans and analyses, Haiku/Sonnet read and verify; economy: the cells before 2.6 (Sonnet writes most code)
     "Fable by request": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: any agent but the memo agent may run on Fable after the user names it in their own message, until their first message after a receipt; off: Fable only analyses and plans (and no Fable workflow)
     "Fable workflow": {"kind": "select", "options": ["suggest", "on", "off"], "default": "suggest"},  # the user names Fable: suggest asks once (one box) whether the task runs the Fable workflow (Read Sonnet, Analyse/Plan Fable, Work/Verify/tests Opus, Approve Fable); on: always, no question; off: never (Fable by request as before)
+    "Fable takeover": {"kind": "number", "options": [], "default": "2"},  # in the Fable workflow: the Nth Approve FAIL on one topic hands the fix to a Fable Work agent (advice, never a block); a PASS or the task's end resets the count; off = never
     "Parallel": {"kind": "number", "options": [], "default": "3"},
     "Sub sessions": {"kind": "number", "options": [], "default": "3"},  # open (not archived) sub sessions one session may have started; at the cap start_session is refused; off = no cap
     "Session routing": {"kind": "select", "options": ["on", "warn", "off"], "default": "on"},  # the start_session gate: on refuses a fresh start off its Session cell, warn only notes it, off says nothing
@@ -873,6 +898,7 @@ OVERRIDE_KEYS = {
     "Batch hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: when a task runs past its agent budget the note names `/batch` for a mechanical change across many files (suggested in one line; the user starts it); off: not named
     "Ultra review hint": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: after a 🔴 change closes with its reviewers passed the guide offers `/code-review ultra` (the user runs it; billed); off: no item
     "Clear hint": {"kind": "select", "options": ["pane", "chat", "off"], "default": "pane"},  # a task closed with the context past `Clear hint at` and nothing of this session running or unsettled (what the memo saves never blocks it): pane = the guide's last item names /clear (the user runs it); chat = one line under the reply; without the pane always chat
+    "Weekly share": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: the pane's spend card shows each model's and the session's share of the weekly limit (week.py); off: no share, week.py never runs
     "Clear hint at": {"kind": "number", "options": [], "default": "150"},  # K tokens (`150K` reads too): the context size from which a closed task gets the clear hint; 0 or unreadable = 150
 }
 _SIDES = r"(?:Read|Analy[sz]e|Plan|Work|Git|Scrum|Verify|Judge|Explain)"
@@ -905,6 +931,11 @@ def simple_key(line):
 OFF_WORDS = ("off", "none", "0")
 
 
+def topic_norm(t):
+    """A topic for comparing: case and spacing ignored (`billing  cap` is `Billing Cap`)."""
+    return " ".join(str(t or "").split()).casefold()
+
+
 def first_word(v):
     """A value's first word, lower case, without trailing punctuation: `deny  # team rule` and `deny (strict)` read as `deny`."""
     parts = (v or "").strip().lower().split()
@@ -934,7 +965,9 @@ def override_known(key, v):
             return context_k(w) is not None or w in OFF_WORDS
         if key == "Clear hint at":
             return bool(context_k(w))  # 0 reads as the default
-        return bool(re.match(r"\d+", w)) or (key in ("Break", "Loop guard", "Sub sessions", "Tasks nudge") and w in OFF_WORDS)
+        if key in ("Loop guard", "Fable takeover"):
+            return bool(re.fullmatch(r"[0-9]+", w)) or w in OFF_WORDS  # `5x` is no number here: the hook uses the default
+        return bool(re.match(r"\d+", w)) or (key in ("Break", "Sub sessions", "Tasks nudge") and w in OFF_WORDS)
     if spec["kind"] == "list":
         return len(re.findall(r"\d+", v or "")) >= (4 if key == "Agent budgets" else 1) or (key == "Context marks" and w in OFF_WORDS)
     if key in ("Main session", "Sub session"):
@@ -1170,6 +1203,7 @@ def close_task(st, why):
     A receipt keeps the user's Fable request until their next message (fable_hear: the next receipt may close one step of the job); any other end drops it."""
     left = why != "session" and not st.get("judged_carry") and gate_remaining(st)
     reset_task(st)
+    st.pop("fable_take", None)  # the Fable takeover's counts are the task's
     if left:
         st["judged_ts"], st["judged_carry"] = st["task_started"], True
     st.pop("receipt_owed", None)
@@ -1371,18 +1405,21 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
     for i, r in enumerate(rows):
         if r.get("resolved") or r.get("ts", 0) < started:
             continue
-        later_pass = any(x.get("verdict") == "PASS" and x.get("topic") == r.get("topic") for x in rows[i + 1:])
+        later_pass = any(x.get("verdict") == "PASS" and topic_norm(x.get("topic")) == topic_norm(r.get("topic")) for x in rows[i + 1:])
         topic, aid = r.get("topic") or r.get("side"), row_ref(r)
         resolve_cmd = shell_cmd("status.py", "--resolve", aid, "--session", sid)  # the exact command the fill and the recheck both name
-        def recheck(what, task="run only the failed criterion's check"):  # no blind resolve for a FAIL/ATTENTION: re-check first, resolve with the evidence as the trace
+        def recheck(what, task="run only the failed criterion's check", tk=0):  # no blind resolve for a FAIL/ATTENTION: re-check first, resolve with the evidence as the trace
             if not aid:
                 return None
-            return (f"abofles: re-check the {what} on {topic} (agent {aid}): {task} (main session when ≤ 3 calls, else a Verify agent at −1 effort). "
-                    f"If it passes, resolve it: `{resolve_cmd} --trace \"re-checked: <evidence>\"`; if it fails, fix it first.")
+            return (f"abofles: re-check the {what} on {topic} (agent {aid}): {task} (main session when ≤ 3 calls, else a {'fresh Approve agent' if tk else 'Verify agent at −1 effort'}). "
+                    f"If it passes, resolve it: `{resolve_cmd} --trace \"re-checked: <evidence>\"`; if it fails, {'a Work agent on fable fixes it (Fable takeover)' if tk else 'fix it first'}.")
         if r.get("verdict") == "FAIL" and not later_pass:
-            items.append(guide_item("🔴", f"open FAIL · {topic}: fix it (main session when ≤ 3 calls), re-verify only the failed criterion",
-                                    f"abofles: open FAIL on {topic} (agent {aid or '?'}) — fix it in the main session when ≤ 3 calls, then re-verify only the failed criterion. "
-                                    f"If it is already fixed, re-check it first and resolve it only with `{resolve_cmd} --trace \"re-checked: <evidence>\"`.", recheck=recheck("open FAIL"), id=f"fail:{aid or topic}"))
+            tk = takeover_n(st, root, r.get("topic"))  # Fable takeover: Fable does this fix, not the main session
+            items.append(guide_item("🔴", f"open FAIL · {topic}: Fable takeover — fix with a Work agent on fable, then a fresh Approve" if tk else
+                                    f"open FAIL · {topic}: fix it (main session when ≤ 3 calls), re-verify only the failed criterion",
+                                    (f"abofles: open FAIL on {topic} (agent {aid or '?'}) — Fable takeover: a Work agent on fable fixes it and runs the tests, no Verify round, then a fresh Approve agent. " if tk else
+                                     f"abofles: open FAIL on {topic} (agent {aid or '?'}) — fix it in the main session when ≤ 3 calls, then re-verify only the failed criterion. ") +
+                                    f"If it is already fixed, re-check it first and resolve it only with `{resolve_cmd} --trace \"re-checked: <evidence>\"`.", recheck=recheck("open FAIL", tk=tk), id=f"fail:{aid or topic}"))
         elif r.get("attention"):  # a PASS settles a FAIL, never an ATTENTION: it waits for its resolve (open_problem_rows)
             items.append(guide_item("🔴", f"ATTENTION · {topic}: show it to the user before closing the task",
                                     f"abofles: open ATTENTION on {topic} (agent {aid or '?'}) — show it to the user before closing the task and say how it is handled. "
@@ -1453,7 +1490,7 @@ def guide_entries(root, st, sid, ctx_state=None, scope=None, rows=None):
         if r.get("status") in ("partial", "blocked") or r.get("confidence") == "low":
             nm, ne = next_setting(r.get("model"), r.get("effort"), r.get("side"), r.get("tier") or st.get("task_tier_max") or None, fable=fable_grant_live(st, root))
             who = (r.get("agent_id") or "")[:8] or r.get("topic") or "?"  # two same-side/model/status agents must read differently
-            cur = f"{r.get('side')} {label(r.get('model'), r.get('effort'))} came back {r.get('status')}/{r.get('confidence')}"
+            cur = f"{r.get('side')} {row_label(r, r.get('effort'))} came back {r.get('status')}/{r.get('confidence')}"
             step = f"re-run that subtask at {label(nm, ne)} (Step 4), or say why not" if nm else \
                 "no higher setting for this tier — stop and report what is still missing to the user, do not re-run"
             esc_cmd = shell_cmd("status.py", "--resolve", r["agent_id"], "--session", sid) if r.get("agent_id") else ""
@@ -1597,7 +1634,7 @@ def guide_check_all(items, sid=""):
     return {"n": len(items), "fill": check_all_text("item", fills, sid)}
 
 
-_PICK_RE = re.compile(r"^\s*(haiku|sonnet|opus|fable)(?:\s*\d+(?:\.\d+)?)?\s*(?:·|\.|\s)\s*(low|medium|high|xhigh|extra|max)\s*$", re.I)  # `opus.medium`, `opus·xhigh`, `Opus 5.5 · Extra` as the app writes it
+_PICK_RE = re.compile(r"^\s*(haiku|sonnet|opus|fable)(?:\s*\d+(?:\.\d+)?)?\s*(?:·|\.|\s)\s*(low|medium|high|xhigh|extra|max)\s*$", re.I)  # `opus.medium`, `opus·xhigh`, `Opus 5.6 · Extra` as the app writes it
 # Where the desktop app keeps a record per session: its own private format, so any surprise reads as "not known" and the session counts as a main one.
 APP_SESSION_DIRS = [Path.home() / "Library" / "Application Support" / "Claude" / "claude-code-sessions", Path.home() / ".config" / "Claude" / "claude-code-sessions"]
 if os.environ.get("APPDATA"):
@@ -1670,7 +1707,7 @@ def sub_route_pick(cwd, st):
 
 
 def main_hint_short(st, root=None, sid=""):
-    """`suggest Opus 5.5 · Medium (now Fable 5.2 · Medium)` for the band's meter, from the session's current model and
+    """`suggest Opus 5.6 · Medium (now Fable 5.2 · Medium)` for the band's meter, from the session's current model and
     effort — None when they fit the owner's setting (Main session, Sub session), else the open task's tier, or the model is unknown."""
     sub = sub_route_pick(root, st)
     pick = sub[:2] if sub else session_pick(root, st, sid)
@@ -1739,14 +1776,15 @@ def history_totals(rows, base_model="opus", base_effort="high"):
     ub = len(rows) * units(base_model, base_effort)
     open_fail = sum(1 for r in open_problem_rows(rows) if r.get("verdict") == "FAIL")
     models = {}
-    for r in rows:  # spend per model, cheapest first: the pane's swatch table
-        m = (r.get("model") or "?").lower()
-        e = models.setdefault(m, {"model": m, "label": label(m), "spawns": 0, "tokens": 0, "usd": 0.0})
+    for r in rows:  # spend per model version that ran, cheapest first: the pane's swatch table (`model` = the alias: two versions of one share it)
+        m, name = alias_of(r.get("resolved_model")) or (r.get("model") or "?").lower(), row_label(r)
+        e = models.setdefault((m, name), {"model": m, "label": name, "spawns": 0, "tokens": 0, "usd": 0.0})
         e["spawns"] += 1
         e["tokens"] += r.get("tokens") or 0
         e["usd"] += r.get("usd") or 0.0
     order = list(MODEL_LABEL)
-    by_model = sorted(models.values(), key=lambda e: (order.index(e["model"]) if e["model"] in order else len(order), e["model"]))
+    by_model = sorted(models.values(), key=lambda e: (order.index(e["model"]) if e["model"] in order else len(order), e["model"],
+                                                      e["label"] == label(e["model"]), e["label"]))  # the current version after the older ones
     for e in by_model:
         e["usd"] = round(e["usd"], 4)
         e["pct"] = round(100 * e["usd"] / cost) if cost else round(100 * e["spawns"] / len(rows)) if rows else 0
@@ -1757,7 +1795,7 @@ def history_totals(rows, base_model="opus", base_effort="high"):
 
 def pane_row(r):
     c = lambda x: clip(x, PANE_TEXT) if isinstance(x, str) else x
-    return {"ts": r.get("ts"), "side": r.get("side"), "model": r.get("model"), "effort": r.get("effort"), "topic": c(r.get("topic")), "tier": r.get("tier"),
+    return {"ts": r.get("ts"), "side": r.get("side"), "model": r.get("model"), "label": row_label(r), "effort": r.get("effort"), "topic": c(r.get("topic")), "tier": r.get("tier"),
             "status": r.get("status"), "confidence": r.get("confidence"), "tokens": r.get("tokens"), "usd": r.get("usd"), "base_usd": r.get("base_usd"),
             "description": c(r.get("description")), "verdict": c(r.get("verdict")), "task": c(r.get("task")), "resolved": bool(r.get("resolved"))}
 
@@ -1941,7 +1979,8 @@ def refresh_pane(root, st, sid, rows=None):
                       "version": plugin_versions(root),
                       "checkup": pane_checkup(st),  # the Prompt checkup counts (agent prompts, user prompts, denied) and the last hit
                       "plan": st.get("plan"),  # the hook's mirror of the task list: the mod's card starts from it when it saw no list call itself
-                      "cmd": {"overrides": script_cmd("overrides.py", "--session", sid)}}
+                      "cmd": {"overrides": script_cmd("overrides.py", "--session", sid),
+                              **({"week": script_cmd("week.py")} if select_override(root, "Weekly share") == "on" else {})}}  # the mod adds --resets, --session, --json
     except Exception:
         pass
 
