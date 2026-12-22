@@ -28,12 +28,12 @@ Three to try:
 
 ## What it runs, sends and changes
 
-- **Network.** One request, to `https://api.github.com/repos/Sajadh92/abofles/releases`, at most every 6 hours per session, for the newest version number. It carries no project or conversation data. `- Update check = off` stops it.
+- **Network.** One request, to `https://api.github.com/repos/Sajadh92/abofles/releases`, at most every 6 hours per session, for the newest version number. It carries no project or conversation data, and no key or sign-in: the pane reads no credential of yours. `- Update check = off` stops it.
 - **Programs.** It starts only scripts of the `abofles` plugin on your machine: `scripts/week.py` (reads local transcripts to add up the week's spend), `scripts/overrides.py` when you press Save (it writes only the `## abofles overrides` block, in the project's `CLAUDE.md` or your own), and the memo or status script when you press Undo.
 - **Tools.** It calls one tool itself, `TaskStop`, when you press Stop and confirm.
 - **Slash commands.** It runs one, `/reload-plugins`, when you press Reload now.
 - **Prompts.** It submits one fixed prompt by itself: after your own `/compact`, "continue the work from the summary above". The text never changes and holds nothing from your files. `- Continue after compact = off` stops it. Other buttons (Use, Re-check, Update) only fill the prompt box; you send.
-- **Hooks.** It watches turns, tool calls and the end of a compact to refresh the pane. It passes every event on unchanged: it adds no tool call, changes no reply, setting or instruction, and never answers a permission question. The one command it answers itself is its own `/abofles-pane` (and `/abofles:pane`).
+- **Hooks.** It watches turns, tool calls and the end of a compact to refresh the pane. It passes every event on unchanged: it adds no tool call, changes no reply, setting or instruction, and never answers a permission question. After each model step it notes the model, the effort and the token counts, for the live cost on the Running page; the reply itself passes through as it came. The one command it answers itself is its own `/abofles-pane` (and `/abofles:pane`).
 - **What it reads.** The state file the `abofles` hooks keep on your machine, the size and, when you open one, the output of a background command, your weekly percent from Claude Code, and the draft in your prompt box, so a button never overwrites it.
 
 ## The band above the prompt box

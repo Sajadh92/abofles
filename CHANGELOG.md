@@ -2,6 +2,11 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles-guide 0.23.5 — 2026-12-22
+
+- abofles-guide: **the plugin directory can now read every call the pane makes to Claude Code.** One variable shared its name with a function, which hid that function's calls from the directory's check. Nothing changes in how the pane looks or works.
+- abofles-guide: the README says what the pane notes after each model step, and that it reads no key or sign-in.
+
 ## abofles-guide 0.23.4 — 2026-12-22
 
 - abofles-guide: **the pane's calls to Claude Code are written in the plainest form,** one value a line, so the plugin directory can read every one of them. Nothing changes in how the pane looks or works.

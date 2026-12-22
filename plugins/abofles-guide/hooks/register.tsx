@@ -2233,7 +2233,7 @@ function decisionsHtml($: EngineInterface, ui: Ui, d: NonNullable<Pane['decision
     const list = shown.map(x => decisionOf(x, judge))
     const cards = decisionCards(title, n, list, paneW(look))
     const alt = [title, String(n), ...(list.length === 0 ? ['No decisions yet'] : list.flatMap(x => [x.when, x.note ? null : x.q, x.a]))]
-    cards.forEach((card, i) => body.push(pic(ui, look, card, i === 0 ? alt : [])))
+    cards.forEach((html, i) => body.push(pic(ui, look, html, i === 0 ? alt : [])))
     body.push(buttonRow(ui, [moreButton($, ui, folds, id, rows.length, DECISION_ROWS, look)]))
   }
   group('dec-you', 'By you', d.you, d.n_you, false)
