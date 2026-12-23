@@ -125,7 +125,7 @@ What the slash commands approve in advance, and nothing else: commands that only
 
 ## Install
 
-**From Claude Marketplace (recommended).** Open [Abo Fles](https://claude.com/marketplace/plugins/abo-fles) and [Abo Fles Pane](https://claude.com/marketplace/plugins/abo-fles-pane) (optional) and add them to your Claude account. Anthropic checks and scans every version there, and updates arrive by themselves. Then start a new session; in the terminal, sign in with the same Claude account. Already installed from GitHub? Uninstall those copies after, so only one runs: `claude plugin uninstall abofles@sajadh92` and `claude plugin uninstall abofles-guide@sajadh92`.
+**From Claude Marketplace (recommended).** Open [Abo Fles](https://claude.com/marketplace/plugins/abo-fles) and [Abo Fles Pane](https://claude.com/marketplace/plugins/abo-fles-pane) (optional) and add them to your Claude account. Updates arrive by themselves. Then start a new session; in the terminal, sign in with the same Claude account. Already installed from GitHub? Uninstall those copies after, so only one runs: `claude plugin uninstall abofles@sajadh92` and `claude plugin uninstall abofles-guide@sajadh92`.
 
 **From GitHub.** Use this when you sign in with an API key or a cloud provider. In Claude Code:
 
