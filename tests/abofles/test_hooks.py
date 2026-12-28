@@ -6305,7 +6305,7 @@ def now_property_tests(check, runs=300, seed=20261221):
     import random
     F = _MemoFixture("nowprop"); HM = F.HM
     saved_home = os.environ.get("ABOFLES_CLAUDE_HOME"); nopane = Path(F.hh, "nopane"); nopane.mkdir(); os.environ["ABOFLES_CLAUDE_HOME"] = str(nopane)
-    bad, t0, steps_run = [], time.time(), 0
+    bad, t0, steps_run = [], sum(os.times()[:4]), 0
     HM.git_tree = lambda cwd: []  # no repository here: the Tree is not what this checks, and a git call per list write would cost seconds
     try:
         HM.private_dir(HM.STATE_DIR); HM.private_dir(HM.LEDGER_DIR)
@@ -6414,7 +6414,7 @@ def now_property_tests(check, runs=300, seed=20261221):
         F.close()
     check(f"NOWPROP: {runs} seeded random runs ({steps_run} steps) of lists, receipts, wrap_up, compacts, left-done, resolve and `memo.py now`: no Left or Next line the memo owned leaves "
           f"without its step completed, evidence or Needs you, no proposed `next` outlives the receipt after it, no continuation line is split from its Left line or saved on its own (first loss: {bad[0] if bad else None})", not bad)
-    check(f"NOWPROP: ... in under 10 s ({time.time() - t0:.1f} s)", time.time() - t0 < 10)
+    check(f"NOWPROP: ... in under 10 s of CPU time ({sum(os.times()[:4]) - t0:.1f} s, child processes too)", sum(os.times()[:4]) - t0 < 10)
 
 
 def clear_hint_tests(check):
@@ -7254,13 +7254,18 @@ def pane_notice_tests(check):
     with tempfile.TemporaryDirectory(prefix="abofles-notice-") as td:
         n = [0]
 
+        def told(d):
+            """The line in the context Claude gets, "BAD …" when it is not the last thing in it, or the output names another event."""
+            h_ = d["hookSpecificOutput"]; c_ = h_.get("additionalContext", ""); line_ = c_.rpartition("\nLine: ")[2]
+            return line_ if h_ == {"hookEventName": "UserPromptSubmit", "additionalContext": HN.PANE_REPLY_NOTE.format(line=line_)} else f"BAD {d}"
+
         class Box:
             """One machine: a home with its claude folder and state, a project, and the abofles copy that runs."""
 
             def __init__(self, hooks=HOOK.parent):
                 n[0] += 1
                 self.home = Path(td, f"m{n[0]}"); self.claude = self.home / ".claude"; self.proj = self.home / "proj"; self.hooks = Path(hooks)
-                self.state = self.home / "state"; self.config = self.home / "conf" / "config.json"
+                self.state = self.home / "state"; self.config = self.home / "conf" / "config.json"; self.by = "auto"
                 for d in (self.claude, self.proj, self.state):
                     d.mkdir(parents=True)
 
@@ -7270,8 +7275,9 @@ def pane_notice_tests(check):
             def keys(self, **kw):
                 return self.put(".claude/settings.json", {"enabledPlugins": {f"abofles-guide@{k}": v for k, v in kw.items()}})
 
-            def mode(self, v):
-                return self.put("proj/CLAUDE.md", f"## abofles overrides\n- Pane notice = {v}\n")
+            def mode(self, v, by=None):
+                self.by = by or "auto"
+                return self.put("proj/CLAUDE.md", f"## abofles overrides\n- Pane notice = {v}\n" + (f"- Pane notice by = {by}\n" if by else ""))
 
             def app(self, sid, **kw):
                 """The desktop app's own record of a session."""
@@ -7289,15 +7295,28 @@ def pane_notice_tests(check):
                     self.app(d["session_id"])
                 return subprocess.run([sys.executable, str(self.hooks / "run.py"), hook], input=json.dumps(d), capture_output=True, text=True, env=e)
 
+            def out(self, payload=None, entry="claude-desktop", record=True, **env):
+                """What the hook printed, parsed; {} for nothing."""
+                r = self.raw(payload, entry, record=record, **env); assert r.returncode == 0 and not r.stderr, r.stderr
+                return json.loads(r.stdout) if r.stdout else {}
+
             def say(self, payload=None, entry="claude-desktop", record=True, **env):
-                """The line shown, "" for none; anything else on stdout, an error or a session state fails the check that asked."""
+                """The line shown, "" for none. Another speaker than `Pane notice by`, the surface and the event call for, anything else on stdout, an error or a session
+                state fails the check that asked."""
                 r = self.raw(payload, entry, record=record, **env)
                 if r.returncode or r.stderr or [f.name for f in self.state.glob("*.json")] not in ([], ["seeded.json"]):
                     return f"BAD {r.returncode} {r.stderr} {list(self.state.iterdir())}"
                 if r.stdout == "":
                     return ""
                 d = json.loads(r.stdout)
-                return d["systemMessage"] if list(d) == ["systemMessage"] else f"BAD {d}"
+                by = {"auto": "reply" if entry == "claude-desktop" else "hook"}.get(self.by, self.by)
+                speak = {"systemMessage"} if by in ("hook", "both") else set()
+                if by in ("reply", "both") and (payload or {}).get("hook_event_name") != "Stop":
+                    speak.add("hookSpecificOutput")
+                if set(d) != speak:
+                    return f"BAD {sorted(d)}, expected {sorted(speak)}"
+                lines = {told(d) if k == "hookSpecificOutput" else d[k] for k in d}
+                return lines.pop() if len(lines) == 1 else f"BAD {d}"
 
             def start(self, sid, source, **env):
                 """SessionStart."""
@@ -7311,15 +7330,34 @@ def pane_notice_tests(check):
                 d = json.loads(self.config.read_text()); d["pane_notice"][key] -= secs; self.config.write_text(json.dumps(d)); return self
 
         a = Box()
-        first = {e: Box().say(entry=e) for e in ("claude-desktop", "cli")}
-        check("pane notice: not installed, on the desktop's Code tab and in the terminal -> one JSON object with only systemMessage, the marketplace link and the way to stop it",
-              all(v.startswith(FIRST) and "https://claude.com/marketplace/plugins/abo-fles-pane then start a new session." in v and v.endswith(STOP) and "\n" not in v for v in first.values()))
+        shape = {e: Box().out(entry=e) for e in ("claude-desktop", "cli")}
+        first = {"claude-desktop": shape["claude-desktop"]["hookSpecificOutput"]["additionalContext"].splitlines()[-1].partition("Line: ")[2], "cli": shape["cli"]["systemMessage"]}
+        check("pane notice: not installed -> one JSON object: on the desktop's Code tab only context for Claude that ends with the line, in the terminal only a systemMessage; the marketplace link and the way to stop it",
+              [list(shape[e]) for e in ("claude-desktop", "cli")] == [["hookSpecificOutput"], ["systemMessage"]] and shape["claude-desktop"]["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit" and all(v.startswith(FIRST) and "https://claude.com/marketplace/plugins/abo-fles-pane then start a new session." in v and v.endswith(STOP) and "\n" not in v for v in first.values()))
         quiet = {str(e): a.say(entry=e) for e in (None, "", "sdk-cli", "sdk-ts", "local-agent", "claude-vscode", "claude-desktop-3p")}
         check(f"pane notice: silent on every other surface, and with no entrypoint at all {quiet if any(quiet.values()) else ''}", not any(quiet.values()))
         check("pane notice: silent in Cowork and in a remote session; a variable that says 0 or false is not one",
               not any(a.say(**{k: v}) for k in ("CLAUDE_CODE_IS_COWORK", "CLAUDE_CODE_REMOTE") for v in ("1", "true", "yes"))
               and all(a.say(**{k: v}).startswith(FIRST) for k in ("CLAUDE_CODE_IS_COWORK", "CLAUDE_CODE_REMOTE") for v in ("0", "false", "")))
         check("pane notice: silent for an agent, and for an event with no session id", not any(a.say(p_) for p_ in ({"agent_id": "a1"}, {"agent_type": "abofles:abofles-reader"}, {"transcript_path": "/x/agent-1.jsonl"}, {"session_id": ""})))
+
+        # who shows it: the reply, the hook, or both
+        SYS, CTX = "systemMessage", "hookSpecificOutput"
+        who = {(by, e): sorted(Box().mode("always", by).out(entry=e)) for by in ("auto", "reply", "hook", "both", "nonsense") for e in ("claude-desktop", "cli")}
+        check(f"pane notice by: reply = context only, hook = systemMessage only, both = the two, on each surface; auto, or a value it does not know = reply on the desktop, hook in the terminal {who}",
+              who == {**{(by, e): v_ for by, v_ in (("reply", [CTX]), ("hook", [SYS]), ("both", [CTX, SYS])) for e in ("claude-desktop", "cli")}, **{(by, e): v_ for by in ("auto", "nonsense") for e, v_ in (("claude-desktop", [CTX]), ("cli", [SYS]))}})
+        b = Box().mode("always", "both").out(); same = told(b) == b[SYS] and b[SYS].startswith(FIRST)
+        check("pane notice by: with `both` the reply and the hook have the same line", same)
+        off_ = {by: Box().mode("always", by).keys(m=False).put(".claude/plugins/installed_plugins.json", {"plugins": {"abofles-guide@m": [{"scope": "user", "version": "1.0.0"}]}}).out() for by in ("reply", "hook")}
+        note = [off_["reply"][CTX]["additionalContext"], shape["claude-desktop"][CTX]["additionalContext"]]
+        check("pane notice by: the line of a turned-off pane goes to Claude in the same words around it; they ask for the end of the reply, once, and for no action",
+              told(off_["reply"]) == off_["hook"][SYS] and off_["hook"][SYS].startswith(OFF) and len({x.rpartition("\nLine: ")[0] for x in note}) == 1
+              and all(w in note[0] for w in ("the reply ends with the whole line below", "above a receipt", "once in this session", "translated when the reply is in another language than English", "no tool call or install follows")))
+        check("pane notice by: `Pane notice = off` prints nothing, whoever would show it", not any(Box().mode("off", by).out(entry=e) for by in ("auto", "reply", "hook", "both") for e in ("claude-desktop", "cli")))
+        RCP_ = "🧾 **2 Agents · 3 u · Saved 10%** vs Opus 5.6\n- `done` → capped the total\n- `why` → it was too high\n- `check` → tests passed\n- `open` → none\n- `next` → 🧭 run the suite"
+        check("pane notice by: a printed receipt under the line reads the same as without it, and the line is no receipt",
+              all(HN.has_receipt(f"Done.\n\n{l_}\n\n{RCP_}") and HN.parse_receipt(f"Done.\n\n{l_}\n\n{RCP_}") == HN.parse_receipt(RCP_) and not HN.has_receipt(f"Done.\n\n{l_}") for l_ in (first["cli"], off_["hook"][SYS]))
+              and HN.parse_receipt(RCP_)["done"] == "capped the total")
 
         # once per session: the user's first own message
         rec = {"plugins": {"abofles-guide@m": [{"scope": "user", "version": "1.0.0"}]}}
@@ -7541,24 +7579,33 @@ def pane_notice_tests(check):
             """A message (or the end of a turn) of session `sid` in a process whose variables name the app's session local_h1."""
             return b_.say({"session_id": sid, **({"hook_event_name": "Stop", "prompt": None} if stop else {}), **kw}, record=False, CLAUDE_CODE_HOST_SESSION_ID="local_h1")[:len(FIRST)]
         host = lambda b_, **kw: b_.put("Library/Application Support/Claude/claude-code-sessions/a/b/local_h1.json", {"sessionId": "local_h1", **kw})
-        SIDE = {"spawnedFrom": {"sideSession": True}}; w1 = {}
-        b = host(Box()); w1["a record with no cliSessionId yet"] = [hosted(b, "m1") for _ in range(3)] == [FIRST, "", ""]
-        b = Box(); w1["no record at the first message: at the end of its turn, once"] = [hosted(b, "m1"), hosted(host(b, cliSessionId="m1"), "m1", True), hosted(b, "m1", True), hosted(b, "m1")] == ["", FIRST, "", ""]
-        b = Box(); w1["... nor at the end of the turn: with the next message"] = [hosted(b, "m1"), hosted(b, "m1", True), hosted(host(b, cliSessionId="m1"), "m1"), hosted(b, "m1", True)] == ["", "", FIRST, ""]
-        b = host(Box(), cliSessionId="m2", priorCliSessionIds=["m1"]); w1["an id the record had before"] = hosted(b, "m1") == FIRST
-        for name, first_rec in (("no record", None), ("a record with no id", {})):
-            b = Box().mode("once"); b = b if first_rec is None else host(b)
-            own = [hosted(b, "m1")]; kid = [hosted(b, "kid"), hosted(b, "kid", True)]; host(b, cliSessionId="m1"); kid += [hosted(b, "kid"), hosted(b, "kid", True)]; own.append(hosted(b, "m1", True))
-            w1[f"a nested claude -p, {name} yet: silent, `once` is not used up"] = kid == [""] * 4 and sorted(own) == ["", FIRST] and not (b.state / "pane-notice" / "kid").exists()
-        b = host(Box().mode("once"), cliSessionId="m1"); w1["a nested claude -p in a session with a record"] = [hosted(b, "kid"), hosted(b, "kid", True), b.config.exists(), hosted(b, "m1")] == ["", "", False, FIRST]
-        b = host(Box(), **SIDE); w1["a sub session, no id yet"] = [hosted(b, "m1"), hosted(b, "m1", True)] == ["", ""] and not b.config.exists()
-        b = Box(); w1["a sub session, no record at first"] = [hosted(b, "m1"), hosted(host(b, cliSessionId="m1", **SIDE), "m1", True), hosted(b, "m1")] == ["", "", ""] and not b.config.exists()
-        b = host(Box(), cliSessionId="m1"); w1["the end of a turn nobody asked in"] = [hosted(b, "m1", prompt=autos["a background command"]), hosted(b, "m1", True), hosted(b, "m1")] == ["", "", FIRST]
-        w1["the end of a turn in the terminal"] = Box().say({"hook_event_name": "Stop", "prompt": None}, entry="cli") == ""
-        b = host(Box()); [hosted(b, "m1"), b.start("m1", "resume")]; host(b, cliSessionId="m1"); w1["resumed"] = [hosted(b, "m1"), hosted(b, "m1")] == [FIRST, ""]
-        b = host(Box(), cliSessionId="m1"); hosted(b, "m1"); b.start("m1", "resume", CLAUDE_CODE_HOST_SESSION_ID="local_h1")
-        w1["resumed, an automatic turn first"] = [hosted(b, "m1", prompt=autos["a background command"]), hosted(b, "m1", True), hosted(b, "m1"), hosted(b, "m1", True)] == ["", "", FIRST, ""]
-        check(f"W1 pane notice: a new desktop session's first message shows it, also with a record that is late or has no id yet {[k_ for k_, v_ in w1.items() if not v_] or ''}", len(w1) == 13 and all(w1.values()))
+        SIDE = {"spawnedFrom": {"sideSession": True}}
+
+        def late_cases(by):
+            """What a session shows, message by message, with `Pane notice by = {by}`: `hook` may show the line at the end of a turn, `auto` (reply) waits for the next message."""
+            hook, w1 = by == "hook", {}
+            new = lambda mode="always": Box().mode(mode, by)
+            b = host(new()); w1["a record with no cliSessionId yet"] = [hosted(b, "m1") for _ in range(3)] == [FIRST, "", ""]
+            b = new(); w1["no record at the first message: at the end of its turn (hook) or with the next message (reply), once"] = [hosted(b, "m1"), hosted(host(b, cliSessionId="m1"), "m1", True), (b.state / "pane-notice" / "m1").exists(), b.config.exists(), hosted(b, "m1", True), hosted(b, "m1"), hosted(b, "m1")] == (["", FIRST, True, True, "", "", ""] if hook else ["", "", False, False, "", FIRST, ""])
+            b = new(); w1["... nor at the end of the turn: with the next message"] = [hosted(b, "m1"), hosted(b, "m1", True), hosted(host(b, cliSessionId="m1"), "m1"), hosted(b, "m1", True)] == ["", "", FIRST, ""]
+            b = host(new(), cliSessionId="m2", priorCliSessionIds=["m1"]); w1["an id the record had before"] = hosted(b, "m1") == FIRST
+            for name, first_rec in (("no record", None), ("a record with no id", {})):
+                b = new("once"); b = b if first_rec is None else host(b)
+                own = [hosted(b, "m1")]; kid = [hosted(b, "kid"), hosted(b, "kid", True)]; host(b, cliSessionId="m1"); kid += [hosted(b, "kid"), hosted(b, "kid", True)]; own += [hosted(b, "m1", True), hosted(b, "m1")]
+                w1[f"a nested claude -p, {name} yet: silent, `once` is not used up"] = kid == [""] * 4 and own == ([FIRST, "", ""] if first_rec is not None else ["", FIRST, ""] if hook else ["", "", FIRST]) and not (b.state / "pane-notice" / "kid").exists()
+            b = host(new("once"), cliSessionId="m1"); w1["a nested claude -p in a session with a record"] = [hosted(b, "kid"), hosted(b, "kid", True), b.config.exists(), hosted(b, "m1")] == ["", "", False, FIRST]
+            b = host(new(), **SIDE); w1["a sub session, no id yet"] = [hosted(b, "m1"), hosted(b, "m1", True)] == ["", ""] and not b.config.exists()
+            b = new(); w1["a sub session, no record at first"] = [hosted(b, "m1"), hosted(host(b, cliSessionId="m1", **SIDE), "m1", True), hosted(b, "m1")] == ["", "", ""] and not b.config.exists()
+            b = host(new(), cliSessionId="m1"); w1["the end of a turn nobody asked in"] = [hosted(b, "m1", prompt=autos["a background command"]), hosted(b, "m1", True), hosted(b, "m1")] == ["", "", FIRST]
+            w1["the end of a turn in the terminal"] = new().say({"hook_event_name": "Stop", "prompt": None}, entry="cli") == ""
+            b = host(new()); [hosted(b, "m1"), b.start("m1", "resume")]; host(b, cliSessionId="m1"); w1["resumed"] = [hosted(b, "m1"), hosted(b, "m1")] == [FIRST, ""]
+            b = host(new(), cliSessionId="m1"); hosted(b, "m1"); b.start("m1", "resume", CLAUDE_CODE_HOST_SESSION_ID="local_h1")
+            w1["resumed, an automatic turn first"] = [hosted(b, "m1", prompt=autos["a background command"]), hosted(b, "m1", True), hosted(b, "m1"), hosted(b, "m1", True)] == ["", "", FIRST, ""]
+            return w1
+        by_hook, by_auto = late_cases("hook"), late_cases("auto")
+        check(f"W1 pane notice: a new desktop session's first message shows it, also with a record that is late or has no id yet {[k_ for w_ in (by_hook, by_auto) for k_, v_ in w_.items() if not v_] or ''}", len(by_hook) == len(by_auto) == 13 and all(by_hook.values()) and all(by_auto.values()))
+        b = Box().mode("always", "both"); at_stop = [b.out({"session_id": "m1"}, record=False, CLAUDE_CODE_HOST_SESSION_ID="local_h1"), sorted(host(b, cliSessionId="m1").out({"session_id": "m1", "hook_event_name": "Stop", "prompt": None}, record=False, CLAUDE_CODE_HOST_SESSION_ID="local_h1"))]
+        check(f"pane notice by: with `both`, at the end of a turn only the hook speaks {at_stop}", at_stop == [{}, [SYS]])
 
         # who turned it off
         b = Box().put("proj/.claude/settings.json", {"enabledPlugins": {"abofles-guide@m": False}}); never = [b.say()[:len(FIRST)]]
@@ -11062,8 +11109,8 @@ def main():
         form_marks = ["Topic / Side cap", "Topic / Side =", "Topic / Session =", "Topic: Name", "Reviewers:", "Workflow:", "Review: <Tag>", "Close: <name>"]  # COMPLEX_FORMS order
         check("README: ... and every COMPLEX_FORMS form (one row each)", len(form_marks) == len(HG.COMPLEX_FORMS) and all(re.search(r"^\| `" + re.escape(m), sec_, re.M) for m in form_marks))
         check("README: ... with defaults from the code, the pane editor, /abofles:pane and /abofles:history", all(f"| `{k}` |" in sec_ and (v["default"] in sec_ if v["default"] else True) for k, v in HG.OVERRIDE_KEYS.items()) and "/abofles:pane" in sec_ and "/abofles:history" in sec_ and "pane" in sec_.split("| `Main session`")[0])
-        check("overrides.md: the six place forms are described and the form count matches the code (72 with Pane notice)", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
-              and "Seventy-two forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 72)
+        check("overrides.md: the six place forms are described and the form count matches the code (73 with Pane notice by)", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
+              and "Seventy-three forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 73)
 
         # a receipt's Journal line keeps every field, and reads back
         rc_ = HG.parse_receipt("🧾 **1 Agent · 63K Tokens · $0.03**\n- `done` → the page\n- `why` → asked\n- `workflow` → Read ✓ · Work ✓\n- `check` → 181 pass\n- `open` → none\n- `next` → run /compact")

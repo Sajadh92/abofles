@@ -6,7 +6,7 @@
     abofles_hook.py stop  -- SubagentStop: fill the pending async entry from last_assistant_message (ledger only, prints nothing)
     abofles_hook.py guard   -- PreToolUse(Read|Grep|Glob): orchestrator guard — too many direct reads in a row
     abofles_hook.py start   -- SessionStart: write the session marker the guard gates on
-    abofles_hook.py notice  -- UserPromptSubmit, Stop: with the first message the user sends in a session (or at the end of its turn), one line for the user (a `systemMessage`, nothing to Claude) while the Abo Fles pane is not installed or is turned off
+    abofles_hook.py notice  -- UserPromptSubmit, Stop: with the first message the user sends in a session (or at the end of its turn), one line for the user while the Abo Fles pane is not installed or is turned off: a `systemMessage` in the terminal, context for Claude's first reply to end with in the desktop app (`Pane notice by`)
     abofles_hook.py receipt -- Stop: refuse the stop once when the turn started agents and no receipt was printed
     abofles_hook.py prompt   -- UserPromptSubmit: effort note; resume block after a break (`Break = N` minutes; none with `Resume = off | none | 0`; with `Resume place = pane` it goes to Claude as hidden context, not to print)
     abofles_hook.py decision -- PostToolUse(AskUserQuestion): log the question + answer to the memo; parse the agent-gate answer
@@ -888,6 +888,7 @@ OVERRIDE_KEYS = {
     "Tasks nudge": {"kind": "number", "options": [], "default": "12"},  # while a task list is open: a new ask gets a note to add it as a step, and every N tool calls with no list update a note to tick it; off = no notes
     "Update check": {"kind": "select", "options": ["on", "off"], "default": "on"},  # on: the pane asks GitHub for the newest release (once per 6 hours) and offers Update; off: no network call, the pane still says when a newer installed version waits for a reload
     "Pane notice": {"kind": "select", "options": ["always", "daily", "weekly", "once", "off"], "default": "always"},  # how often the first message of a session tells the user that the pane (abofles-guide) is not installed; turned off by the user: said once per machine, off = never
+    "Pane notice by": {"kind": "select", "options": ["auto", "reply", "hook", "both"], "default": "auto"},  # who shows that line: reply = Claude gets it as context and ends its first reply with it; hook = a hook message only the user sees; both; auto = reply in the desktop app (it folds hook messages away), hook in the terminal
     "Tasks hide": {"kind": "select", "options": ["manual", "auto", "next"], "default": "manual"},  # a finished task list: manual = stays until its Hide button; auto = hidden when the turn that finished it ends; next = hidden when the next message starts a turn
     "Receipt place": {"kind": "select", "options": ["pane", "output"], "default": "pane"},  # pane: the receipt is recorded by a command, not printed
     "Memo agent": {"kind": "select", "options": ["auto", "manual", "off"], "default": "auto"},  # the memo-keeping agent: auto offers it in the background when a by-meaning check is due, manual only /abofles:memo, off never
@@ -1172,6 +1173,15 @@ def notice_surface():
     Anything unknown (the SDK, an editor, no variable at all) is a no: the pane could not show there."""
     on = lambda k: (os.environ.get(k) or "").strip().lower() not in ("", "0", "false")
     return os.environ.get("CLAUDE_CODE_ENTRYPOINT") in NOTICE_ENTRYPOINTS and not on("CLAUDE_CODE_IS_COWORK") and not on("CLAUDE_CODE_REMOTE")
+
+
+def notice_by(root):
+    """Who shows the pane notice, by `Pane notice by`: `reply` (Claude, at the end of its first reply), `hook` (a hook message) or `both`. `auto` is `reply` in
+    the desktop app, which folds a hook message under "Claude Code notice", and `hook` everywhere else."""
+    by = select_override(root, "Pane notice by")
+    if by != "auto":
+        return by
+    return "reply" if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-desktop" else "hook"
 
 
 def json_object(f):

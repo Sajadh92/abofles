@@ -184,7 +184,7 @@ draft is kept). It edits the simple keys of the `## abofles overrides` block (th
   over the user file when both set a key.
 - The keys in folding groups: **Session** (Main session, Sub session, Session cap, Context marks, Context stop, Context warn, Break, Resume context, Pace, Continue after compact, Side question hint, Clear hint, Clear hint at), **Agents** (Agents, Weekly share,
   Matrix, Fable by request, Fable workflow, Fable takeover, Parallel, Sub sessions, Session routing, Budget raise, Loop guard, Git guard, Poll guard, Prompt checkup, Agent budgets, Questions, Review gate, Review memory, Rewind hint, Plan mode hint, Batch hint, Ultra review hint), **Memo** (Judge notes, Memo agent, Memo agent every, Memo on compact, Archive items, Recheck after, Archive sessions, Other items, Memo repair), **Output** (Receipt, Guide, Resume, Language), **Where it shows**
-  (Guide place, Resume place, Agents place, Running place, Tasks place, Tasks nudge, Update check, Pane notice, Tasks hide, Receipt place, Close place), **Close** (Close check, Close git, Close agent,
+  (Guide place, Resume place, Agents place, Running place, Tasks place, Tasks nudge, Update check, Pane notice, Pane notice by, Tasks hide, Receipt place, Close place), **Close** (Close check, Close git, Close agent,
   Close PR check); a key the table adds later goes to **More**. `Close: <name> = <rule>` lines go in **Other overrides**. Each group's summary says
   `default`, how many keys a file sets, or how many are edited.
 - The groups and their settings have a line between them. Each key reads one thing per line: its name (`· edited` beside it

@@ -1168,6 +1168,12 @@ def pane_notice_due(mode, state, rec, now):
     return mode != "once" or not at
 
 
+PANE_REPLY_NOTE = (  # around the line when Claude's reply shows it (`Pane notice by`), the same for `missing` and `off`
+    "abofles: the Abo Fles plugin has one line for the user, and the reply is where they read it. When the answer to the "
+    "user's message is complete, the reply ends with the whole line below, its last sentence too (above a receipt, if one closes the reply), once in this session, translated when the "
+    "reply is in another language than English; link, command and backtick text unchanged. It is information only: no tool call or install follows, the task is unchanged.\nLine: {line}")
+
+
 def pane_line(state):
     """The notice's one line for pane_state `missing` or `off`. A copy from the GitHub marketplace names the install command: both plugins then come from one place."""
     try:
@@ -1257,13 +1263,15 @@ def pane_notice(data):
     """The line to show the user with this message, or None. Only the first message the user sends in a new or resumed session is looked at, whatever
     comes of it; the later ones end at the session's mark. An automatic turn before it (prompt_kind) does not count. Silent in a subagent and a sub
     session (nobody reads them) and where the pane cannot show (notice_surface). In the desktop app the app's own record of the session says which it is
-    (notice_app); while there is none, the end of the turn (Stop) and the next message ask again. A shown line is recorded in config.json (`pane_notice`)."""
+    (notice_app); while there is none, the end of the turn (Stop) and the next message ask again. Where only the reply shows the line (notice_by), Stop comes
+    too late for it: it leaves no mark and no record, and the next message carries the line. A shown line is recorded in config.json (`pane_notice`)."""
     sid = data.get("session_id", "")
     if not sid or in_subagent(data) or not notice_surface() or os.path.exists(notice_mark(sid)):
         return None
     st, ptxt = load_state(sid), prompt_body(data.get("prompt"))
+    root = project_root(data, st)
     if data.get("hook_event_name") == "Stop":
-        if not notice_asked(notice_host(), sid):  # no message of the user's waits for an answer
+        if notice_by(root) == "reply" or not notice_asked(notice_host(), sid):  # the reply is over, or no message of the user's waits for an answer
             return None
     elif prompt_kind(ptxt, handback_awaited(st, sid)) != "user":
         return None
@@ -1273,7 +1281,7 @@ def pane_notice(data):
     parent = app.get("spawnedFrom")
     if parse_session_header(ptxt) or st.get("sub_route") or st.get("session_role") == "sub" or isinstance(parent, dict) and parent.get("sideSession"):
         return None
-    root, now = project_root(data, st), int(time.time())
+    now = int(time.time())
     mode = select_override(root, "Pane notice")
     state = "unknown" if mode == "off" else pane_state(root)
     if state not in ("missing", "off"):
@@ -1288,11 +1296,19 @@ def pane_notice(data):
 
 
 def notice(data):
-    """UserPromptSubmit, beside `prompt`, and Stop, beside `receipt` (for a first message the app had no record for yet): the desktop app draws a hook
-    `systemMessage` there and not at SessionStart. It is for the user alone: Claude never sees it and is never asked to pass it on."""
+    """UserPromptSubmit, beside `prompt`, and Stop, beside `receipt` (for a first message the app had no record for yet). notice_by says who shows
+    the line: the hook, as a `systemMessage` that Claude never sees, or Claude, who gets it as context with the user's message and ends the reply with it
+    (PANE_REPLY_NOTE); a Stop has no reply left to end, so there it is the `systemMessage` or nothing."""
     line = pane_notice(data)
-    if line:
-        print(json.dumps({"systemMessage": line}))
+    if not line:
+        return
+    by, out = notice_by(project_root(data, load_state(data.get("session_id", "")))), {}
+    if by in ("hook", "both"):
+        out["systemMessage"] = line
+    if by in ("reply", "both") and data.get("hook_event_name") != "Stop":
+        out["hookSpecificOutput"] = {"hookEventName": "UserPromptSubmit", "additionalContext": PANE_REPLY_NOTE.format(line=line)}
+    if out:
+        print(json.dumps(out))
 
 
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")

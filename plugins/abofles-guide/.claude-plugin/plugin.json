@@ -2,7 +2,7 @@
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "abofles-guide",
   "displayName": "Abo Fles Pane",
-  "version": "0.23.9",
+  "version": "0.23.10",
   "description": "A live dashboard for Claude Code subagents, beside your chat. See what is running, what to do next and where you left off. It adds cost tracking per agent and model: token usage, spend and what you save. Also your share of the weekly usage limit, the context meter and the task list. With an editor for every setting. Companion of the Abo Fles plugin, which it needs.",
   "author": {
     "name": "Jamkhana LLC",

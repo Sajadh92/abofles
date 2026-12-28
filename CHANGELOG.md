@@ -2,6 +2,10 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.23.0 · abofles-guide 0.23.10 — 2026-12-28
+
+- abofles, abofles-guide: **the line about a missing pane is readable in the desktop app.** The app folds hook messages under "Claude Code notice", so there Claude now gets the line with your first message and ends its first reply with it (in a new session it can come one reply later). The terminal is as before: a hook message that Claude does not see. New override `Pane notice by = auto | reply | hook | both` (default auto).
+
 ## abofles 2.22.0 · abofles-guide 0.23.9 — 2026-12-28
 
 - abofles: **says when the pane is missing.** Most of Abo Fles shows in its pane, the second plugin (Abo Fles Pane). While it is not installed, your first message of a new or resumed session (or the end of its reply) shows you one line with what the pane shows and how to add it; Claude does not see that line. If you turned the pane off yourself, it is named once. New override `Pane notice = always | daily | weekly | once | off` (default always).
