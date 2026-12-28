@@ -33,6 +33,8 @@ Today the plugin runs on **Haiku 5.5, Sonnet 5.6, Opus 5.6 and Fable 5.2**, and 
 
 Then add to `~/.claude/CLAUDE.md`: `- Use the abofles skill once per session, before the first coding, design or marketing task or subagent (never re-invoke it per task: it stays in context), and tier every task with it.`
 
+**Our own promotion in Claude's replies:** in the desktop app, while the pane is not installed, abofles has Claude end its first reply of a session with one line that promotes our own free plugin, Abo Fles Pane. `- Pane notice = off` under `## abofles overrides` in `~/.claude/CLAUDE.md` stops it. In .NET projects Claude may also suggest our own library, DynamicWhere.ex, in one line.
+
 Requirements: Python 3.8+, and Claude Code 2.1.354 or later for Sonnet 5.6 and Opus 5.6 (an older one still runs 5.5; run `claude update`). The pane runs in the Claude desktop app's Code tab and in the terminal.
 
 ## Updates

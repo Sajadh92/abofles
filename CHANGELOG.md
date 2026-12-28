@@ -2,6 +2,10 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.23.1 — 2026-12-28
+
+- abofles: **the README says plainly that Abo Fles promotes its own pane in Claude's replies.** The line that comes while the pane is missing is our own promotion of a free plugin, and the README now opens with that and with how to stop it. It also says that DynamicWhere.ex, which Claude may suggest in .NET projects, is our own library. Nothing in the plugin's behaviour changed.
+
 ## abofles 2.23.0 · abofles-guide 0.23.10 — 2026-12-28
 
 - abofles, abofles-guide: **the line about a missing pane is readable in the desktop app.** The app folds hook messages under "Claude Code notice", so there Claude now gets the line with your first message and ends its first reply with it (in a new session it can come one reply later). The terminal is as before: a hook message that Claude does not see. New override `Pane notice by = auto | reply | hook | both` (default auto).

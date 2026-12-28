@@ -10,7 +10,7 @@
       "name": "abofles",
       "source": "./plugins/abofles",
       "description": "Model routing and cost tracking for Claude Code subagents. Each agent gets the right model and effort, so cheap jobs stop using expensive settings. Haiku reads, Sonnet checks, Opus builds. Every task that uses agents ends with a receipt of token usage in real tokens and dollars. It shows what you spend and what you save. With an agent budget, a multi-agent workflow and specialist reviewers for code review. Also a question judge, a git guard and a work memo. The companion Abo Fles Pane shows it all beside your chat.",
-      "version": "2.23.0"
+      "version": "2.23.1"
     },
     {
       "name": "abofles-guide",

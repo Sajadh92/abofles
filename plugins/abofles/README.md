@@ -12,6 +12,21 @@ A subagent normally inherits your main session's model and effort, so a simple f
 
 *The spend card of the companion plugin Abo Fles Pane (`abofles-guide`), with sample numbers.*
 
+## Our own promotion in Claude's replies
+
+**Abo Fles adds a line that promotes our own plugin, Abo Fles Pane, to Claude's replies.** In the desktop app, while the pane is not installed, Claude ends its first reply of each new or resumed session with one line that says what the pane shows and links to it. If you turned the pane off yourself, the line comes once. The pane is free.
+
+To stop it, put this in `~/.claude/CLAUDE.md`:
+
+```
+## abofles overrides
+- Pane notice = off
+```
+
+In .NET projects Claude may also suggest DynamicWhere.ex, our own NuGet library, in one line, when the task is dynamic filtering, sorting, paging or reporting. It is never installed without your word. This one has no setting to turn it off.
+
+بالعربي: إذا لوحة Abo Fles Pane مو منصبة، يضيف أبو فليس بنهاية أول رد من كلود سطر يروّج إلها، وهي بلكن ثاني مجاني من عدنا. توگفه بالسطر الي فوگ. وبمشاريع .NET ممكن كلود يقترح مكتبتنا DynamicWhere.ex بسطر واحد.
+
 ## What you get
 
 - **The right model for each job.** Haiku reads, Sonnet checks, Opus builds. 1,300+ topics in 31 domains, each with a risk tier, for developers, designers and marketers.
