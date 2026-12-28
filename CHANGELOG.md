@@ -2,6 +2,15 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.22.0 · abofles-guide 0.23.9 — 2026-12-28
+
+- abofles: **says when the pane is missing.** Most of Abo Fles shows in its pane, the second plugin (Abo Fles Pane). While it is not installed, your first message of a new or resumed session (or the end of its reply) shows you one line with what the pane shows and how to add it; Claude does not see that line. If you turned the pane off yourself, it is named once. New override `Pane notice = always | daily | weekly | once | off` (default always).
+- abofles: **the pane is found when the two plugins come from different places.** With abofles from GitHub or a local folder and the pane from your Claude account, the cards went to the chat although the pane was there.
+- abofles: **an uninstalled pane is no longer taken for an installed one.** `claude plugin uninstall` leaves the version folder in the plugin cache for a while, and the cards went to a pane that was gone.
+- abofles: `CLAUDE_CONFIG_DIR` is followed for the plugin settings and your own `CLAUDE.md`; overrides kept in `~/.claude/CLAUDE.md` still count, and a Reset for all projects reaches both files.
+- abofles: `/abofles:pane` without the pane now says what is missing and where to get it, before the text version.
+- abofles, abofles-guide: new descriptions, in the words people search for, and the READMEs say where the pane runs: the desktop app's Code tab and the terminal, not Cowork or claude.ai chat.
+
 ## abofles 2.21.5 · abofles-guide 0.23.8 — 2026-12-22
 
 - abofles: **the pane shows its cards when both plugins come from your Claude account.** Before, with no other copy ever installed, the cards went to the chat and some did not show at all. Now any copy of the pane that loads counts, and an old copy you turned off turns off only itself.

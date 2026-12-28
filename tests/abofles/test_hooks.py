@@ -20,6 +20,7 @@ HOOK = PLUGIN / "hooks" / "abofles_hook.py"
 HOME = tempfile.mkdtemp(prefix="abofles-home-")  # the home folder of every child process and of the modules loaded below: the real ~/.abofles is never read or written
 atexit.register(shutil.rmtree, HOME, ignore_errors=True)
 os.environ.update(HOME=HOME, USERPROFILE=HOME)
+os.environ.pop("CLAUDE_CONFIG_DIR", None)  # the hooks follow it: the real folder is never read
 
 
 import importlib.util as _ilu
@@ -7241,6 +7242,378 @@ def permission_tests(check):
         check("launcher: a cache file that names another command is never run: the probe picks Python again", r.returncode == 0 and r.stdout.split()[:3] == ["-E", "-X", "utf8"] and "planted" not in r.stdout + cache.read_text())
 
 
+def pane_notice_tests(check):
+    """The one line the user's first message of a session shows while the pane (abofles-guide) is not installed or is turned off: run.py notice, each call a
+    process of its own with its own home, claude folder and state, and with every variable the notice reads set or removed here."""
+    READS = ("CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_ACCOUNT_UUID", "CLAUDE_CODE_ORGANIZATION_UUID", "CLAUDE_CODE_IS_COWORK", "CLAUDE_CODE_REMOTE", "CLAUDE_CODE_PLUGIN_DIRS", "CLAUDE_PROJECT_DIR", "CLAUDE_PID", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_HOST_SESSION_ID",
+             "ABOFLES_CLAUDE_HOME", "ABOFLES_USER_CLAUDE_MD", "ABOFLES_CONFIG", "ABOFLES_STATE_DIR")
+    FIRST = "Abo Fles: most of it shows in its pane, and the pane is not installed."
+    OFF = "Abo Fles: the pane (Abo Fles Pane) is installed but turned off."
+    STOP = "Stop this line: `- Pane notice = off` under `## abofles overrides` in ~/.claude/CLAUDE.md."
+    spec = _ilu.spec_from_file_location("abofles_hook_notice", str(HOOK)); HN = _ilu.module_from_spec(spec); spec.loader.exec_module(HN)
+    with tempfile.TemporaryDirectory(prefix="abofles-notice-") as td:
+        n = [0]
+
+        class Box:
+            """One machine: a home with its claude folder and state, a project, and the abofles copy that runs."""
+
+            def __init__(self, hooks=HOOK.parent):
+                n[0] += 1
+                self.home = Path(td, f"m{n[0]}"); self.claude = self.home / ".claude"; self.proj = self.home / "proj"; self.hooks = Path(hooks)
+                self.state = self.home / "state"; self.config = self.home / "conf" / "config.json"
+                for d in (self.claude, self.proj, self.state):
+                    d.mkdir(parents=True)
+
+            def put(self, rel, data):
+                f = self.home / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(data if isinstance(data, str) else json.dumps(data)); return self
+
+            def keys(self, **kw):
+                return self.put(".claude/settings.json", {"enabledPlugins": {f"abofles-guide@{k}": v for k, v in kw.items()}})
+
+            def mode(self, v):
+                return self.put("proj/CLAUDE.md", f"## abofles overrides\n- Pane notice = {v}\n")
+
+            def app(self, sid, **kw):
+                """The desktop app's own record of a session."""
+                return self.put(f"Library/Application Support/Claude/claude-code-sessions/a/b/local_{sid}.json", {"cliSessionId": sid, **kw})
+
+            def raw(self, payload=None, entry="claude-desktop", hook="notice", record=True, **env):
+                e = {k: v for k, v in os.environ.items() if k not in READS}
+                e.update(HOME=str(self.home), USERPROFILE=str(self.home), ABOFLES_CLAUDE_HOME=str(self.claude), ABOFLES_CONFIG=str(self.config), ABOFLES_STATE_DIR=str(self.state),
+                         ABOFLES_LEDGER_DIR=str(self.home / "led"), CLAUDE_PID=str(os.getpid()), **({"CLAUDE_CODE_ENTRYPOINT": entry} if entry is not None else {}))
+                e.update(env)
+                e = {k: v for k, v in e.items() if v is not None}
+                n[0] += 1  # a session of its own, unless the payload names one
+                d = {"session_id": f"notice{n[0]}", "cwd": str(self.proj), "hook_event_name": "UserPromptSubmit", "prompt": "fix the total", **(payload or {})}
+                if record and entry == "claude-desktop" and d["session_id"]:
+                    self.app(d["session_id"])
+                return subprocess.run([sys.executable, str(self.hooks / "run.py"), hook], input=json.dumps(d), capture_output=True, text=True, env=e)
+
+            def say(self, payload=None, entry="claude-desktop", record=True, **env):
+                """The line shown, "" for none; anything else on stdout, an error or a session state fails the check that asked."""
+                r = self.raw(payload, entry, record=record, **env)
+                if r.returncode or r.stderr or [f.name for f in self.state.glob("*.json")] not in ([], ["seeded.json"]):
+                    return f"BAD {r.returncode} {r.stderr} {list(self.state.iterdir())}"
+                if r.stdout == "":
+                    return ""
+                d = json.loads(r.stdout)
+                return d["systemMessage"] if list(d) == ["systemMessage"] else f"BAD {d}"
+
+            def start(self, sid, source, **env):
+                """SessionStart."""
+                r = self.raw({"session_id": sid, "source": source, "hook_event_name": "SessionStart"}, hook="start", **env); assert r.returncode == 0, r.stderr
+                shutil.rmtree(self.proj / ".claude", ignore_errors=True)
+                for f in self.state.glob("*.json"):
+                    f.unlink()  # say() wants to see that the notice writes no state
+                return r.stdout
+
+            def back(self, secs, key="at"):
+                d = json.loads(self.config.read_text()); d["pane_notice"][key] -= secs; self.config.write_text(json.dumps(d)); return self
+
+        a = Box()
+        first = {e: Box().say(entry=e) for e in ("claude-desktop", "cli")}
+        check("pane notice: not installed, on the desktop's Code tab and in the terminal -> one JSON object with only systemMessage, the marketplace link and the way to stop it",
+              all(v.startswith(FIRST) and "https://claude.com/marketplace/plugins/abo-fles-pane then start a new session." in v and v.endswith(STOP) and "\n" not in v for v in first.values()))
+        quiet = {str(e): a.say(entry=e) for e in (None, "", "sdk-cli", "sdk-ts", "local-agent", "claude-vscode", "claude-desktop-3p")}
+        check(f"pane notice: silent on every other surface, and with no entrypoint at all {quiet if any(quiet.values()) else ''}", not any(quiet.values()))
+        check("pane notice: silent in Cowork and in a remote session; a variable that says 0 or false is not one",
+              not any(a.say(**{k: v}) for k in ("CLAUDE_CODE_IS_COWORK", "CLAUDE_CODE_REMOTE") for v in ("1", "true", "yes"))
+              and all(a.say(**{k: v}).startswith(FIRST) for k in ("CLAUDE_CODE_IS_COWORK", "CLAUDE_CODE_REMOTE") for v in ("0", "false", "")))
+        check("pane notice: silent for an agent, and for an event with no session id", not any(a.say(p_) for p_ in ({"agent_id": "a1"}, {"agent_type": "abofles:abofles-reader"}, {"transcript_path": "/x/agent-1.jsonl"}, {"session_id": ""})))
+
+        # once per session: the user's first own message
+        rec = {"plugins": {"abofles-guide@m": [{"scope": "user", "version": "1.0.0"}]}}
+        off_box = lambda: Box().keys(m=False).put(".claude/plugins/installed_plugins.json", rec)  # installed, and turned off
+        ask = lambda b_, sid, **kw: b_.say({"session_id": sid, **kw})[:len(FIRST)]
+        b = Box(); opened = b.start("s1", "startup")
+        check("pane notice: SessionStart prints none; the first message shows it, the later ones do not", FIRST not in opened and "systemMessage" not in opened and [ask(b, "s1") for _ in range(3)] == [FIRST, "", ""])
+        b.start("s1", "resume"); r1 = [ask(b, "s1"), ask(b, "s1")]
+        b.start("s1", "compact"); r2 = ask(b, "s1"); b.start("s2", "clear"); r3 = [ask(b, "s2"), ask(b, "s2")]; b.start("s3", "compact"); r4 = ask(b, "s3")
+        check("pane notice: a resumed session (the same id) shows it once more; after a compact, and after /clear (a new id), it stays silent", (r1, r2, r3, r4) == ([FIRST, ""], "", ["", ""], ""))
+        b = Box(); first_ = ask(b, "s1"); (b.state / "pane-notice" / "s1").write_text(f"{time.time() + 30} s1"); os.utime(b.state / "pane-notice" / "s1", (time.time() - 60,) * 2); late = b.raw({"session_id": "s1", "source": "startup"}, hook="start"); [f.unlink() for f in b.state.glob("*.json")]
+        check("pane notice: a SessionStart still running when the first message set the mark does not bring it back; a resume right after a message shows it (above, no wait)", first_ == FIRST and late.returncode == 0 and ask(b, "s1") == "")
+        b = Box(); m_ = b.mode("once"); m_.say(); m_.start("s9", "resume")
+        check("pane notice: a resume counts by the mode like a new session (`once` was shown before)", ask(m_, "s9") == "")
+        autos = {"a background command": "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>",
+                 "an agent": '<agent-message from="a1">\n[Subagent hand-back]\nSTATUS: done\n</agent-message>',
+                 "the pane's turn after a compact": "abofles: the compact is done. Continue the work from the summary above: do what is open and stop.",
+                 "a shell's output": "<bash-stdout>x</bash-stdout>"}
+        b = Box(); kinds = {k_: HN.prompt_kind(v_) for k_, v_ in autos.items()}; auto = [ask(b, "s1", prompt=v_) for v_ in autos.values()]
+        check(f"pane notice: an automatic turn shows none and does not use it up: the user's own message after it does {kinds}", "user" not in kinds.values() and auto == [""] * 4 and [ask(b, "s1"), ask(b, "s1")] == [FIRST, ""])
+        b = Box(); brief = ask(b, "s1", prompt="abofles: Unit Test / Session · T2\nWrite the tests.")
+        check("pane notice: a sub session's brief shows none, nor does what follows it", [brief, ask(b, "s1")] == ["", ""])
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as ex:
+            b = Box(); two = list(ex.map(lambda s_: ask(b, s_), ["p1", "p2"] * 4))
+            o = Box().mode("once"); once = list(ex.map(lambda s_: ask(o, s_), [f"q{i_}" for i_ in range(6)]))
+            k = off_box(); offs = list(ex.map(lambda s_: k.say({"session_id": s_}), [f"q{i_}" for i_ in range(6)]))
+        check(f"pane notice: sessions side by side: each shows it once however its messages overlap; a line due once on the machine shows in one of them {two, once, offs}",
+              sorted((s_, v_) for s_, v_ in zip(["p1", "p2"] * 4, two) if v_) == [("p1", FIRST), ("p2", FIRST)] and once.count(FIRST) == 1 and once.count("") == 5 and offs.count("") == 5)
+        b = Box().put("state/pane-notice", "a file where the folder should be")
+        check("pane notice: when the session cannot be marked it is not shown, rather than with every message", [ask(b, "s1"), ask(b, "s1")] == ["", ""])
+        b = Box(); b.say({"session_id": "s1"}); (b.state / "pane-notice" / "old").write_text(""); os.utime(b.state / "pane-notice" / "old", (1, 1)); keep_ = HN.STATE_DIR, HN.LEDGER_DIR
+        try:
+            HN.STATE_DIR, HN.LEDGER_DIR = b.state, b.home / "led"; HN.prune_state()
+        finally:
+            HN.STATE_DIR, HN.LEDGER_DIR = keep_
+        check("pane notice: the marks are pruned with the old states", [f.name for f in (b.state / "pane-notice").iterdir()] == ["s1"])
+        b = Box().put(".claude/settings.json", "{half"); u1 = ask(b, "s1"); (b.claude / "settings.json").unlink()
+        check("pane notice: the first message settles the session whatever it found; a later one looks at nothing", (u1, ask(b, "s1")) == ("", ""))
+        b = Box(); b.start("s1", "startup"); b.keys(m=True); late_ = ask(b, "s1")
+        check("pane notice: silent when the pane was installed before the first message", late_ == "")
+        sub = []
+        for st_ in ({"session_role": "sub"}, {"sub_route": {"model": "sonnet"}}, {"session_role": "main"}):
+            b = Box(); b.put("state/seeded.json", st_); before = (b.state / "seeded.json").read_text()
+            sub.append((b.say({"session_id": "seeded"})[:len(FIRST)], (b.state / "seeded.json").read_text() == before))
+        for spawned in ({"sideSession": True}, None):  # what the app's own record says, also right after another hook looked and found none yet
+            b = Box(); b.app("seeded", spawnedFrom=spawned); b.put("state/seeded.json", {"session_role_at": int(time.time())})
+            sub.append((b.say({"session_id": "seeded"}, record=False)[:len(FIRST)], True))
+        check("pane notice: silent in a sub session, by its state or by the app's record; the state file is not touched", sub == [("", True), ("", True), (FIRST, True), ("", True), (FIRST, True)])
+
+        # the pane is on, from every source it can load from
+        on = {"key and record": Box().keys(m=True).put(".claude/plugins/installed_plugins.json", rec).say()}
+        b = Box(); (b.claude / "plugins" / "cache" / "m" / "abofles-guide").mkdir(parents=True); on["cache folder"] = b.say()
+        b = Box(); (b.home / "dev" / "abofles-guide").mkdir(parents=True); on["CLAUDE_CODE_PLUGIN_DIRS"] = b.say(CLAUDE_CODE_PLUGIN_DIRS=str(b.home / "dev"))
+
+        def account(kind, guide="there", listed=True):
+            """A machine whose abofles comes from the claude.ai account, laid out as the desktop app (inline) or a terminal (synced) does it; `guide`: there | empty (a folder with no manifest yet) | none."""
+            b = Box(); inline = kind == "inline"
+            up = b.home / ("rpm" if inline else ".claude/plugins/synced/acct")
+            own, pane = ("plugin_01A", "plugin_01B") if inline else ("a282", "d7fe")
+            copy_hooks(up / own / "hooks"); b.hooks = up / own / "hooks"
+            for d_, name in ((own, "abofles"), (pane, "abofles-guide")):
+                if name == "abofles" or guide == "there":
+                    (up / d_ / ".claude-plugin").mkdir(parents=True); (up / d_ / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": name}))
+            if guide == "empty":
+                (up / pane).mkdir()
+            rows = [{"id": own, "name": "a282", "displayName": "Abo Fles"}] + ([{"id": pane, "name": "d7fe", "displayName": "Abo Fles Pane"}] if listed else [])
+            if not inline:
+                rows = [{"pluginId": "p1", "name": "a282", "description": "Model routing"}] + ([{"pluginId": "p2", "name": "d7fe", "description": "A pane. Companion of the Abo Fles plugin, which it needs."}] if listed else [])
+                for d_, i_ in ((own, "p1"), *([(pane, "p2")] if listed else [])):
+                    (up / f"{d_}.meta.json").write_text(json.dumps({"server_plugin_id": i_}))
+            (up / "manifest.json").write_text(json.dumps({"plugins": rows}))
+            b.up = up
+            return b
+        for kind in ("inline", "synced"):
+            on[f"{kind} sibling"] = account(kind).say()
+        check(f"pane notice: silent while the pane is on, from every source {on if any(on.values()) else ''}", len(on) == 5 and not any(on.values()))
+        pend = {(k_, g_): account(k_, g_).say() for k_ in ("inline", "synced") for g_ in ("empty", "none")}
+        b = account("synced", "none", listed=False); (b.up / "abofles-guide.meta.json").write_text("{}"); pend["synced by name"] = b.say()
+        b = account("inline", "none", listed=False); (b.up / "manifest.json").write_text("{half"); pend["unreadable list"] = b.say()
+        check(f"pane notice: silent while the account names the pane and its copy is not on disk yet {pend if any(pend.values()) else ''}", not any(pend.values()))
+        check("pane notice: an account that does not name the pane gets the line with the marketplace link", all("marketplace/plugins/abo-fles-pane" in account(k_, "none", listed=False).say() for k_ in ("inline", "synced")))
+
+        # abofles and the pane from two places: each surface loads its own layout, and the account may not be known
+        APP = "Library/Application Support/Claude/local-agent-mode-sessions"
+
+        def copy_at(b_, kind, acct="acc1", guide="there"):
+            """An account's plugin folder on machine `b_`, beside an abofles that runs from elsewhere; `guide`: there | listed (not on disk yet) | none."""
+            up = b_.home / (f"{APP}/{acct}/org1/rpm" if kind == "inline" else f".claude/plugins/synced/org1_{acct}"); up.mkdir(parents=True)
+            (up / "manifest.json").write_text(json.dumps({"plugins": [{"id": "p", "name": "d7fe", "displayName": "Abo Fles Pane", "description": "Companion of the Abo Fles plugin, which it needs."}] if guide != "none" else []}))
+            if guide == "there":
+                (up / "p" / ".claude-plugin").mkdir(parents=True); (up / "p" / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "abofles-guide", "version": "0.24.0"}))
+            return b_
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import abofles_hook as H; print(H.pane_state(sys.argv[2]), H.pane_enabled(sys.argv[2]), H.place(sys.argv[2], 'resume'))"
+
+        def seen(b_, entry, **env):
+            """`<pane_state> <pane_enabled> <where the resume block goes>`, and whether the notice shows."""
+            e = {k: v for k, v in os.environ.items() if k not in READS}
+            e.update(HOME=str(b_.home), USERPROFILE=str(b_.home), ABOFLES_CLAUDE_HOME=str(b_.claude), ABOFLES_CONFIG=str(b_.config), ABOFLES_STATE_DIR=str(b_.state), CLAUDE_PID=str(os.getpid()), CLAUDE_CODE_ENTRYPOINT=entry, **env)
+            r = subprocess.run([sys.executable, "-c", code, str(b_.hooks), str(b_.proj)], capture_output=True, text=True, env=e)
+            return r.stdout.strip() + r.stderr, b_.say(entry=entry, **env)[:len(FIRST)]
+        ON, MAYBE, GONE = ("on True pane", ""), ("unknown False output", ""), ("missing False output", FIRST)
+        ME = {"CLAUDE_CODE_ACCOUNT_UUID": "acc1", "CLAUDE_CODE_ORGANIZATION_UUID": "org1"}
+        github = lambda: (lambda b_: (copy_hooks(b_.claude / "plugins/cache/sajadh92/abofles/2.0.0/hooks"), setattr(b_, "hooks", b_.claude / "plugins/cache/sajadh92/abofles/2.0.0/hooks"), b_)[2])(Box())
+        mixed = {}
+        for src_, make in (("local folder", Box), ("GitHub", github)):
+            for entry_, kind_, other_ in (("claude-desktop", "inline", "synced"), ("cli", "synced", "inline")):
+                w_ = f"abofles from {src_}, {entry_}: "
+                mixed[w_ + "the pane from the account"] = seen(copy_at(make(), kind_), entry_) == ON
+                mixed[w_ + "still being fetched"] = seen(copy_at(make(), kind_, guide="listed"), entry_) == MAYBE
+                mixed[w_ + "only in the other surface's layout"] = seen(copy_at(make(), other_), entry_) == MAYBE
+                mixed[w_ + "in one of two accounts"] = seen(copy_at(copy_at(make(), kind_), kind_, "acc2", "none"), entry_) == MAYBE
+                mixed[w_ + "... which the app names"] = seen(copy_at(copy_at(make(), kind_), kind_, "acc2", "none"), entry_, **ME) == ON
+                mixed[w_ + "... which the app says is the other"] = seen(copy_at(copy_at(make(), kind_, "acc2"), kind_, guide="none"), entry_, **ME) == GONE
+                mixed[w_ + "V3 only another account's, the known one has no folder"] = seen(copy_at(make(), kind_, "acc2"), entry_, **ME) == MAYBE
+                mixed[w_ + "in no account"] = seen(copy_at(copy_at(make(), kind_, guide="none"), other_, guide="none"), entry_) == GONE
+                b = copy_at(make(), kind_).keys(**{kind_: False}); mixed[w_ + "turned off by its own key"] = seen(b, entry_)[0] == "off False output"
+        for kind_, entry_ in (("inline", "claude-desktop"), ("synced", "cli")):
+            b = account(kind_, "none", listed=False).keys(sajadh92=True).put(".claude/plugins/installed_plugins.json", {"plugins": {"abofles-guide@sajadh92": [{"version": "1.0.0"}]}})
+            mixed[f"abofles from the account ({kind_}), the pane from GitHub"] = seen(b, entry_) == ON
+            b = account(kind_, "none", listed=False); (b.claude / "plugins/cache/sajadh92/abofles-guide").mkdir(parents=True); mixed[f"... ({kind_}), its cache folder only"] = seen(b, entry_) == ON
+        wrong = [k_ for k_, v_ in mixed.items() if not v_]
+        check(f"pane notice: abofles and the pane from two places are never `missing`, and the cards go to the pane only when it loads here {wrong or ''}", len(mixed) == 40 and not wrong)
+
+        # turned off, or not known
+        b = Box().keys(m=False).put(".claude/plugins/installed_plugins.json", rec); o1 = b.say(); o2 = b.say()
+        check("pane notice: turned off by the user -> its own line, once per machine", o1.startswith(OFF) and "Turn it on in your plugin list" in o1 and o1.endswith(STOP) and o2 == "")
+        check("pane notice: ... once with `daily` and `once` too, never with `off`", all([bool(x.say()), x.back(30 * 86400, "off_at").say()] == [True, ""] for x in (off_box().mode(m_) for m_ in ("daily", "once"))) and off_box().mode("off").say() == "")
+        unk = {}
+        for rel in (".claude/settings.json", "proj/.claude/settings.json", "proj/.claude/settings.local.json", ".claude/plugins/installed_plugins.json"):
+            for text in ("{half", "[]", ""):
+                unk[rel, text] = Box().put(rel, text).say()
+        unk["a record and no key"] = Box().put(".claude/plugins/installed_plugins.json", rec).put(".claude/settings.json", {"enabledPlugins": {"abofles-guide@inline": True}}).say()
+        check(f"pane notice: silent when a settings file or installed_plugins.json cannot be read, or the files disagree {unk if any(unk.values()) else ''}", not any(unk.values()))
+
+        # how often
+        H_, D_ = 3600, 86400
+        due = lambda mode, at, now=100 * D_: HN.pane_notice_due(mode, "missing", {"at": at} if at is not None else {}, now)
+        check("pane_notice_due: always = each time; daily = a day after the last; weekly = seven days; once = one time; off = never",
+              [due("always", 100 * D_ - 1), due("daily", None), due("daily", 99 * D_ + 1), due("daily", 99 * D_), due("weekly", None), due("weekly", 93 * D_ + 1), due("weekly", 93 * D_), due("once", None), due("once", 1), due("off", None)]
+              == [True, True, False, True, True, False, True, True, False, False])
+        check("pane_notice_due: a pane that is on or unknown is never named; a record that makes no sense or lies in the future never silences it",
+              not any(HN.pane_notice_due(m_, s_, {}, 9) for m_ in HN.OVERRIDE_KEYS["Pane notice"]["options"] for s_ in ("on", "unknown")) and all(HN.pane_notice_due("daily", "missing", r_, 9) for r_ in (None, [], {"at": "x"}, {"at": 10 * D_})))
+        got = {}
+        for m_, step in (("always", H_), ("daily", D_), ("weekly", 7 * D_), ("once", 400 * D_)):
+            b = Box().mode(m_); got[m_] = [bool(b.say()), bool(b.say()), bool(b.back(step + 60).say())]
+        check(f"pane notice: the mode counts across sessions {got}", got == {"always": [True] * 3, "daily": [True, False, True], "weekly": [True, False, True], "once": [True, False, False]})
+        b = Box().put("conf/config.json", {"resume_scope": "all"}); b.say(); cfg = json.loads(b.config.read_text())
+        check("pane notice: the record is `pane_notice` in config.json, beside what was there", cfg["resume_scope"] == "all" and list(cfg["pane_notice"]) == ["at"] and abs(cfg["pane_notice"]["at"] - time.time()) < 60)
+        full = {m_: [b_.say()[:len(FIRST)] for _ in range(2)] for m_ in ("always", "daily", "weekly", "once") for b_ in [Box().mode(m_).put("conf", "a file where the folder should be")]}
+        b = off_box().put("conf", "a file where the folder should be"); full["off"] = [b.say(), b.say()]
+        check(f"V5 pane notice: when the record cannot be written, only `always` still shows; a line due once, daily or weekly would come in every session {full}",
+              full == {"always": [FIRST] * 2, **{m_: ["", ""] for m_ in ("daily", "weekly", "once", "off")}})
+        torn = '{"resume_scope": "all", half'; b = Box().put("conf/config.json", torn); t1 = b.say(); k1 = b.config.read_text(); t2 = b.mode("once").say()
+        check("V10 pane notice: a config.json that cannot be read is left as it is (it holds other settings); `always` shows, `once` does not", t1.startswith(FIRST) and t2 == "" and k1 == b.config.read_text() == torn)
+
+        # the version folder of an uninstalled plugin stays in the cache for a while
+        def cached(b_, *versions):
+            """The cache folder with these versions, `x` after a version = orphaned."""
+            for v_ in versions:
+                d_ = b_.claude / "plugins/cache/m/abofles-guide" / v_.rstrip("x"); d_.mkdir(parents=True)
+                if v_.endswith("x"):
+                    (d_ / ".orphaned_at").write_text("1798460034079")
+            return b_
+        gone = [cached(Box(), "1.0x").say()[:len(FIRST)], cached(Box(), "1.0x", "1.1").say(), seen(cached(Box(), "1.0x"), "cli"), seen(cached(Box(), "1.1"), "cli")]
+        b = cached(Box(), "1.0x").put("proj/.claude/settings.json", {"enabledPlugins": {"abofles-guide@m": True}}); gone.append(seen(b, "cli"))
+        check(f"V1 pane: an orphaned version in the plugin cache is an uninstalled plugin, for the notice and for the cards; a live one beside it counts {gone}", gone == [FIRST, "", GONE, ON, GONE])
+
+        # CLAUDE_CONFIG_DIR
+        def moved(b_):
+            """The same machine with Claude Code's folder at <home>/cfg."""
+            (b_.home / "cfg").mkdir(exist_ok=True)
+            return {"CLAUDE_CONFIG_DIR": str(b_.home / "cfg"), "ABOFLES_CLAUDE_HOME": None}
+        b = Box(); cfgs = [b.say(**moved(b))]; b.put("cfg/CLAUDE.md", "## abofles overrides\n- Pane notice = off\n"); cfgs.append(b.say(**moved(b)))
+        b = Box().put(".claude/CLAUDE.md", "## abofles overrides\n- Pane notice = off\n"); cfgs.append(b.say(**moved(b)))
+        b = Box().put("cfg/settings.json", {"enabledPlugins": {"abofles-guide@m": True}}); cfgs.append(b.say(**moved(b)))
+        b = Box().keys(m=True); cfgs.append(b.say(**moved(b))[:len(FIRST)])
+        b = Box(); b.put("cfg/settings.json", {"enabledPlugins": {"abofles-guide@m": True}}); cfgs.append(b.say(**{**moved(b), "ABOFLES_CLAUDE_HOME": str(b.claude)})[:len(FIRST)])
+        check(f"V2 pane notice: CLAUDE_CONFIG_DIR is the folder looked in, named in the line and read for its override (one kept in ~/.claude still counts); ABOFLES_CLAUDE_HOME goes first {cfgs[1:]}",
+              cfgs[0].startswith(FIRST) and cfgs[0].endswith("in ~/cfg/CLAUDE.md.") and cfgs[1:] == ["", "", "", FIRST, FIRST])
+
+        # one file by two paths, and two user files
+        md = "## abofles overrides\n- Close: docs = README\n- Frontend / Work = opus.high\n"
+        b = Box().put(".claude/CLAUDE.md", md); reads = "import sys, json; sys.path.insert(0, sys.argv[1]); import abofles_hook as H; print(json.dumps([[s, t] for s, _, t in H.override_blocks(sys.argv[2])] + [len(H.pane_overrides(sys.argv[2], 'x')['raw'])]))"
+
+        def under(b_, cfg, *argv, req=None):
+            """A command of machine `b_` with Claude Code's folder at `cfg` (None: the usual one)."""
+            e = {k: v for k, v in os.environ.items() if k not in READS}
+            e.update(HOME=str(b_.home), USERPROFILE=str(b_.home), ABOFLES_CONFIG=str(b_.config), ABOFLES_STATE_DIR=str(b_.state), **({"CLAUDE_CONFIG_DIR": str(cfg)} if cfg else {}))
+            return subprocess.run([sys.executable, *map(str, argv)], input=json.dumps(req) if req is not None else "", capture_output=True, text=True, env=e, cwd=b_.proj)
+        ways = [None, b.claude, f"{b.claude}/", b.home / "proj" / ".." / ".claude"]
+        if os.name == "posix":
+            os.symlink(b.claude, b.home / "link"); ways.append(b.home / "link")
+        same_ = [under(b, w_, "-c", reads, b.hooks, b.proj).stdout for w_ in ways]
+        check(f"W3 overrides: CLAUDE_CONFIG_DIR naming ~/.claude, by any path, reads its CLAUDE.md once {same_[1:]}", json.loads(same_[0]) == [["user", md.split("\n", 1)[1].rstrip("\n")], 2] and len(set(same_)) == 1)
+        OV_ = HOOK.parent.parent / "scripts" / "overrides.py"
+        b = Box().put(".claude/CLAUDE.md", "mine\n\n## abofles overrides\n- Break = 15\n- Pace = fast\n- Close: docs = README\n- Close: tests = run\n").put("cfg/CLAUDE.md", "## abofles overrides\n- Break = 20\n")
+        sv = lambda req, scope="user": under(b, b.home / "cfg", OV_, "set", "--scope", scope, "--cwd", b.proj, req=req)
+        val = lambda r_, k_: next((x["value"], x["source"]) for x in json.loads(r_.stdout)["keys"] if x["key"] == k_)
+        s1 = sv({"set": {"Break": ""}}); s2 = sv({"set": {"Pace": "normal"}}); s3 = sv({"set": {"Pace": ""}, "close": {"docs": "", "tests": "pytest"}})
+        texts = [(b.home / d_ / "CLAUDE.md").read_text() for d_ in (".claude", "cfg")]
+        check(f"W4 overrides: with a CLAUDE_CONFIG_DIR, a Reset for all projects takes the key out of ~/.claude/CLAUDE.md too; a new value wins over it; a Close rule is edited where it lives {texts}",
+              [r_.returncode for r_ in (s1, s2, s3)] == [0] * 3 and val(s1, "Break") == ("10", "default") and val(s2, "Pace") == ("normal", "user") and val(s3, "Pace")[1] == "default"
+              and texts == ["mine\n\n## abofles overrides\n- Close: tests = pytest\n", "## abofles overrides\n"])
+        b = Box(); old_ = b.home / "cfg/plugins/cache/mp/abofles/1.0.0"; b.put("cfg/plugins/cache/mp/abofles/1.0.0/.claude-plugin/plugin.json", {"name": "abofles", "version": "1.0.0"})
+        b.put("cfg/plugins/installed_plugins.json", {"plugins": {"abofles@mp": [{"installPath": str(b.home / "cfg/plugins/cache/mp/abofles/1.3.0"), "version": "1.3.0"}]}})
+        note_ = under(b, b.home / "cfg", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import abofles_hook as H; print(H.stale_install_note(sys.argv[2]))", b.hooks, old_).stdout
+        mem_ = under(b, b.home / "cfg", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import memo; print(memo.memory_dir({'root': '/a/b'}))", OV_.parent).stdout.strip()
+        check(f"W5 CLAUDE_CONFIG_DIR: the stale-install note and the memo's auto-memory folder follow it {note_, mem_}", "1.3.0 is installed" in note_ and Path(mem_) == b.home / "cfg/projects/-a-b/memory")
+
+        # whose session it is
+        b = Box().mode("once"); child = [b.say({"session_id": "c1"}, record=False) for _ in range(2)]
+        check("V4 pane notice: a `claude -p` that a desktop session's shell started has no app record: silent, unmarked, and `once` is not used up", child == ["", ""] and not (b.state / "pane-notice").exists() and not b.config.exists() and ask(b, "own") == FIRST)
+        b = Box(); w_ = [b.say({"session_id": "w1"}, record=False), ask(b, "w1"), ask(b, "w1")]; b2 = Box(); s_ = [b2.say({"session_id": "w2"}, record=False)]; b2.app("w2", spawnedFrom={"sideSession": True}); s_ += [b2.say({"session_id": "w2"}, record=False) for _ in range(2)]
+        check("V9 pane notice: an app record written late loses nothing: the next message shows it, once; a sub session's stays silent", w_ == ["", FIRST, ""] and s_ == ["", "", ""])
+
+        # ... by the app's own id of it (CLAUDE_CODE_HOST_SESSION_ID names the record's file)
+        def hosted(b_, sid, stop=False, **kw):
+            """A message (or the end of a turn) of session `sid` in a process whose variables name the app's session local_h1."""
+            return b_.say({"session_id": sid, **({"hook_event_name": "Stop", "prompt": None} if stop else {}), **kw}, record=False, CLAUDE_CODE_HOST_SESSION_ID="local_h1")[:len(FIRST)]
+        host = lambda b_, **kw: b_.put("Library/Application Support/Claude/claude-code-sessions/a/b/local_h1.json", {"sessionId": "local_h1", **kw})
+        SIDE = {"spawnedFrom": {"sideSession": True}}; w1 = {}
+        b = host(Box()); w1["a record with no cliSessionId yet"] = [hosted(b, "m1") for _ in range(3)] == [FIRST, "", ""]
+        b = Box(); w1["no record at the first message: at the end of its turn, once"] = [hosted(b, "m1"), hosted(host(b, cliSessionId="m1"), "m1", True), hosted(b, "m1", True), hosted(b, "m1")] == ["", FIRST, "", ""]
+        b = Box(); w1["... nor at the end of the turn: with the next message"] = [hosted(b, "m1"), hosted(b, "m1", True), hosted(host(b, cliSessionId="m1"), "m1"), hosted(b, "m1", True)] == ["", "", FIRST, ""]
+        b = host(Box(), cliSessionId="m2", priorCliSessionIds=["m1"]); w1["an id the record had before"] = hosted(b, "m1") == FIRST
+        for name, first_rec in (("no record", None), ("a record with no id", {})):
+            b = Box().mode("once"); b = b if first_rec is None else host(b)
+            own = [hosted(b, "m1")]; kid = [hosted(b, "kid"), hosted(b, "kid", True)]; host(b, cliSessionId="m1"); kid += [hosted(b, "kid"), hosted(b, "kid", True)]; own.append(hosted(b, "m1", True))
+            w1[f"a nested claude -p, {name} yet: silent, `once` is not used up"] = kid == [""] * 4 and sorted(own) == ["", FIRST] and not (b.state / "pane-notice" / "kid").exists()
+        b = host(Box().mode("once"), cliSessionId="m1"); w1["a nested claude -p in a session with a record"] = [hosted(b, "kid"), hosted(b, "kid", True), b.config.exists(), hosted(b, "m1")] == ["", "", False, FIRST]
+        b = host(Box(), **SIDE); w1["a sub session, no id yet"] = [hosted(b, "m1"), hosted(b, "m1", True)] == ["", ""] and not b.config.exists()
+        b = Box(); w1["a sub session, no record at first"] = [hosted(b, "m1"), hosted(host(b, cliSessionId="m1", **SIDE), "m1", True), hosted(b, "m1")] == ["", "", ""] and not b.config.exists()
+        b = host(Box(), cliSessionId="m1"); w1["the end of a turn nobody asked in"] = [hosted(b, "m1", prompt=autos["a background command"]), hosted(b, "m1", True), hosted(b, "m1")] == ["", "", FIRST]
+        w1["the end of a turn in the terminal"] = Box().say({"hook_event_name": "Stop", "prompt": None}, entry="cli") == ""
+        b = host(Box()); [hosted(b, "m1"), b.start("m1", "resume")]; host(b, cliSessionId="m1"); w1["resumed"] = [hosted(b, "m1"), hosted(b, "m1")] == [FIRST, ""]
+        b = host(Box(), cliSessionId="m1"); hosted(b, "m1"); b.start("m1", "resume", CLAUDE_CODE_HOST_SESSION_ID="local_h1")
+        w1["resumed, an automatic turn first"] = [hosted(b, "m1", prompt=autos["a background command"]), hosted(b, "m1", True), hosted(b, "m1"), hosted(b, "m1", True)] == ["", "", FIRST, ""]
+        check(f"W1 pane notice: a new desktop session's first message shows it, also with a record that is late or has no id yet {[k_ for k_, v_ in w1.items() if not v_] or ''}", len(w1) == 13 and all(w1.values()))
+
+        # who turned it off
+        b = Box().put("proj/.claude/settings.json", {"enabledPlugins": {"abofles-guide@m": False}}); never = [b.say()[:len(FIRST)]]
+        b.put(".claude/plugins/installed_plugins.json", rec); never.append(b.say()[:len(OFF)])
+        b = cached(Box().keys(m=False), "1.0"); never.append(b.say()[:len(OFF)]); b = cached(Box().keys(m=False), "1.0x"); never.append(b.say()[:len(FIRST)])
+        check(f"V6 pane notice: `turned off` only where the pane is installed; a false key in a shared project's settings is `not installed` for someone who never had it {never}", never == [FIRST, OFF, OFF, FIRST])
+
+        # claude --plugin-dir: only the command line of the process that runs the hooks says so
+        def flagged(*argv, pid=None):
+            """The notice in a terminal session whose claude was started with `argv`: a stand-in process with that command line."""
+            b_ = Box()
+            for d_, name in (("dev/abofles-guide", "abofles-guide"), ("my dev/pane", "abofles-guide"), ("dev/abofles", "abofles"), ("else/other", "other")):
+                b_.put(f"{d_}/.claude-plugin/plugin.json", {"name": name})
+            pr = subprocess.Popen([sys.executable, "-c", "import time; print(1, flush=True); time.sleep(30)", *[a_.replace("~H", str(b_.home)) for a_ in argv]], stdout=subprocess.PIPE)
+            try:
+                pr.stdout.readline(); return b_.say(entry="cli", CLAUDE_PID=str(pr.pid) if pid is None else pid)[:len(FIRST)]
+            finally:
+                pr.kill(); pr.wait(); pr.stdout.close()
+        dirs = {"the pane": flagged("--plugin-dir", "~H/dev/abofles-guide"), "with =": flagged("--plugin-dir=~H/dev/abofles-guide", "hi"), "a folder of plugins": flagged("--plugin-dir", "~H/dev"), "a space in it": flagged("--plugin-dir", "~H/my dev/pane", "--verbose"),
+                "relative": flagged("--plugin-dir", "../dev/abofles-guide"), "second flag": flagged("--plugin-dir", "~H/dev/abofles", "--plugin-dir", "~H/dev/abofles-guide", "two\nlines"), "a zip": flagged("--plugin-dir", "~H/x.zip"), "a url": flagged("--plugin-url", "https://x/y.zip"),
+                }
+        plain = [flagged(), flagged("--resume", "x"), flagged("--plugin-dir", "~H/dev/abofles"), flagged("--plugin-dir", "~H/else", "say hi")]
+        check(f"V7 pane notice: silent when the terminal's command line loads the pane with --plugin-dir; another plugin's folder changes nothing {dirs if any(dirs.values()) else plain}", not any(dirs.values()) and plain == [FIRST] * 4)
+        blind = [flagged(pid="99999999"), flagged(pid=""), Box().say(entry="cli", CLAUDE_PID=None)[:len(FIRST)]]
+        if os.name == "posix" and not Path("/proc/self/cmdline").exists():  # a `ps` that knows none of the options (Git Bash), and none at all
+            sh = Path(td, "ps"); sh.mkdir(); (sh / "ps").write_text("#!/bin/sh\necho 'ps: unknown option -- w' >&2\nexit 1\n"); (sh / "ps").chmod(0o755)
+            blind += [Box().say(entry="cli", PATH=v_)[:len(FIRST)] for v_ in (str(sh), str(Path(td, "nowhere")))]
+        check(f"W2 pane notice: a command line that cannot be read (Windows) is no flag: the line shows {blind}", set(blind) == {FIRST})
+
+        # which way to add it, and the wiring
+        b = Box(); gh = b.claude / "plugins" / "cache" / "sajadh92" / "abofles" / "2.0.0" / "hooks"; copy_hooks(gh); b.hooks = gh; line = b.say()
+        check("pane notice: a copy from the GitHub marketplace names its install command, not the link", line.startswith(FIRST) and "Run /plugin install abofles-guide@sajadh92 then start a new session." in line and "https://" not in line and line.endswith(STOP))
+        hj = json.loads((HOOK.parent / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        cmds = [h["command"] for g in hj["SessionStart"] for h in g["hooks"]]
+        beside = {ev_: [[h["command"] for h in g["hooks"]] for g in hj[ev_]] for ev_ in ("UserPromptSubmit", "Stop")}
+        check("pane notice: hooks.json runs it at UserPromptSubmit and at Stop, in an entry of its own after `prompt` and `receipt`, and not at SessionStart",
+              all(len(g_) == 2 and g_[0][0].endswith(f" {m_}") and g_[1] == [g_[0][0][:-len(m_)] + "notice"] for g_, m_ in zip(beside.values(), ("prompt", "receipt"))) and not any("notice" in c for c in cmds))
+        b = Box(copy_hooks(Path(td, "broken"))); part = b.hooks / HOOK_PARTS[4]; part.write_text(part.read_text() + "\ndef broken(:\n"); r = b.raw()
+        check("pane notice: with a part that does not load it prints nothing (`prompt` already says so)", r.returncode == 0 and r.stdout == "" and "the hooks do not load" in r.stderr)
+
+    market = {x["name"]: x["description"] for x in json.loads((PLUGIN.parents[1] / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))["plugins"]}
+    own = {x: json.loads((PLUGIN.parent / x / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["description"] for x in ("abofles", "abofles-guide")}
+    check("descriptions: marketplace.json says what each plugin.json says", market == own)
+    check("V12 descriptions: a receipt is promised for tasks that use agents, not for every task", "Every task that uses agents ends with a receipt of token usage in real tokens and dollars." in own["abofles"]
+          and not re.search(r"every task ends with a receipt", "".join(p_.read_text(encoding="utf-8") for p_ in (PLUGIN.parents[1] / "README.md", PLUGIN / "README.md")), re.I))
+    root = PLUGIN.parents[1]
+    where = {"README.md": (PLUGIN.parents[1] / "README.md").read_text(encoding="utf-8"), "abofles": (PLUGIN / "README.md").read_text(encoding="utf-8"), "guide": (PLUGIN.parent / "abofles-guide" / "README.md").read_text(encoding="utf-8"),
+             **{n_: (root / "site/src/pages" / n_).read_text(encoding="utf-8") for n_ in ("install.html", "pane.html", "index.html", "ar.html")}}
+    only = [(k, l[:120]) for k, v in where.items() for l in v.splitlines() if re.search(r"(?:pane|mod\b|draws|It draws)[^.]{0,220}(?:Claude )?desktop app\b", l) and "terminal" not in l and "alt=" not in l and re.search(r"needs the|on the right of the|adds a pane|puts a pane|draws the Abo Fles pane|every page of the", l)]
+    check(f"V8, V13 texts: wherever they say where the pane runs, the terminal is named beside the desktop app {only or ''}", not only)
+    words = {"abofles": ("subagents", "cost tracking", "token usage", "code review", "multi-agent", "Claude Code"), "abofles-guide": ("subagents", "cost tracking", "token usage", "Claude Code", "Companion of the Abo Fles plugin")}
+    lost = [(k, w) for k, ws in words.items() for w in ws if w not in own[k]]
+    check(f"descriptions: they hold the words people search for, and the pane's the phrase guide_row looks for {lost or ''}", not lost)
+
+
 def main():
     fails = 0
     def check(name, cond):
@@ -10002,7 +10375,7 @@ def main():
         check("launcher: no Python at all -> one clear stderr line, exit 0 (hook never breaks the session)", r.returncode == 0 and "Python 3.8+ not found" in r.stderr and r.stdout == "")
         hj = json.loads((HOOK.parent / "hooks.json").read_text(encoding="utf-8"))
         cmds = [h["command"] for ev in hj["hooks"].values() for grp in ev for h in grp["hooks"] if "run.py" in h["command"]]
-        check("launcher: every hook command runs bash scripts/py --hook hooks/run.py <mode>, no `||` (no double run)", len(cmds) == 19 and all(c.startswith('bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" --hook "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" ') and "||" not in c for c in cmds))
+        check("launcher: every hook command runs bash scripts/py --hook hooks/run.py <mode>, no `||` (no double run)", len(cmds) == 21 and all(c.startswith('bash "${CLAUDE_PLUGIN_ROOT}/scripts/py" --hook "${CLAUDE_PLUGIN_ROOT}/hooks/run.py" ') and "||" not in c for c in cmds))
         r = subprocess.run(["bash", str(PY), "--hook", str(Path(state, "missing.py"))], capture_output=True, text=True, env=base)
         check("launcher: --hook always exits 0, even when Python fails (exit 2 would block the tool call)", r.returncode == 0)
         (LPY.parent / "five.py").write_text("import sys\nsys.exit(5)\n")
@@ -10689,8 +11062,8 @@ def main():
         form_marks = ["Topic / Side cap", "Topic / Side =", "Topic / Session =", "Topic: Name", "Reviewers:", "Workflow:", "Review: <Tag>", "Close: <name>"]  # COMPLEX_FORMS order
         check("README: ... and every COMPLEX_FORMS form (one row each)", len(form_marks) == len(HG.COMPLEX_FORMS) and all(re.search(r"^\| `" + re.escape(m), sec_, re.M) for m in form_marks))
         check("README: ... with defaults from the code, the pane editor, /abofles:pane and /abofles:history", all(f"| `{k}` |" in sec_ and (v["default"] in sec_ if v["default"] else True) for k, v in HG.OVERRIDE_KEYS.items()) and "/abofles:pane" in sec_ and "/abofles:history" in sec_ and "pane" in sec_.split("| `Main session`")[0])
-        check("overrides.md: the six place forms are described and the form count matches the code (71 with Fable takeover)", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
-              and "Seventy-one forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 71)
+        check("overrides.md: the six place forms are described and the form count matches the code (72 with Pane notice)", all(f"`{w} place = " in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() for w in ("Guide", "Resume", "Agents", "Receipt", "Running", "Tasks"))
+              and "Seventy-two forms" in (HOOK.parent.parent / "skills/abofles/references/overrides.md").read_text() and len(HG.OVERRIDE_KEYS) + len(HG.COMPLEX_FORMS) == 72)
 
         # a receipt's Journal line keeps every field, and reads back
         rc_ = HG.parse_receipt("🧾 **1 Agent · 63K Tokens · $0.03**\n- `done` → the page\n- `why` → asked\n- `workflow` → Read ✓ · Work ✓\n- `check` → 181 pass\n- `open` → none\n- `next` → run /compact")
@@ -11459,6 +11832,7 @@ def main():
         now_property_tests(check)
         main_spend_tests(check)
         permission_tests(check)
+        pane_notice_tests(check)
 
     print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
     sys.exit(1 if fails else 0)

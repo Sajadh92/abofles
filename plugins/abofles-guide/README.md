@@ -2,7 +2,9 @@
 
 **See what your agents are doing, what they cost, and what to do next, beside your chat.**
 
-The companion of the [Abo Fles](https://abofles.com) plugin (`abofles`), which picks the model and effort for every subagent. This one shows it all in a pane in the Claude desktop app. It needs `abofles`: without it most of the pane has nothing to show.
+The companion of the [Abo Fles](https://abofles.com) plugin (`abofles`), which picks the model and effort for every subagent. This one shows it all in a pane. It needs `abofles`: without it most of the pane has nothing to show.
+
+It runs in the Claude desktop app's Code tab and in the terminal, not in Cowork or claude.ai chat. To add it, open [Abo Fles Pane](https://claude.com/marketplace/plugins/abo-fles-pane) on Claude Marketplace, add it to your Claude account and start a new session. With a GitHub install of `abofles`, run `/plugin install abofles-guide@sajadh92` instead.
 
 ![The pane's Home page: the next thing to do, the context meter, the task list and the agents' saving. A real session on version 2.13.0.](images/pane-home.webp)
 
@@ -182,7 +184,7 @@ draft is kept). It edits the simple keys of the `## abofles overrides` block (th
   over the user file when both set a key.
 - The keys in folding groups: **Session** (Main session, Sub session, Session cap, Context marks, Context stop, Context warn, Break, Resume context, Pace, Continue after compact, Side question hint, Clear hint, Clear hint at), **Agents** (Agents, Weekly share,
   Matrix, Fable by request, Fable workflow, Fable takeover, Parallel, Sub sessions, Session routing, Budget raise, Loop guard, Git guard, Poll guard, Prompt checkup, Agent budgets, Questions, Review gate, Review memory, Rewind hint, Plan mode hint, Batch hint, Ultra review hint), **Memo** (Judge notes, Memo agent, Memo agent every, Memo on compact, Archive items, Recheck after, Archive sessions, Other items, Memo repair), **Output** (Receipt, Guide, Resume, Language), **Where it shows**
-  (Guide place, Resume place, Agents place, Running place, Tasks place, Tasks nudge, Update check, Tasks hide, Receipt place, Close place), **Close** (Close check, Close git, Close agent,
+  (Guide place, Resume place, Agents place, Running place, Tasks place, Tasks nudge, Update check, Pane notice, Tasks hide, Receipt place, Close place), **Close** (Close check, Close git, Close agent,
   Close PR check); a key the table adds later goes to **More**. `Close: <name> = <rule>` lines go in **Other overrides**. Each group's summary says
   `default`, how many keys a file sets, or how many are edited.
 - The groups and their settings have a line between them. Each key reads one thing per line: its name (`· edited` beside it
@@ -218,5 +220,5 @@ Commands the pane runs (Undo, Save) come from the state file and run only in the
 anything else is dropped. They need `bash` on PATH (Git Bash on Windows), as the abofles hooks do.
 
 Install: add [Abo Fles Pane](https://claude.com/marketplace/plugins/abo-fles-pane) and [Abo Fles](https://claude.com/marketplace/plugins/abo-fles) from Claude Marketplace, or `/plugin install abofles-guide@sajadh92` (after `/plugin marketplace add <this repo>`), or
-`claude --plugin-dir plugins/abofles-guide`. Validate: `claude plugin validate plugins/abofles-guide`.
+`claude --plugin-dir plugins/abofles-guide` (on Windows, abofles cannot see a pane loaded that way: set `- Pane notice = off`). Validate: `claude plugin validate plugins/abofles-guide`.
 Turn the line off everywhere with `- Guide = off` in the project's `## abofles overrides`.

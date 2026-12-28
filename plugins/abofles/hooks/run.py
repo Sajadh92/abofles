@@ -8,7 +8,7 @@ import sys
 
 sys.dont_write_bytecode = False  # the hook environment sets PYTHONDONTWRITEBYTECODE=1; the cache is the point of this file
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-SHOWN = ("start", "prompt", "receipt")  # SessionStart, UserPromptSubmit, Stop: never one line per tool call
+SHOWN = ("start", "prompt", "receipt")  # SessionStart, UserPromptSubmit, Stop: never one line per tool call, nor two for one message (`notice` runs beside `prompt` and `receipt` and stays silent)
 
 
 def not_loaded(err):

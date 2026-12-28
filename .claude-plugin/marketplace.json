@@ -9,14 +9,14 @@
     {
       "name": "abofles",
       "source": "./plugins/abofles",
-      "description": "Picks the right Claude model and effort for every subagent, so cheap jobs stop running on expensive settings. Haiku reads, Sonnet checks, Opus builds, and each task ends with a receipt in real tokens and dollars. Includes specialist reviewers, a question judge, a git guard and a work memo.",
-      "version": "2.21.5"
+      "description": "Model routing and cost tracking for Claude Code subagents. Each agent gets the right model and effort, so cheap jobs stop using expensive settings. Haiku reads, Sonnet checks, Opus builds. Every task that uses agents ends with a receipt of token usage in real tokens and dollars. It shows what you spend and what you save. With an agent budget, a multi-agent workflow and specialist reviewers for code review. Also a question judge, a git guard and a work memo. The companion Abo Fles Pane shows it all beside your chat.",
+      "version": "2.22.0"
     },
     {
       "name": "abofles-guide",
       "source": "./plugins/abofles-guide",
-      "description": "A pane beside your chat for Abo Fles: what to do next, what is running, where you left off, what every agent cost, your part of the weekly limit, and an editor for every setting. Companion of the Abo Fles plugin, which it needs.",
-      "version": "0.23.8"
+      "description": "A live dashboard for Claude Code subagents, beside your chat. See what is running, what to do next and where you left off. It adds cost tracking per agent and model: token usage, spend and what you save. Also your share of the weekly usage limit, the context meter and the task list. With an editor for every setting. Companion of the Abo Fles plugin, which it needs.",
+      "version": "0.23.9"
     }
   ]
 }

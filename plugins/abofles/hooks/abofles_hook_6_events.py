@@ -2230,6 +2230,8 @@ def main():
             guard(data)
         elif mode == "start":
             start(data)
+        elif mode == "notice":
+            notice(data)
         elif mode == "receipt":
             receipt(data)
         elif mode == "prompt":

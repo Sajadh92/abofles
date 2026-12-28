@@ -12,12 +12,13 @@
 <section><div class="wrap narrow prose">
   <h2>Who we are</h2>
   <p>Abo Fles and abofles.com are made and run by Jamkhana LLC, a company registered in the United States (<a href="https://jamkhana.com" rel="noopener">jamkhana.com</a>). This policy covers the abofles and abofles-guide plugins and this website.</p>
-  <p>This policy covers the two Claude Code plugins <code>abofles</code> and <code>abofles-guide</code>, and this website. Last updated 22 December 2026.</p>
+  <p>This policy covers the two Claude Code plugins <code>abofles</code> and <code>abofles-guide</code>, and this website. Last updated 28 December 2026.</p>
 
   <h2>What stays on your machine</h2>
   <ul>
     <li><code>~/.abofles/</code>: the ledger of agents per session (model, effort, tokens, cost), hook state, compact summaries and your user-wide settings.</li>
     <li><code>~/.abofles/week/cache.json</code>: the numbers behind the pane's weekly share. The plugin's <code>week.py</code> reads the Claude transcripts on this machine for their token counts and keeps each transcript's path and, per message, its id, model and cost, never its text. Nothing leaves the machine. Turn it off with <code>- Weekly share = off</code>.</li>
+    <li>To know whether the pane is there, <code>abofles</code> reads Claude Code's settings files, its plugin folders and install list, the folders and list of the plugins you added to your Claude account, and the desktop app's record of the session. In a terminal session where no pane is on, one <code>ps</code> reads the command line of that Claude Code process, to see a pane loaded with <code>--plugin-dir</code>. None of this is kept or sent. It keeps one or two small files per session in <code>~/.abofles/state/pane-notice/</code>, so the line about a missing pane comes once.</li>
     <li><code>.claude/abofles-memo.md</code> and <code>.claude/abofles-memo.d/</code> in each project: the work memo. The plugin adds them to <code>.git/info/exclude</code>, so git does not commit them.</li>
     <li>The <code>## abofles overrides</code> block in a project's <code>CLAUDE.md</code>, or in your own when you pick all projects, written only when you save it from the pane.</li>
   </ul>

@@ -1202,7 +1202,7 @@ def newest_transcript():
     except Exception:
         pass
     try:
-        files = [p for p in (Path.home() / ".claude" / "projects").glob("*/*.jsonl")]
+        files = [p for p in (claude_config() / "projects").glob("*/*.jsonl")]
         return max(files, key=lambda p: p.stat().st_mtime) if files else None
     except Exception:
         return None

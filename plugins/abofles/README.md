@@ -1,5 +1,7 @@
 # abofles — ابو فليس
 
+A Claude Code plugin for model routing and cost tracking: it picks the model and effort of every subagent and shows what each one cost.
+
 **Your Claude Code agents spend like it's a wedding. Abo Fles holds the wallet.**
 
 In Iraqi slang, Abo Fles is the stingy guy who counts every fils. This plugin counts every token.
@@ -13,13 +15,17 @@ A subagent normally inherits your main session's model and effort, so a simple f
 ## What you get
 
 - **The right model for each job.** Haiku reads, Sonnet checks, Opus builds. 1,300+ topics in 31 domains, each with a risk tier, for developers, designers and marketers.
-- **A receipt after every task.** Real tokens, real dollars, and what you saved, or overspent, against running it all on your main model.
+- **A receipt after every task that uses agents.** Real tokens, real dollars, and what you saved, or overspent, against running it all on your main model.
 - **A limit on agents.** It asks once how many a task may start, then holds to it.
 - **Fewer questions to you.** A Judge agent tries to answer from your code first. You are asked only when it is really your call.
 - **13 specialist reviewers.** Security, finance, database, performance, UI/UX, marketing and more look at risky changes after the tests pass.
 - **A work memo.** After `/compact` or a break it knows what was done, what is left and what waits on you.
 - **A git guard.** A force push, a hard reset or another risky git command gets a warning, or a block if you choose.
 - **Your rules.** Every behaviour has a one-line setting, per project or for all of them.
+
+## The pane
+
+Most of Abo Fles shows in its pane, a second plugin beside your chat: the next step, running agents, tasks, spend, usage, context and an editor for every setting. Add [Abo Fles Pane](https://claude.com/marketplace/plugins/abo-fles-pane) from Claude Marketplace, then start a new session. It runs in the Claude desktop app's Code tab and in the terminal.
 
 ## Start
 
@@ -85,7 +91,7 @@ Requires Claude Code 2.1.354 or later for Sonnet 5.6 and Opus 5.6 (an older one 
 .claude-plugin/plugin.json   manifest
 skills/abofles/              SKILL.md (short routing rules) + references/*.md (loaded on demand)
 agents/                      25 agents with fixed reply formats: 7 sides (Read, Analyse, Plan, Work, Verify, Judge, Explain) + the Git and Scrum agents (Git cell) + the Memo agent (background, memo upkeep) + the Close agent (read-only, the close check) + the Approve agent (Fable workflow, final PASS/FAIL) + 13 specialist reviewers (Security, Finance, Compliance, Tester, QA, UIUX, Clean, DBA, Ops, Perf, Data, Design, Marketing)
-hooks/                       hooks.json + run.py (the launcher) + abofles_hook.py (a small loader that runs abofles_hook_1_core.py … abofles_hook_6_events.py, in order, as one module; pre = enforce model/effort + agent budget, post = log + check, stop = background fill-in, guard = direct-read streak, start = session marker + resume block (+ `Memo repair = auto`), prompt = effort note + break resume + the memo-agent line, receipt = receipt enforcement + memo journal + context watch at turn end, decision = question log + gate answer, qgate = question gate, sendmsg = re-ask unlock, edit = where edits land → the memo follows the session's repository)
+hooks/                       hooks.json + run.py (the launcher) + abofles_hook.py (a small loader that runs abofles_hook_1_core.py … abofles_hook_6_events.py, in order, as one module; pre = enforce model/effort + agent budget, post = log + check, stop = background fill-in, guard = direct-read streak, notice = the line while the pane is not installed, start = session marker + resume block (+ `Memo repair = auto`), prompt = effort note + break resume + the memo-agent line, receipt = receipt enforcement + memo journal + context watch at turn end, decision = question log + gate answer, qgate = question gate, sendmsg = re-ask unlock, edit = where edits land → the memo follows the session's repository)
 output-styles/               receipt.md — Receipt style, optional
 commands/                    bill.md, route.md, init.md, status.md, memo.md, resume.md, agents.md, guide.md, pane.md, history.md, close.md
 scripts/                     topics_data.py (31 domains, 1,300+ topics, suggestions) + gen_matrix.py (tiers, caps, reviewers, workflows → topics.md, topic-index.md, matrix.md, workflow.md, hooks/workflow.json + its topic chunks workflow-topics-N.json), topic.py (the lookup), bill.py, week.py (the week's spend), status.py, memo.py, agents.py, guide.py, overrides.py (the pane's override writer)
@@ -103,6 +109,8 @@ Abo Fles has no server and sends no telemetry. Everything it keeps stays on your
 
 - `~/.abofles/` — the ledger of agents per session, hook state, compact summaries and `config.json`.
 - `~/.abofles/week/cache.json` — the numbers behind the weekly share. `week.py` reads the Claude transcripts on this machine for their token counts and keeps each transcript's path and, per message, its id, model and cost, never its text. Nothing leaves the machine. `Weekly share = off` stops it.
+- `~/.abofles/state/pane-notice/` — one or two small files per session, so the line about a missing pane comes once.
+- What it only reads, to know whether the pane is there: Claude Code's settings files, its plugin folders and install list, the folders and list of the plugins you added to your Claude account, and the desktop app's record of the session. In a terminal session where no pane is on, one `ps` reads the command line of that Claude Code process, to see a pane loaded with `--plugin-dir`. Nothing of this is kept or sent. `Pane notice = off` stops the `ps`; the rest also decides whether the cards go to the pane or the chat.
 - `.claude/abofles-memo.md` and `.claude/abofles-memo.d/` in each project — the work memo, added to `.git/info/exclude` so it is never committed.
 
 On Windows, `~` means `%USERPROFILE%` (e.g. `C:\Users\you\.abofles`).
@@ -143,7 +151,9 @@ claude plugin install abofles@sajadh92
 claude plugin install abofles-guide@sajadh92
 ```
 
-`abofles-guide` is the mod that draws the Abo Fles pane and the 🧭 band in the desktop app ([its README](../abofles-guide/README.md)). It is optional: without it nothing is drawn and every card falls back to text in the chat — the 🧭 guide line in each receipt and resume block, the resume block (`/abofles:resume`), the agent history (`/abofles:history`), the receipt, and the close check's stored verdict (`/abofles:close`).
+`abofles-guide` is the mod that draws the Abo Fles pane and the 🧭 band in the desktop app's Code tab and in the terminal ([its README](../abofles-guide/README.md)). It is optional: without it nothing is drawn and every card falls back to text in the chat — the 🧭 guide line in each receipt and resume block, the resume block (`/abofles:resume`), the agent history (`/abofles:history`), the receipt, and the close check's stored verdict (`/abofles:close`).
+
+While the pane is not installed, abofles shows one line with your first message of a new or resumed session (in a new desktop session it can come when that first reply ends) that says so and how to add it. It is a hook message for you: Claude does not see it. If you turned the pane off yourself, it says so once. It shows only in the desktop app's Code tab and in the terminal, once per session, never in a sub session, after `/clear` or a compact, or when it cannot tell whether the pane is on. `- Pane notice = off` under `## abofles overrides` in `~/.claude/CLAUDE.md` (in your `CLAUDE_CONFIG_DIR` folder if you set one; the line names the file) stops it; `daily`, `weekly` and `once` make it rarer.
 
 Then add one line to `~/.claude/CLAUDE.md` so every session routes before it starts agents:
 
@@ -266,6 +276,7 @@ Every form the block reads, project `CLAUDE.md` first, then `~/.claude/CLAUDE.md
 | `Tasks place` | pane, off | pane | Home's Tasks card: the session's task list (`update_plan`, `wrap_up`, `TodoWrite`, `TaskCreate` / `TaskUpdate` of the main session), kept after the turn ends with its state (Working, Waiting on N jobs, Paused, Done). `off`: none. |
 | `Tasks nudge` | N, off | 12 | Keeps the task list moving: while a step is open, a new message gets a note to add any new ask as its own step, and N tool calls with no list update get a note to tick it. `off`: no notes. |
 | `Update check` | on, off | on | Home's version line: `on` asks GitHub's public releases list for the newest version every 6 hours and offers `Update`; `off` makes no network call. Either way Home shows the version this session runs and a `Reload` button when a newer installed version waits. A copy added to your Claude account never asks GitHub: the app updates it by itself. |
+| `Pane notice` | always, daily, weekly, once, off | always | The line with your first message of a session (or when its reply ends) while the pane (`abofles-guide`) is not installed: in every new or resumed session, at most once a day or a week, one time only, or never. A pane you turned off yourself is named once, whatever the mode; `off` stops that too. |
 | `Tasks hide` | manual, auto, next | manual | When a finished task list, or one the turn's wrap-up closed, leaves Home: `manual` — its `Hide` button; `auto` — when the turn that finished it ends; `next` — when your next message starts a turn. With `auto` and `next`, a list that closed before a restart stays hidden. A list still in work never hides, and the steps a closed one left open stay in the memo's Left; a new list always shows. |
 | `Receipt place` | pane, output | pane | Where the task-end receipt goes: recorded by one command (`memo.py receipt`) and shown in the pane (Resume › Last receipts) and the memo, or printed in the chat. Without the mod: output. |
 | `Judge notes` | critical, sensitive, off | critical | Which Judge answers also go to Needs you: critical = 🔴 only, sensitive = 🟠 too, off = none. Every answer stays in the Decisions. |

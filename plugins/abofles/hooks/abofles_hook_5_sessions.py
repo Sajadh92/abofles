@@ -964,10 +964,10 @@ STATE_KEEP_DAYS = 60
 
 
 def prune_state(max_age=STATE_KEEP_DAYS * 86400):
-    """Delete session state and ledger files not touched for 60 days: `other_projects` reads every state file on each Stop,
+    """Delete session state, ledger and pane-notice mark files not touched for 60 days: `other_projects` reads every state file on each Stop,
     and `/abofles:bill` needs only recent ledgers. The registry (`memo-index.json`) and the memos themselves are kept."""
     now = time.time()
-    for d, pat in ((STATE_DIR, "*.json"), (LEDGER_DIR, "*.jsonl")):
+    for d, pat in ((STATE_DIR, "*.json"), (LEDGER_DIR, "*.jsonl"), (STATE_DIR / "pane-notice", "*")):
         try:
             for f in d.glob(pat):
                 if f.name == "memo-index.json":
@@ -1024,10 +1024,10 @@ def stale_install_note(root=None):
     session keeps loading the version it started with); else None. Silent on any error and from the dev repo."""
     try:
         root = Path(root).resolve() if root else Path(__file__).resolve().parents[1]
-        cache = (Path.home() / ".claude" / "plugins" / "cache").resolve()
+        cache = (claude_config() / "plugins" / "cache").resolve()
         if cache not in root.parents:
             return None
-        data = json.loads((Path.home() / ".claude" / "plugins" / "installed_plugins.json").read_text())
+        data = json.loads((claude_config() / "plugins" / "installed_plugins.json").read_text())
         plugins = data.get("plugins") if isinstance(data.get("plugins"), dict) else data
         entries = [e for k, v in plugins.items() if str(k).startswith("abofles@") and isinstance(v, list) for e in v if isinstance(e, dict) and e.get("installPath")]
         if not entries or any(Path(e["installPath"]).expanduser().resolve() == root for e in entries):
@@ -1064,6 +1064,7 @@ def start(data):
     sid = data.get("session_id", "")
     src = data.get("source") or "startup"
     if sid:
+        notice_start(sid, src)
         session_restore(project_root(data, load_state(sid)), sid)  # a session back from the archive reads and writes its own file again
     with state_lock(sid):
         st = load_state(sid)
@@ -1147,6 +1148,151 @@ def start(data):
         print(f"{PANE_CONTEXT_NOTE}\n\n{block}")  # the pane shows it: Claude gets it as context and prints nothing
     elif block:
         print(resume_note(block, {"compact": "context was just compacted", "resume": "session resumed", "clear": "context cleared"}.get(src, "new session, memo found")))
+
+
+PANE_URL = "https://claude.com/marketplace/plugins/abo-fles-pane"
+NOTICE_EVERY = {"daily": 86400, "weekly": 7 * 86400}  # seconds between two notices; `always` = each new or resumed session, `once` = one time
+
+
+def pane_notice_due(mode, state, rec, now):
+    """Is the notice due for this pane_state, with `rec` ({at, off_at}: when each line was last shown on this machine)? A pane that is not installed
+    follows `Pane notice`; one the user turned off is named once, whatever the mode; `off` silences both."""
+    rec = rec if isinstance(rec, dict) else {}
+    if mode == "off" or state not in ("missing", "off"):
+        return False
+    if state == "off":
+        return not rec.get("off_at")
+    at = rec.get("at") if isinstance(rec.get("at"), (int, float)) else 0
+    if mode in NOTICE_EVERY:
+        return not at or not 0 <= now - at < NOTICE_EVERY[mode]  # a time in the future (the clock was set back) never silences it
+    return mode != "once" or not at
+
+
+def pane_line(state):
+    """The notice's one line for pane_state `missing` or `off`. A copy from the GitHub marketplace names the install command: both plugins then come from one place."""
+    try:
+        md = "~/" + USER_CLAUDE_MD.relative_to(Path.home()).as_posix()
+    except ValueError:
+        md = str(USER_CLAUDE_MD)  # a CLAUDE_CONFIG_DIR elsewhere
+    stop = f"Stop this line: `- Pane notice = off` under `## abofles overrides` in {md}."
+    if state == "off":
+        return f"Abo Fles: the pane (Abo Fles Pane) is installed but turned off. Turn it on in your plugin list, then start a new session. {stop}"
+    github = "plugins/cache/sajadh92/" in PLUGIN_ROOT.as_posix() + "/"
+    add = "Run /plugin install abofles-guide@sajadh92 then start a new session." if github else f"Add Abo Fles Pane: {PANE_URL} then start a new session."
+    return ("Abo Fles: most of it shows in its pane, and the pane is not installed. It shows the next step, running agents, tasks, spend, usage, context "
+            f"and settings beside the chat. {add} {stop}")
+
+
+HOOK_BEGAN = time.time()  # when this hook process loaded, before it did any work
+
+
+def notice_mark(sid):
+    """The file that says this session had its one look at the pane, and when ("<time> <session>"). A file of its own, not a field of the state: `prompt` writes that in the
+    same event. prune_state deletes old ones."""
+    return STATE_DIR / "pane-notice" / state_path(sid).stem
+
+
+def notice_settle(sid):
+    """Set the session's mark; True only for the one caller that set it. False when it was there or cannot be written: a notice that cannot be
+    remembered is not shown, or it would come with every message."""
+    try:
+        notice_mark(sid).parent.mkdir(parents=True, exist_ok=True)
+        with open(notice_mark(sid), "x") as h:
+            h.write(f"{time.time()} {sid}")
+        return True
+    except OSError:
+        return False
+
+
+def notice_start(sid, src):
+    """At SessionStart: a resumed session (it keeps its id) may show the notice once more, as a new one; after a /clear (a new id) or a compact it is
+    settled. A mark set after this hook began is the first message's own, sent while the start was still running: it stays."""
+    if src in ("clear", "compact"):
+        notice_settle(sid)
+        return
+    host = notice_host()
+    for f in (notice_mark(sid), *([notice_mark(host)] if notice_asked(host, sid) else ())):  # the app's place too: the end of an automatic turn is not the user's
+        try:
+            t = f.read_text().partition(" ")[0]  # the time written in it: a disk's own may count whole seconds; empty: it is being written now
+            if t and float(t) < HOOK_BEGAN:
+                f.unlink()
+        except (OSError, ValueError):
+            pass
+
+
+def notice_host():
+    """The desktop app's own id of the session it started (`local_…`, its record's file name), "" without one (the terminal, an older app)."""
+    return os.environ.get("CLAUDE_CODE_HOST_SESSION_ID") or "" if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-desktop" else ""
+
+
+def notice_asked(host, sid, claim=False):
+    """Is `sid` the session whose user message asked first under the app's session `host`? With `claim` it takes the place when nobody has. A `claude` that the
+    session's shell started inherits the variable, and comes later. The place is a file beside the marks."""
+    if not host:
+        return False
+    f = notice_mark(host)
+    try:
+        if claim and not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with open(f, "x") as h:
+                h.write(f"{time.time()} {sid}")
+        return f.read_text().partition(" ")[2] == sid
+    except OSError:
+        return False
+
+
+def notice_app(sid):
+    """The desktop app's record of this session, or None while nobody can tell: the app writes a new session's file up to seconds after its first message, and
+    its cliSessionId once Claude Code named one. None too for a `claude` that a desktop session's shell started: the record names another id, or none yet and
+    this one did not ask first."""
+    host = notice_host()
+    if not host:
+        return app_session_record(sid)
+    first, rec = notice_asked(host, sid, claim=True), app_record_of(host) or {}
+    mine = sid in (rec["cliSessionId"], *(rec.get("priorCliSessionIds") or [])) if rec.get("cliSessionId") else first
+    return rec if rec and mine else None
+
+
+def pane_notice(data):
+    """The line to show the user with this message, or None. Only the first message the user sends in a new or resumed session is looked at, whatever
+    comes of it; the later ones end at the session's mark. An automatic turn before it (prompt_kind) does not count. Silent in a subagent and a sub
+    session (nobody reads them) and where the pane cannot show (notice_surface). In the desktop app the app's own record of the session says which it is
+    (notice_app); while there is none, the end of the turn (Stop) and the next message ask again. A shown line is recorded in config.json (`pane_notice`)."""
+    sid = data.get("session_id", "")
+    if not sid or in_subagent(data) or not notice_surface() or os.path.exists(notice_mark(sid)):
+        return None
+    st, ptxt = load_state(sid), prompt_body(data.get("prompt"))
+    if data.get("hook_event_name") == "Stop":
+        if not notice_asked(notice_host(), sid):  # no message of the user's waits for an answer
+            return None
+    elif prompt_kind(ptxt, handback_awaited(st, sid)) != "user":
+        return None
+    app = notice_app(sid) if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-desktop" else {}
+    if app is None or not notice_settle(sid):
+        return None
+    parent = app.get("spawnedFrom")
+    if parse_session_header(ptxt) or st.get("sub_route") or st.get("session_role") == "sub" or isinstance(parent, dict) and parent.get("sideSession"):
+        return None
+    root, now = project_root(data, st), int(time.time())
+    mode = select_override(root, "Pane notice")
+    state = "unknown" if mode == "off" else pane_state(root)
+    if state not in ("missing", "off"):
+        return None
+    with state_lock("pane-notice"):  # sessions side by side: one of them shows a line that is due once
+        cfg = json_object(CONFIG_PATH)  # None: there and not readable, so not replaced either (it holds other settings)
+        rec = cfg["pane_notice"] if cfg and isinstance(cfg.get("pane_notice"), dict) else {}
+        if not pane_notice_due(mode, state, rec, now):
+            return None
+        kept = cfg is not None and config_write({**cfg, "pane_notice": {**rec, "off_at" if state == "off" else "at": now}})
+    return pane_line(state) if kept or (mode, state) == ("always", "missing") else None  # a line due once, or once a day, that nobody remembers would come in every session
+
+
+def notice(data):
+    """UserPromptSubmit, beside `prompt`, and Stop, beside `receipt` (for a first message the app had no record for yet): the desktop app draws a hook
+    `systemMessage` there and not at SessionStart. It is for the user alone: Claude never sees it and is never asked to pass it on."""
+    line = pane_notice(data)
+    if line:
+        print(json.dumps({"systemMessage": line}))
 
 
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")

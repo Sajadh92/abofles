@@ -5,15 +5,15 @@
         prints the pane's overrides payload: {files, keys: [{key, kind, options, value, source, default}], raw: [{line, source, path}]}
     overrides.py set --scope project|user [--session S] [--cwd D]      stdin: {"set": {"Key": "value" | ""}, "raw": ["Topic: X = T3", …],
                                                                                "close": {"<name>": "<rule>" | ""}}
-        edits the block in place (a new key is appended, "" removes the key, in every project file for project scope; a trailing `# comment`
+        edits the block in place (a new key is appended, "" removes the key, in every file of the scope; a trailing `# comment`
         on the key's line stays), `raw` replaces the
         block's lines that are no simple key (the complex forms; a typo or note left out of it is removed), `close` edits the
         `- Close: <name> = <rule>` lines by name (the name's case and spacing ignored): a new name is appended, a known one gets the new rule in
-        place (project scope: in the project file where it lives, a copy in the other one removed), "" removes it (in every project file for project scope); everything outside the block and the simple keys not in `set` stay
+        place (in the scope's file where it lives, a copy in the other one removed), "" removes it (in every file of the scope); everything outside the block and the simple keys not in `set` stay
         byte for byte. Prints the new `get` JSON.
 
 Project scope = the project's CLAUDE.md or .claude/CLAUDE.md, whichever already holds the block (else CLAUDE.md); user scope =
-~/.claude/CLAUDE.md. Bad input: one line on stderr, exit 2. Acts on the session you type in (see agents.py).
+~/.claude/CLAUDE.md (with a CLAUDE_CONFIG_DIR the CLAUDE.md in it, and what ~/.claude/CLAUDE.md still sets). Bad input: one line on stderr, exit 2. Acts on the session you type in (see agents.py).
 """
 import json
 import os
@@ -320,8 +320,8 @@ def payload(root, sid):
 
 
 def close_home(close, path, files):
-    """{file: {name: rule | ""}}: each `close` edit in the project file where the rule lives — the target `path` when it holds the name (or
-    no file does: a new rule is appended there), else the first project file that holds it — and "" (drop) in every other project file that
+    """{file: {name: rule | ""}}: each `close` edit in the scope's file where the rule lives — the target `path` when it holds the name (or
+    no file does: a new rule is appended there), else the first of `files` that holds it — and "" (drop) in every other one that
     holds the name, so an edit never leaves a second copy with the old rule. A removal ("") goes to every file."""
     if not close:
         return {path: {}}
@@ -339,9 +339,9 @@ def close_home(close, path, files):
     return out
 
 
-def project_files(root):
-    """The project files override_blocks reads, in its order: a reset must reach the key in each, or the next one still sets it."""
-    return [Path(path) for src, path, _ in H.override_blocks(root) if src == "project"]
+def scope_files(root, scope):
+    """The files of `scope` that override_blocks reads, in its order: a reset must reach the key in each, or the next one still sets it."""
+    return [Path(path) for src, path, _ in H.override_blocks(root) if src == scope]
 
 
 def read_text(path):
@@ -373,19 +373,18 @@ def main():
         if raw is not None:  # a line that is no complex form must already be in the block (an unknown key the pane lists): it stays where it is
             lines = old.splitlines()
             mine = [bullet(lines[i]) for i in H.override_indexes(lines) if bullet(lines[i]) is not None and H.simple_key(bullet(lines[i])) is None]
-            elsewhere = [l for l, s, f in raw_lines(root) if s == scope and Path(f) != path]  # the other project file's lines: an older pane sends them too
+            elsewhere = [l for l, s, f in raw_lines(root) if s == scope and Path(f) != path]  # the scope's other file's lines: an older pane sends them too
             raw = [c for c in raw if any(same(c, m) for m in mine) or not any(same(c, e) for e in elsewhere)]
             for c in raw:
                 if len(c) > MAX_VALUE:
                     raise Bad(f"'{c[:40]}…' is longer than {MAX_VALUE} characters")
                 if not is_complex(c) and not any(same(c, m) for m in mine):
                     raise Bad(f"'{c[:40]}' is not an override form")
-        writes = [(path, sets, raw, close)]
-        if scope == "project":  # a reset takes the key out of every project file the hooks read; so does a removed Close rule (every file's rules count)
-            resets = {k: "" for k, v in sets.items() if v == ""}
-            homes = close_home(close, path, project_files(root))  # a rule edit lands in the file where it lives
-            writes = [(path, sets, raw, homes[path])]
-            writes += [(f, resets, None, homes.get(f) or {}) for f in project_files(root) if f != path and (resets or homes.get(f))]
+        resets = {k: "" for k, v in sets.items() if v == ""}  # a reset takes the key out of every file of the scope the hooks read; so does a removed Close rule (every file's rules count)
+        files = scope_files(root, scope)
+        homes = close_home(close, path, files)  # a rule edit lands in the file where it lives
+        writes = [(path, sets, raw, homes[path])]
+        writes += [(f, resets, None, homes.get(f) or {}) for f in files if f != path and (resets or homes.get(f))]
         edits = []  # every file read and edited before the first write: a file that cannot be read stops the save before anything is written
         for f, sets_f, raw_f, close_f in writes:
             b, t = (old_b, old) if f == path else read_text(f)

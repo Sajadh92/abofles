@@ -2,7 +2,7 @@
 
 **Your Claude Code agents spend like it's a wedding. Abo Fles holds the wallet.**
 
-A free plugin for Claude Code that picks the model and effort for every subagent: Haiku reads, Sonnet checks, Opus builds. Every task ends with a receipt in real tokens and dollars. Before a question reaches you, a Judge agent tries to answer it from the repo. After Verify passes, 13 specialist reviewers check the work. It covers 1,317 topics in 31 domains, for developers, designers and marketers.
+A free plugin for Claude Code that picks the model and effort for every subagent: Haiku reads, Sonnet checks, Opus builds. Every task that uses agents ends with a receipt in real tokens and dollars. Before a question reaches you, a Judge agent tries to answer it from the repo. After Verify passes, 13 specialist reviewers check the work. It covers 1,317 topics in 31 domains, for developers, designers and marketers.
 
 **Get it on [Claude Marketplace](https://claude.com/marketplace/plugins/abo-fles)** · Website: [abofles.com](https://abofles.com) · [Install](https://abofles.com/install/) · [The pane](https://abofles.com/pane/) · [Changelog](https://abofles.com/changelog/) · Instagram [@abofles](https://www.instagram.com/abofles/)
 
@@ -17,7 +17,7 @@ Today the plugin runs on **Haiku 5.5, Sonnet 5.6, Opus 5.6 and Fable 5.2**, and 
 | Plugin | What it does |
 |---|---|
 | [abofles](plugins/abofles) | Routes each subagent to the right model and effort, caps agents per task, judges questions before they reach you, runs specialist reviewers, prints receipts, keeps a work memo. |
-| [abofles-guide](plugins/abofles-guide) | Companion mod: the **Abo Fles pane** on the right of the Claude desktop app (Home, Running, Guide, Resume, Decisions, Agents, and an Overrides editor that saves the `## abofles overrides` block), and the `🧭 next` guide band above the prompt box. `/abofles-pane` opens or closes the pane. |
+| [abofles-guide](plugins/abofles-guide) | Companion mod: the **Abo Fles pane** beside your chat, in the Claude desktop app's Code tab and in the terminal (Home, Running, Guide, Resume, Decisions, Agents, and an Overrides editor that saves the `## abofles overrides` block), and the `🧭 next` guide band above the prompt box. `/abofles-pane` opens or closes the pane. |
 
 ## Install
 
@@ -33,7 +33,7 @@ Today the plugin runs on **Haiku 5.5, Sonnet 5.6, Opus 5.6 and Fable 5.2**, and 
 
 Then add to `~/.claude/CLAUDE.md`: `- Use the abofles skill once per session, before the first coding, design or marketing task or subagent (never re-invoke it per task: it stays in context), and tier every task with it.`
 
-Requirements: Python 3.8+, and Claude Code 2.1.354 or later for Sonnet 5.6 and Opus 5.6 (an older one still runs 5.5; run `claude update`). The pane needs the Claude desktop app.
+Requirements: Python 3.8+, and Claude Code 2.1.354 or later for Sonnet 5.6 and Opus 5.6 (an older one still runs 5.5; run `claude update`). The pane runs in the Claude desktop app's Code tab and in the terminal.
 
 ## Updates
 

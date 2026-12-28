@@ -475,7 +475,7 @@ Or from GitHub, in Claude Code (needed when you sign in with an API key):
 ## Key facts
 - Routing: each task maps to a topic with a risk tier T1 Minor, T2 Normal, T3 Sensitive, T4 Critical. Each tier × side (Read, Analyse, Plan, Work, Verify) cell sets model, effort and a reply cap. Default matrix "quality": Opus writes, plans and analyses at every tier; Haiku and Sonnet read and verify.
 - Hooks enforce it: an agent without model and effort is refused; Fable only on Analyse and Plan, or on any side when the user asks for it by name.
-- Receipt at the end of a task: agents, real tokens, real dollars and the saving versus the main session's model.
+- Receipt at the end of a task that uses agents: agents, real tokens, real dollars and the saving versus the main session's model.
 - Question gate: a Judge agent tries to answer a question from the repo before the user is asked.
 - Specialist reviewers after Verify: Security, Finance, Compliance, Tester, QA, UIUX, Clean, DBA, Ops, Perf, Data, Design, Marketing.
 - Git guard and a Git agent, a work memo with resume, context watch, Prompt checkup, sub-session routing, a Scrum agent for Jira/Linear/ClickUp and more.

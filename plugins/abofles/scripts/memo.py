@@ -728,11 +728,11 @@ def memory_listed(idx):
 
 
 def memory_dir(st):
-    """This session's auto-memory folder: `memory/` next to its transcript, else ~/.claude/projects/<launch root with every non-alphanumeric as `-`>/memory."""
+    """This session's auto-memory folder: `memory/` next to its transcript, else projects/<launch root with every non-alphanumeric as `-`>/memory in Claude Code's folder."""
     tp = st.get("transcript_path") or ""
     if tp:
         return Path(tp).parent / "memory"
-    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", st.get("root") or "") / "memory"
+    return H.claude_config() / "projects" / re.sub(r"[^A-Za-z0-9]", "-", st.get("root") or "") / "memory"
 
 
 def hm(ts):
