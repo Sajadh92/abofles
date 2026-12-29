@@ -15,97 +15,98 @@
       {"@type": "HowToStep", "name": "Start a new session", "text": "Start a new Claude Code session signed in to the same Claude account."},
       {"@type": "HowToStep", "name": "Add one line to CLAUDE.md", "text": "Add to ~/.claude/CLAUDE.md: - Use the abofles skill once per session, before the first coding, design or marketing task or subagent (never re-invoke it per task: it stays in context), and tier every task with it."}
     ]
-  }]
+  }],
+  "ar": {"title": "نصّب ابو فليس من Claude Marketplace أو GitHub", "description": "ضيف إضافة ابو فليس المجانية لـ Claude Code من Claude Marketplace، أو من GitHub بأمرين. ووياها اللوحة والتحديث والفحص والإزالة.", "crumbs": [["الرئيسية", "/ar/"], ["التنصيب", "/ar/install/"]]}
 } -->
 <section class="page-hero"><div class="wrap narrow">
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Install</span></nav>
-  <h1>Two clicks. <span class="gold">Zero fils.</span></h1>
-  <p class="lede">Add it to your Claude account and it's in Claude Code. It takes about a minute — less time than the uncle spends checking a restaurant bill.</p>
+  <nav class="crumbs" aria-label="[[Breadcrumb||مسار الصفحة]]"><a href="/">[[Home||الرئيسية]]</a><span aria-hidden="true">/</span><span>[[Install||التنصيب]]</span></nav>
+  <h1>[[Two clicks. <span class="gold">Zero fils.</span>||نقرتين. <span class="gold">وبلا ولا فلس.</span>]]</h1>
+  <p class="lede">[[Add it to your Claude account and it's in Claude Code. It takes about a minute — less time than the uncle spends checking a restaurant bill.||ضيفه لحسابك بـ Claude ويصير عندك بـ Claude Code. ياخذ دقيقة تقريباً، أقل من وقت العم وهو يدقق حساب المطعم.]]</p>
 </div></section>
 
 <div class="wrap doc">
-  <nav class="toc" aria-label="On this page">
-    <a href="#install">From Claude Marketplace</a>
-    <a href="#github">From GitHub</a>
-    <a href="#claude-md">One line in CLAUDE.md</a>
-    <a href="#auto-update">Auto-update</a>
-    <a href="#update">Update by hand</a>
-    <a href="#check">Check it works</a>
-    <a href="#requirements">Requirements</a>
-    <a href="#uninstall">Uninstall</a>
-    <a href="#trouble">Troubleshooting</a>
+  <nav class="toc" aria-label="[[On this page||بهاي الصفحة]]">
+    <a href="#install">[[From Claude Marketplace||من Claude Marketplace]]</a>
+    <a href="#github">[[From GitHub||من GitHub]]</a>
+    <a href="#claude-md">[[One line in CLAUDE.md||سطر واحد بـ CLAUDE.md]]</a>
+    <a href="#auto-update">[[Auto-update||التحديث التلقائي]]</a>
+    <a href="#update">[[Update by hand||التحديث باليد]]</a>
+    <a href="#check">[[Check it works||تأكد إنه يشتغل]]</a>
+    <a href="#requirements">[[Requirements||المتطلبات]]</a>
+    <a href="#uninstall">[[Uninstall||إزالة التنصيب]]</a>
+    <a href="#trouble">[[Troubleshooting||حل المشاكل]]</a>
   </nav>
   <div class="prose">
-    <h2 id="install">From Claude Marketplace <span class="muted" style="font-size:.6em">(recommended)</span></h2>
-    <p>Both plugins are listed on Claude Marketplace, Anthropic's plugin directory. New versions reach you by themselves.</p>
+    <h2 id="install">[[From Claude Marketplace <span class="muted" style="font-size:.6em">(recommended)</span>||من Claude Marketplace <span class="muted" style="font-size:.6em">(الأفضل)</span>]]</h2>
+    <p>[[Both plugins are listed on Claude Marketplace, Anthropic's plugin directory. New versions reach you by themselves.||الإضافتين موجودات بـ Claude Marketplace، دليل الإضافات مال Anthropic. والإصدارات الجديدة توصلك وحدها.]]</p>
     <ol class="steps-v">
-      <li><b>Add Abo Fles</b><span>The router, the hooks, the {{agents}} agents and the commands. Open its page, continue in Claude, then choose <strong>Add</strong>.</span><div class="ctas"><a class="btn btn-gold" href="{{market}}" rel="noopener">Abo Fles on Claude Marketplace {{icon:arrow}}</a></div></li>
-      <li id="pane"><b>Add the pane <span class="muted">(optional)</span></b><span>It draws Home, Running, Guide, Resume, Decisions, Agents and an Overrides editor beside your chat, in the Claude desktop app's Code tab and in the terminal. <a href="/pane/">See every screen</a>. While it is missing, Abo Fles says so in one line: at the end of the first reply of a session (desktop app; in a new session it can come one reply later) or with your first message (terminal). That line promotes our own free plugin; <code>Pane notice = off</code> stops it.</span><div class="ctas"><a class="btn btn-ghost" href="{{market_pane}}" rel="noopener">Abo Fles Pane on Claude Marketplace {{icon:arrow}}</a></div></li>
-      <li><b>Start a new session</b><span>In the terminal, sign in with the same Claude account. If Claude Code says the plugins changed, run <code>/reload-plugins</code>. <code>/abofles-pane</code> opens or closes the pane.</span></li>
+      <li><b>[[Add Abo Fles||ضيف ابو فليس]]</b><span>[[The router, the hooks, the {{agents}} agents and the commands. Open its page, continue in Claude, then choose <strong>Add</strong>.||الموزّع، والفحوصات التلقائية، و{{agents}} وكيل، والأوامر. افتح صفحته، كمّل بـ Claude، وبعدها اختار <strong><bdi>Add</bdi></strong>.]]</span><div class="ctas"><a class="btn btn-gold" href="{{market}}" rel="noopener">[[Abo Fles on Claude Marketplace {{icon:arrow}}||ابو فليس بـ Claude Marketplace {{icon:arrow}}]]</a></div></li>
+      <li id="pane"><b>[[Add the pane <span class="muted">(optional)</span>||ضيف اللوحة <span class="muted">(اختياري)</span>]]</b><span>[[It draws Home, Running, Guide, Resume, Decisions, Agents and an Overrides editor beside your chat, in the Claude desktop app's Code tab and in the terminal. <a href="/pane/">See every screen</a>. While it is missing, Abo Fles says so in one line: at the end of the first reply of a session (desktop app; in a new session it can come one reply later) or with your first message (terminal). That line promotes our own free plugin; <code>Pane notice = off</code> stops it.||تعرض الرئيسية والشغّال هسه والدليل والرجعة والقرارات والوكلاء ومحرر الإعدادات يم محادثتك، بتبويب Code بتطبيق Claude للكمبيوتر وبالتيرمنال. <a href="/pane/">شوف كل الشاشات</a>. وإذا اللوحة ما موجودة، ابو فليس يگلك بسطر واحد: بنهاية أول رد بالجلسة (بالتطبيق، وبالجلسة الجديدة ممكن يتأخر رد واحد) أو ويّا أول رسالة منك (بالتيرمنال). هذا السطر ترويج لإضافتنا المجانية، وتوقفه بـ <code>Pane notice = off</code>.]]</span><div class="ctas"><a class="btn btn-ghost" href="{{market_pane}}" rel="noopener">[[Abo Fles Pane on Claude Marketplace {{icon:arrow}}||لوحة ابو فليس بـ Claude Marketplace {{icon:arrow}}]]</a></div></li>
+      <li><b>[[Start a new session||ابدي جلسة جديدة]]</b><span>[[In the terminal, sign in with the same Claude account. If Claude Code says the plugins changed, run <code>/reload-plugins</code>. <code>/abofles-pane</code> opens or closes the pane.||بالتيرمنال، سجّل دخول بنفس حساب Claude. وإذا Claude Code گال الإضافات تغيّرت، شغّل <code>/reload-plugins</code>. والأمر <code>/abofles-pane</code> يفتح اللوحة ويسدها.]]</span></li>
     </ol>
-    <p class="small muted">Both plugins are made by <a href="https://jamkhana.com" rel="noopener">Jamkhana LLC</a>.</p>
-    <div class="callout"><p><strong>Already installed from GitHub?</strong> Add both from Claude Marketplace, then <a href="#uninstall">uninstall the GitHub copies</a>, so only one copy runs. Your settings, ledgers and memo stay.</p></div>
+    <p class="small muted">[[Both plugins are made by <a href="https://jamkhana.com" rel="noopener">Jamkhana LLC</a>.||الإضافتين من شركة <a href="https://jamkhana.com" rel="noopener"><bdi>Jamkhana LLC</bdi></a>.]]</p>
+    <div class="callout"><p>[[<strong>Already installed from GitHub?</strong> Add both from Claude Marketplace, then <a href="#uninstall">uninstall the GitHub copies</a>, so only one copy runs. Your settings, ledgers and memo stay.||<strong>منصّبه قبل من GitHub؟</strong> ضيف الإضافتين من Claude Marketplace، وبعدها <a href="#uninstall">شيل نسخ GitHub</a> حتى تشتغل نسخة وحدة بس. إعداداتك ودفاتر الحساب والمذكرة تبقى مثل ما هي.]]</p></div>
 
-    <h2 id="github">From GitHub</h2>
-    <p>Use this when you sign in with an API key or a cloud provider, or when your organization hides the directory. Type these in the Claude Code prompt box:</p>
+    <h2 id="github">[[From GitHub||من GitHub]]</h2>
+    <p>[[Use this when you sign in with an API key or a cloud provider, or when your organization hides the directory. Type these in the Claude Code prompt box:||استخدم هاي الطريقة إذا تسجّل دخول بمفتاح API أو عن طريق مزوّد سحابي، أو إذا شركتك مخفية دليل الإضافات. اكتب هاي الأوامر بمربع الكتابة بـ Claude Code:]]</p>
     <ol class="steps-v">
-      <li><b>Add the marketplace</b>{{cmd:/plugin marketplace add Sajadh92/abofles}}</li>
-      <li><b>Install the plugin</b>{{cmd:/plugin install abofles@sajadh92}}</li>
-      <li><b>Add the pane <span class="muted">(optional)</span></b>{{cmd:/plugin install abofles-guide@sajadh92}}</li>
-      <li><b>Restart Claude Code</b><span>Or run <code>/reload-plugins</code> in an open session.</span></li>
+      <li><b>[[Add the marketplace||ضيف الماركت]]</b>{{cmd:/plugin marketplace add Sajadh92/abofles}}</li>
+      <li><b>[[Install the plugin||نصّب الإضافة]]</b>{{cmd:/plugin install abofles@sajadh92}}</li>
+      <li><b>[[Add the pane <span class="muted">(optional)</span>||ضيف اللوحة <span class="muted">(اختياري)</span>]]</b>{{cmd:/plugin install abofles-guide@sajadh92}}</li>
+      <li><b>[[Restart Claude Code||شغّل Claude Code من جديد]]</b><span>[[Or run <code>/reload-plugins</code> in an open session.||أو شغّل <code>/reload-plugins</code> بجلسة مفتوحة.]]</span></li>
     </ol>
-    <p>In a terminal, the same commands start with <code>claude plugin</code> instead of <code>/plugin</code>. Take both plugins from the same place: both from Claude Marketplace, or both from GitHub.</p>
+    <p>[[In a terminal, the same commands start with <code>claude plugin</code> instead of <code>/plugin</code>. Take both plugins from the same place: both from Claude Marketplace, or both from GitHub.||بالتيرمنال، نفس الأوامر تبدي بـ <code>claude plugin</code> بدل <code>/plugin</code>. وخذ الإضافتين من نفس المكان: يا ثنينهن من Claude Marketplace، يا ثنينهن من GitHub.]]</p>
 
-    <h2 id="claude-md">One line in CLAUDE.md</h2>
-    <p>Add this to <code>~/.claude/CLAUDE.md</code> so every session routes before it starts agents:</p>
+    <h2 id="claude-md">[[One line in CLAUDE.md||سطر واحد بـ CLAUDE.md]]</h2>
+    <p>[[Add this to <code>~/.claude/CLAUDE.md</code> so every session routes before it starts agents:||ضيف هذا السطر لملف <code>~/.claude/CLAUDE.md</code> حتى كل جلسة توزّع الموديلات قبل ما تشغّل وكلاء:]]</p>
     <pre class="block"><code>- Use the abofles skill once per session, before the first coding, design or marketing task or subagent (never re-invoke it per task: it stays in context), and tier every task with it.</code>{{copy}}</pre>
-    <p>Want different settings for one project? Add an <code>## abofles overrides</code> block to that project's <code>CLAUDE.md</code> — or run <code>/abofles:init</code> and let it suggest one. <a href="/config/">All keys</a>.</p>
+    <p>[[Want different settings for one project? Add an <code>## abofles overrides</code> block to that project's <code>CLAUDE.md</code> — or run <code>/abofles:init</code> and let it suggest one. <a href="/config/">All keys</a>.||تريد إعدادات مختلفة لمشروع معيّن؟ ضيف قسم <code>## abofles overrides</code> بملف <code>CLAUDE.md</code> مال المشروع، أو شغّل <code>/abofles:init</code> وهو يقترحلك واحد. <a href="/config/">كل المفاتيح (بالإنگليزي)</a>.]]</p>
 
-    <h2 id="auto-update">Turn on auto-update</h2>
-    <p>From Claude Marketplace there is nothing to do: updates arrive by themselves. For a GitHub install, Claude Code keeps auto-update <strong>off</strong> for marketplaces that aren't Anthropic's own. Turn it on once and every new version installs itself when Claude Code starts:</p>
+    <h2 id="auto-update">[[Turn on auto-update||شغّل التحديث التلقائي]]</h2>
+    <p>[[From Claude Marketplace there is nothing to do: updates arrive by themselves. For a GitHub install, Claude Code keeps auto-update <strong>off</strong> for marketplaces that aren't Anthropic's own. Turn it on once and every new version installs itself when Claude Code starts:||من Claude Marketplace ما تحتاج تسوي شي: التحديثات توصل وحدها. أما تنصيب GitHub، فـ Claude Code يخلّي التحديث التلقائي <strong>مطفي</strong> لأي ماركت مو من Anthropic. شغّله مرة وحدة، وكل إصدار جديد يتنصّب وحده لما يفتح Claude Code:]]</p>
     <ol class="steps-v">
-      <li><b>Open the plugin manager</b>{{cmd:/plugin}}</li>
-      <li><b>Open Marketplaces</b><span>Pick <code>sajadh92</code>.</span></li>
-      <li><b>Choose Enable auto-update</b><span>Done. New versions arrive at startup — the uncle delivers, free of charge.</span></li>
+      <li><b>[[Open the plugin manager||افتح مدير الإضافات]]</b>{{cmd:/plugin}}</li>
+      <li><b>[[Open Marketplaces||افتح <bdi>Marketplaces</bdi>]]</b><span>[[Pick <code>sajadh92</code>.||اختار <code>sajadh92</code>.]]</span></li>
+      <li><b>[[Choose Enable auto-update||اختار <bdi>Enable auto-update</bdi>]]</b><span>[[Done. New versions arrive at startup — the uncle delivers, free of charge.||خلص. الإصدارات الجديدة توصل ويّا التشغيل، والتوصيل على حساب العم.]]</span></li>
     </ol>
-    <div class="callout"><p><strong>The pane tells you too.</strong> With the pane installed, Home shows the version you run. When a newer one is installed but not loaded it offers <strong>Reload</strong>; when GitHub has a newer release it offers <strong>Update</strong> and a <strong>What's new</strong> link. <code>Update check = off</code> stops the GitHub check. From Claude Marketplace there is no Update button: the app updates both by itself.</p></div>
+    <div class="callout"><p>[[<strong>The pane tells you too.</strong> With the pane installed, Home shows the version you run. When a newer one is installed but not loaded it offers <strong>Reload</strong>; when GitHub has a newer release it offers <strong>Update</strong> and a <strong>What's new</strong> link. <code>Update check = off</code> stops the GitHub check. From Claude Marketplace there is no Update button: the app updates both by itself.||<strong>اللوحة هم تگلك.</strong> إذا اللوحة منصّبة، صفحتها الرئيسية تبيّن الإصدار الشغّال. وإذا أكو أحدث منصّب بس مو محمّل، تعرضلك <strong><bdi>Reload</bdi></strong>. وإذا بـ GitHub إصدار أحدث، تعرضلك <strong><bdi>Update</bdi></strong> ورابط <strong><bdi>What's new</bdi></strong>. و <code>Update check = off</code> يوقف فحص GitHub. أما من Claude Marketplace فماكو زر تحديث، لأن التطبيق يحدّث الإضافتين وحده.]]</p></div>
 
-    <h2 id="update">Update by hand</h2>
-    <p>For a GitHub install: refresh the marketplace, then restart Claude Code.</p>
+    <h2 id="update">[[Update by hand||التحديث باليد]]</h2>
+    <p>[[For a GitHub install: refresh the marketplace, then restart Claude Code.||لتنصيب GitHub: حدّث الماركت، وبعدها شغّل Claude Code من جديد.]]</p>
     {{cmd:/plugin marketplace update sajadh92}}
-    <p>Open sessions keep the old version until they reload: <code>/reload-plugins</code>. What changed is always in the <a href="/changelog/">changelog</a>.</p>
+    <p>[[Open sessions keep the old version until they reload: <code>/reload-plugins</code>. What changed is always in the <a href="/changelog/">changelog</a>.||الجلسات المفتوحة تبقى على الإصدار القديم لحد ما تشغّل بيها <code>/reload-plugins</code>. وكل اللي تغيّر مكتوب بـ<a href="/changelog/">سجل التغييرات (بالإنگليزي)</a>.]]</p>
 
-    <h2 id="check">Check it works</h2>
-    <p>A dry run prints the route lines and a cost estimate without starting anything:</p>
+    <h2 id="check">[[Check it works||تأكد إنه يشتغل]]</h2>
+    <p>[[A dry run prints the route lines and a cost estimate without starting anything:||هاي تجربة تطبع سطور التوزيع وكلفة تقديرية، وما تشغّل أي وكيل:]]</p>
     {{cmd:/abofles:route "fix refund rounding in payments"}}
-    <p>You should see a <span class="t4">🔴 Critical</span> workflow with Plan and Work on Opus 5.6 · Extra and the Finance, Security and Tester reviewers. Then just work as usual: the first agent of a session asks the agent-gate question once, and every task that started agents ends with a receipt.</p>
+    <p>[[You should see a <span class="t4">🔴 Critical</span> workflow with Plan and Work on Opus 5.6 · Extra and the Finance, Security and Tester reviewers. Then just work as usual: the first agent of a session asks the agent-gate question once, and every task that started agents ends with a receipt.||المفروض تشوف مسار <span class="t4">🔴 حرج</span>، خطته وتنفيذه على <bdi>Opus 5.6 · Extra</bdi>، ووياه المراجع المالي والأمني والمختبِر. وبعدها اشتغل مثل عادتك: أول وكيل بالجلسة يسألك سؤال بوابة الوكلاء مرة وحدة، وكل مهمة شغّلت وكلاء تنتهي بوصل.]]</p>
     <ul>
-      <li><code>/abofles:bill</code> — what this session's agents cost, and what was saved</li>
-      <li><code>/abofles:status</code> — agents per model and the open follow-ups</li>
-      <li><code>/abofles:resume</code> — where was I?</li>
-      <li><code>/abofles:guide</code> — the one thing to do next</li>
-      <li><code>/abofles:close</code> — ready to archive? The close check, with proof</li>
+      <li>[[<code>/abofles:bill</code> — what this session's agents cost, and what was saved||<code>/abofles:bill</code> شگد كلّفوا وكلاء هاي الجلسة، وشگد وفّرت]]</li>
+      <li>[[<code>/abofles:status</code> — agents per model and the open follow-ups||<code>/abofles:status</code> الوكلاء حسب الموديل، والأشياء اللي بعدها مفتوحة]]</li>
+      <li>[[<code>/abofles:resume</code> — where was I?||<code>/abofles:resume</code> وين وصلت؟]]</li>
+      <li>[[<code>/abofles:guide</code> — the one thing to do next||<code>/abofles:guide</code> الخطوة الجاية، وحدة بس]]</li>
+      <li>[[<code>/abofles:close</code> — ready to archive? The close check, with proof||<code>/abofles:close</code> جاهز للأرشفة؟ فحص الإغلاق، بدليل]]</li>
     </ul>
 
-    <h2 id="requirements">Requirements</h2>
+    <h2 id="requirements">[[Requirements||المتطلبات]]</h2>
     <ul>
-      <li><strong>Claude Code</strong> — CLI, desktop app or IDE extension. The pane needs the desktop app's Code tab or the terminal. For Sonnet 5.6 and Opus 5.6 it has to be 2.1.354 or later (<code>claude update</code>); an older one still runs 5.5.</li>
-      <li><strong>Python 3.8+</strong> on the PATH as <code>python3</code>, <code>python</code> or <code>py</code>. Without Python the hooks step aside quietly and the skill still routes — nothing is enforced or logged.</li>
-      <li><strong>macOS, Linux or Windows.</strong> On Windows, Claude Code uses Git Bash; the hooks lock files with <code>msvcrt</code> there.</li>
+      <li>[[<strong>Claude Code</strong> — CLI, desktop app or IDE extension. The pane needs the desktop app's Code tab or the terminal. For Sonnet 5.6 and Opus 5.6 it has to be 2.1.354 or later (<code>claude update</code>); an older one still runs 5.5.||<strong>Claude Code</strong>، من التيرمنال أو تطبيق الكمبيوتر أو إضافة المحرر. اللوحة تحتاج تبويب Code بالتطبيق أو التيرمنال. وحتى يشتغل Sonnet 5.6 و Opus 5.6 لازم الإصدار 2.1.354 أو أحدث (<code>claude update</code>)، والأقدم يبقى على 5.5.]]</li>
+      <li>[[<strong>Python 3.8+</strong> on the PATH as <code>python3</code>, <code>python</code> or <code>py</code>. Without Python the hooks step aside quietly and the skill still routes — nothing is enforced or logged.||<strong>Python 3.8 أو أحدث</strong> بالـ PATH باسم <code>python3</code> أو <code>python</code> أو <code>py</code>. وبلا Python الفحوصات التلقائية تتوقف بهدوء والتوزيع يبقى شغّال، بس ماكو شي ينفرض ولا ينكتب بالسجل.]]</li>
+      <li>[[<strong>macOS, Linux or Windows.</strong> On Windows, Claude Code uses Git Bash; the hooks lock files with <code>msvcrt</code> there.||<strong>macOS أو Linux أو Windows.</strong> على Windows، يستخدم Claude Code برنامج Git Bash، والفحوصات تقفل الملفات بـ <code>msvcrt</code>.]]</li>
     </ul>
 
-    <h2 id="uninstall">Uninstall</h2>
-    <p>No hard feelings. He'll only ask who's paying now. Added from Claude Marketplace? Remove both in <a href="https://claude.ai/customize/plugins/yours" rel="noopener">your plugins</a> on Claude. Installed from GitHub? Run:</p>
+    <h2 id="uninstall">[[Uninstall||إزالة التنصيب]]</h2>
+    <p>[[No hard feelings. He'll only ask who's paying now. Added from Claude Marketplace? Remove both in <a href="https://claude.ai/customize/plugins/yours" rel="noopener">your plugins</a> on Claude. Installed from GitHub? Run:||ماكو زعل. بس راح يسأل منو يدفع هسه. ضفته من Claude Marketplace؟ شيل الإضافتين من <a href="https://claude.ai/customize/plugins/yours" rel="noopener">إضافاتك</a> بـ Claude. نصّبته من GitHub؟ شغّل:]]</p>
     {{cmd:claude plugin uninstall abofles@sajadh92}}
     {{cmd:claude plugin uninstall abofles-guide@sajadh92}}
-    <p>Your ledgers live in <code>~/.abofles/</code> and the memo in each project's <code>.claude/abofles-memo*</code>; delete them if you want a clean slate.</p>
+    <p>[[Your ledgers live in <code>~/.abofles/</code> and the memo in each project's <code>.claude/abofles-memo*</code>; delete them if you want a clean slate.||دفاتر الحساب بمجلد <code>~/.abofles/</code>، والمذكرة بكل مشروع بـ <code>.claude/abofles-memo*</code>. امسحهن إذا تريد تبدي من الصفر.]]</p>
 
-    <h2 id="trouble">Troubleshooting</h2>
+    <h2 id="trouble">[[Troubleshooting||حل المشاكل]]</h2>
     <ul>
-      <li><strong>Agents start without a route line.</strong> Check the CLAUDE.md line above, then start a new session.</li>
-      <li><strong>An agent was refused.</strong> That's the hook doing its job: the message names the model and effort to pass. A missing <code>model</code> or <code>effort</code> is always refused. So is Fable on a Read agent, and on a Work or Verify agent unless you asked for Fable in your own message.</li>
-      <li><strong>The pane shows an old version.</strong> Run <code>/reload-plugins</code> or press <strong>Reload</strong> on Home.</li>
-      <li><strong>Still stuck?</strong> <a href="{{repo}}/issues" rel="noopener">Open an issue on GitHub</a> or send a DM to <a href="{{insta}}" rel="noopener">@abofles</a>.</li>
+      <li>[[<strong>Agents start without a route line.</strong> Check the CLAUDE.md line above, then start a new session.||<strong>الوكلاء يشتغلون بلا سطر توزيع.</strong> تأكد من سطر CLAUDE.md فوگ، وبعدها ابدي جلسة جديدة.]]</li>
+      <li>[[<strong>An agent was refused.</strong> That's the hook doing its job: the message names the model and effort to pass. A missing <code>model</code> or <code>effort</code> is always refused. So is Fable on a Read agent, and on a Work or Verify agent unless you asked for Fable in your own message.||<strong>وكيل انرفض.</strong> هذا شغل الفحص: الرسالة تگول شنو الموديل والجهد المطلوب. إذا <code>model</code> أو <code>effort</code> ناقص، الوكيل ينرفض دائماً. وهم ينرفض Fable بوكيل القراءة، وبوكيل التنفيذ أو الفحص إلا إذا طلبت Fable برسالتك.]]</li>
+      <li>[[<strong>The pane shows an old version.</strong> Run <code>/reload-plugins</code> or press <strong>Reload</strong> on Home.||<strong>اللوحة تبيّن إصدار قديم.</strong> شغّل <code>/reload-plugins</code> أو دوس <strong><bdi>Reload</bdi></strong> بالرئيسية.]]</li>
+      <li>[[<strong>Still stuck?</strong> <a href="{{repo}}/issues" rel="noopener">Open an issue on GitHub</a> or send a DM to <a href="{{insta}}" rel="noopener">@abofles</a>.||<strong>بعدها ما انحلت؟</strong> <a href="{{repo}}/issues" rel="noopener">افتح issue بـ GitHub</a> أو دز رسالة لـ <a href="{{insta}}" rel="noopener"><bdi>@abofles</bdi></a>.]]</li>
     </ul>
   </div>
 </div>

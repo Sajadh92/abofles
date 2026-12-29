@@ -2,6 +2,9 @@
 """Build abofles.com into site/dist.
 
 Hand-written pages live in site/src/pages/*.html (a JSON front matter comment, then the <main> body).
+A page with an "ar" part in its front matter is built twice, at /x/ and /ar/x/: write [[English||عربي]] wherever the
+two differ. Both languages sit in one file, so neither can fall behind the other. In the Arabic page a link to a page
+that also has Arabic goes to the Arabic one by itself.
 Generated pages read the repo itself, so a release only needs `python3 site/build.py`:
   /changelog/  from CHANGELOG.md (every version, with GitHub release links)
   /config/     from the override table in plugins/abofles/README.md
@@ -157,77 +160,114 @@ ICON = {
     'insta': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>',
     'copy': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
     'menu': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
-    'arrow': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    'arrow': '<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
 }
 
 
-def copy_btn(text=None, label='Copy'):
-    data = f' data-text="{esc(text)}"' if text is not None else ''
-    return f'<button class="copy" type="button" aria-label="Copy command"{data}>{ICON["copy"]}<span>{label}</span></button>'
+def copy_btn(lang='en'):
+    label, name, done, fail = (('نسخ', 'انسخ الأمر', 'انّسخ', 'حدده وانسخه') if lang == 'ar'
+                               else ('Copy', 'Copy command', 'Copied', 'Select & copy'))
+    return (f'<button class="copy" type="button" aria-label="{name}" data-label="{label}" data-done="{done}" '
+            f'data-fail="{esc(fail)}">{ICON["copy"]}<span>{label}</span></button>')
 
 
-def cmd(line, prompt=True):
-    p = '<span class="p" aria-hidden="true">›</span>' if prompt else ''
-    return f'<div class="cmd">{p}<code>{esc(line)}</code>{copy_btn()}</div>'
+def cmd(line, lang='en'):
+    return f'<div class="cmd"><span class="p" aria-hidden="true">›</span><code>{esc(line)}</code>{copy_btn(lang)}</div>'
+
+
+# ---------------------------------------------------------------- two languages
+def pick(text, lang):
+    """[[English||عربي]] → the half of this language."""
+    return re.sub(r'\[\[(.*?)\|\|(.*?)\]\]', lambda m: m.group(2 if lang == 'ar' else 1), text, flags=re.S)
+
+
+def front(f):
+    text = f.read_text()
+    m = re.match(r'<!--\s*(\{.*?\})\s*-->\s*', text, re.S)
+    return json.loads(m.group(1)), text[m.end():]
+
+
+# the English paths that also have an Arabic page
+ARABIC = {meta['path'] for meta, _body in map(front, sorted((SRC / 'pages').glob('*.html'))) if 'ar' in meta}
+
+
+def local(text, lang):
+    """In an Arabic page, a link to a page that has Arabic goes to it. A link to an English-only page says so to the browser."""
+    if lang != 'ar':
+        return text
+
+    def rep(m):
+        path, rest = m.group(1), m.group(2) or ''
+        if path in ARABIC:
+            return f'href="/ar{path}{rest}"'
+        return m.group(0) if path.startswith('/ar/') else f'{m.group(0)} hreflang="en"'
+    return re.sub(r'href="(/(?:[\w-]+/)*)(#[\w-]+)?"', rep, text)
 
 
 NAV = [
-    ('/#features', 'Features'),
-    ('/pane/', 'The pane'),
-    ('/agents/', 'Agents'),
-    ('/install/', 'Install'),
-    ('/changelog/', 'Changelog'),
-    ('/config/', 'Config'),
+    ('/#features', 'Features', 'الميزات'),
+    ('/pane/', 'The pane', 'اللوحة'),
+    ('/agents/', 'Agents', 'الوكلاء'),
+    ('/install/', 'Install', 'التنصيب'),
+    ('/changelog/', 'Changelog', 'التغييرات'),
+    ('/config/', 'Config', 'المفاتيح'),
 ]
 
 
 def header(path, lang):
-    cur = ' aria-current="page"'
-    links = ''.join(f'<a href="{h}"{cur if h == path else ""}>{t}</a>' for h, t in NAV)
-    other = ('<a class="ar" href="/ar/" hreflang="ar" lang="ar">عربي</a>' if lang == 'en'
-             else '<a href="/" hreflang="en" lang="en">English</a>')
-    return f'''<a class="skip" href="#main">Skip to content</a>
+    """path is the English one, also on an Arabic page."""
+    links = ''.join(f'<a href="{h}"{" aria-current=" + chr(34) + "page" + chr(34) if h == path else ""}>{ar if lang == "ar" else en}</a>'
+                    for h, en, ar in NAV)
+    links = local(links, lang)
+    other = (f'<a class="lang" href="/ar{path if path in ARABIC else "/"}" hreflang="ar" lang="ar">العربية</a>' if lang == 'en'
+             else f'<a class="lang" href="{path}" hreflang="en" lang="en">English</a>')
+    home, skip, name, menu, label = (('/ar/', 'روح للمحتوى', 'ابو فليس Abo Fles، الصفحة الرئيسية', 'القائمة', 'القائمة الرئيسية') if lang == 'ar'
+                                     else ('/', 'Skip to content', 'Abo Fles home', 'Menu', 'Main'))
+    return f'''<a class="skip" href="#main">{skip}</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="{'/ar/' if lang == 'ar' else '/'}" aria-label="Abo Fles home">
+  <a class="brand" href="{home}" aria-label="{name}">
     <img src="/assets/mascot.webp" width="38" height="38" alt="">
-    <b>Abo Fles</b><span lang="ar">ابو فليس</span>
+    {BRAND[lang]}
   </a>
-  <nav class="nav" id="nav" aria-label="Main">{links}{other}
+  <nav class="nav" id="nav" aria-label="{label}">{links}{other}
     <a class="gh" href="{REPO}" rel="noopener">{ICON['github']}<span>GitHub</span></a>
   </nav>
-  <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav">{ICON['menu']}</button>
+  <button class="menu-btn" type="button" aria-label="{menu}" aria-expanded="false" aria-controls="nav">{ICON['menu']}</button>
 </div></header>'''
 
 
-def footer():
-    return f'''<footer><div class="wrap">
+BRAND = {'en': '<b>Abo Fles</b><span lang="ar">ابو فليس</span>', 'ar': '<span>ابو فليس</span><b lang="en">Abo Fles</b>'}
+
+
+def footer(lang='en'):
+    t = pick(f'''<footer><div class="wrap">
   <div class="foot">
     <div class="about">
-      <a class="brand" href="/"><img src="/assets/mascot.webp" width="38" height="38" alt=""><b>Abo Fles</b><span lang="ar">ابو فليس</span></a>
-      <p>The stingy Iraqi uncle who counts every fils — and now every token. A free plugin for Claude Code.</p>
+      <a class="brand" href="/"><img src="/assets/mascot.webp" width="38" height="38" alt="">{BRAND[lang]}</a>
+      <p>[[The stingy Iraqi uncle who counts every fils, and now every token. A free plugin for Claude Code.||العم العراقي البخيل اللي يحسب كل فلس، وهسه يحسب كل توكن. إضافة مجانية لـ Claude Code.]]</p>
       <div class="socials">
-        <a href="{INSTA}" rel="noopener" aria-label="Abo Fles on Instagram">{ICON['insta']}</a>
-        <a href="{REPO}" rel="noopener" aria-label="Abo Fles on GitHub">{ICON['github']}</a>
+        <a href="{INSTA}" rel="noopener" aria-label="[[Abo Fles on Instagram||ابو فليس بانستغرام]]">{ICON['insta']}</a>
+        <a href="{REPO}" rel="noopener" aria-label="[[Abo Fles on GitHub||ابو فليس بـ GitHub]]">{ICON['github']}</a>
       </div>
     </div>
-    <div><h4>Product</h4><ul>
-      <li><a href="/#features">Features</a></li><li><a href="/pane/">The pane</a></li>
-      <li><a href="/agents/">Agents</a></li><li><a href="/config/">Config</a></li></ul></div>
-    <div><h4>Get it</h4><ul>
-      <li><a href="{MARKET}" rel="noopener">Claude Marketplace</a></li><li><a href="/install/">Install</a></li>
-      <li><a href="/changelog/">Changelog</a></li><li><a href="{REPO}/releases" rel="noopener">Releases</a></li></ul></div>
-    <div><h4>Elsewhere</h4><ul>
-      <li><a href="{INSTA}" rel="noopener">Instagram @abofles</a></li><li><a href="{REPO}" rel="noopener">GitHub</a></li>
-      <li><a href="/ar/" lang="ar">بالعربي</a></li><li><a href="/llms.txt">llms.txt</a></li>
-      <li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></div>
-    <div><h4>Also by us</h4><ul>
+    <div><h2>[[Product||الإضافة]]</h2><ul>
+      <li><a href="/#features">[[Features||الميزات]]</a></li><li><a href="/pane/">[[The pane||اللوحة]]</a></li>
+      <li><a href="/agents/">[[Agents||الوكلاء]]</a></li><li><a href="/config/">[[Config||المفاتيح]]</a></li></ul></div>
+    <div><h2>[[Get it||التنصيب]]</h2><ul>
+      <li><a href="{MARKET}" rel="noopener">Claude Marketplace</a></li><li><a href="/install/">[[Install guide||دليل التنصيب]]</a></li>
+      <li><a href="/changelog/">[[Changelog||سجل التغييرات]]</a></li><li><a href="{REPO}/releases" rel="noopener">[[Releases||الإصدارات]]</a></li></ul></div>
+    <div><h2>[[More||بعد]]</h2><ul>
+      <li><a href="/privacy/">[[Privacy||الخصوصية]]</a></li><li><a href="/terms/">[[Terms||الشروط]]</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li></ul></div>
+    <div><h2>[[Also by us||هم من عدنا]]</h2><ul>
       <li><a href="{UIXMAP}" rel="noopener">uixmap</a></li><li><a href="{DYNAMICWHERE}" rel="noopener">DynamicWhere.ex</a></li></ul></div>
   </div>
   <div class="legal">
-    <span>Abo Fles {F['version']} · guide {F['guide_version']} · MIT license</span>
-    <span>Powered by <a href="https://jamkhana.com" rel="noopener">Jamkhana LLC</a> · Not made or endorsed by Anthropic.</span>
+    <span>[[Abo Fles {F['version']} · pane {F['guide_version']} · MIT license||ابو فليس <bdi>{F['version']}</bdi> · اللوحة <bdi>{F['guide_version']}</bdi> · رخصة MIT]]</span>
+    <span><bdi>Powered by <a href="https://jamkhana.com" rel="noopener">Jamkhana LLC</a></bdi> · [[Not made or endorsed by Anthropic.||مو من Anthropic ولا معتمدة منها.]]</span>
   </div>
-</div></footer>'''
+</div></footer>''', lang)
+    return local(t, lang)
 
 
 SOFTWARE_LD = {
@@ -255,9 +295,10 @@ SOFTWARE_LD = {
 
 
 def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''):
-    canonical = BASE + path
-    lds = [SOFTWARE_LD] if path in ('/', '/ar/') else []
-    if path == '/':
+    """path is the English one; the Arabic page of it is served at /ar + path."""
+    canonical = BASE + ('/ar' if lang == 'ar' else '') + path
+    lds = [SOFTWARE_LD] if path == '/' else []
+    if path == '/' and lang == 'en':
         lds.append({'@context': 'https://schema.org', '@type': 'WebSite', 'name': 'Abo Fles', 'url': BASE + '/',
                     'inLanguage': ['en', 'ar']})
     if crumbs:
@@ -266,11 +307,11 @@ def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''
     lds += ld or []
     ld_html = ''.join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in lds)
     alt = ''
-    if path in ('/', '/ar/'):
-        alt = (f'<link rel="alternate" hreflang="en" href="{BASE}/"><link rel="alternate" hreflang="ar" href="{BASE}/ar/">'
-               f'<link rel="alternate" hreflang="x-default" href="{BASE}/">')
+    if path in ARABIC:
+        alt = (f'<link rel="alternate" hreflang="en" href="{BASE}{path}"><link rel="alternate" hreflang="ar" href="{BASE}/ar{path}">'
+               f'<link rel="alternate" hreflang="x-default" href="{BASE}{path}">')
     noindex = '<meta name="robots" content="noindex">' if path == '/404/' else ''
-    full_title = title if 'Abo Fles' in title else f'{title} · Abo Fles'
+    full_title = title if 'Abo Fles' in title or 'ابو فليس' in title else f'{title} · Abo Fles'
     return f'''<!doctype html>
 <html lang="{lang}" dir="{'rtl' if lang == 'ar' else 'ltr'}" class="no-js">
 <head>
@@ -305,14 +346,14 @@ def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''
 <main id="main">
 {body}
 </main>
-{footer()}
+{footer(lang)}
 <script src="/js/site.js?v={stamp('js/site.js')}" defer></script>
 </body>
 </html>
 '''
 
 
-def sub(text):
+def sub(text, lang='en'):
     """{{fact}} placeholders in hand-written pages."""
     vals = {**{k: str(v) for k, v in F.items()}, 'news': inline(F['news']), 'topics_fmt': fmt_int(F['topics']), 'repo': REPO, 'insta': INSTA,
             'market': MARKET, 'market_pane': MARKET_PANE}
@@ -320,25 +361,38 @@ def sub(text):
     def rep(m):
         key = m.group(1)
         if key.startswith('cmd:'):
-            return cmd(key[4:])
+            return cmd(key[4:], lang)
         if key == 'copy':
-            return copy_btn()
+            return copy_btn(lang)
         if key.startswith('icon:'):
             return ICON[key[5:]]
         return vals[key]
+    text = re.sub(r'\{\{twice\}\}(.*?)\{\{/twice\}\}', r'\1\1', text, flags=re.S)  # the marquee loops over two copies
     return re.sub(r'\{\{\s*([^}]+?)\s*\}\}', rep, text)
+
+
+def faq_ld(body, lang):
+    """The questions a page shows, for search engines, read from the page itself so the two never differ."""
+    qa = re.findall(r'<summary>(.*?)</summary><div class="a">(.*?)</div></details>', body, re.S)
+
+    def plain(t):
+        return html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', t))).strip()
+    return [{'@context': 'https://schema.org', '@type': 'FAQPage', 'inLanguage': lang, 'mainEntity': [
+        {'@type': 'Question', 'name': plain(q), 'acceptedAnswer': {'@type': 'Answer', 'text': plain(a)}} for q, a in qa]}] if qa else []
 
 
 # ---------------------------------------------------------------- hand-written pages
 def hand_pages():
     out = {}
     for f in sorted((SRC / 'pages').glob('*.html')):
-        text = f.read_text()
-        m = re.match(r'<!--\s*(\{.*?\})\s*-->\s*', text, re.S)
-        meta = json.loads(m.group(1))
-        body = sub(text[m.end():])
-        out[meta['path']] = page(meta['path'], meta['title'], meta['description'], body, meta.get('lang', 'en'),
-                                 ld=meta.get('ld'), crumbs=meta.get('crumbs'))
+        meta, src = front(f)
+        for lang in ('en', 'ar') if 'ar' in meta else ('en',):
+            m = meta if lang == 'en' else meta['ar']
+            text = pick(src, lang)
+            assert '[[' not in text and '||' not in text, (f.name, lang, 'an unclosed [[English||عربي]] pair')
+            body = local(sub(text, lang), lang)
+            out[('/ar' if lang == 'ar' else '') + meta['path']] = page(
+                meta['path'], m['title'], m['description'], body, lang, ld=(m.get('ld') or []) + faq_ld(body, lang), crumbs=m.get('crumbs'))
     return out
 
 
@@ -472,7 +526,7 @@ Or from GitHub, in Claude Code (needed when you sign in with an API key):
 - [Changelog]({BASE}/changelog/): all {F['versions']} versions
 - [Privacy]({BASE}/privacy/): what stays on your machine and what leaves it
 - [Terms]({BASE}/terms/): terms of use
-- [Arabic home]({BASE}/ar/)
+- In Arabic: [home]({BASE}/ar/), [install]({BASE}/ar/install/), [the pane]({BASE}/ar/pane/), [agents]({BASE}/ar/agents/)
 
 ## Key facts
 - Routing: each task maps to a topic with a risk tier T1 Minor, T2 Normal, T3 Sensitive, T4 Critical. Each tier × side (Read, Analyse, Plan, Work, Verify) cell sets model, effort and a reply cap. Default matrix "quality": Opus writes, plans and analyses at every tier; Haiku and Sonnet read and verify.

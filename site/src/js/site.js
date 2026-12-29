@@ -12,7 +12,7 @@ document.addEventListener('click', async e => {
     btn.classList.add('done')
     if (label) label.textContent = btn.dataset.done || 'Copied'
   } catch {
-    if (label) label.textContent = 'Select & copy'
+    if (label) label.textContent = btn.dataset.fail || 'Select & copy'
   }
   setTimeout(() => { btn.classList.remove('done'); if (label) label.textContent = btn.dataset.label || 'Copy' }, 1800)
 })
@@ -32,6 +32,7 @@ if (menuBtn && nav) {
 // Tabs (WAI-ARIA tabs pattern: arrows move, Home/End jump)
 document.querySelectorAll('[role="tablist"]').forEach(list => {
   const tabs = [...list.querySelectorAll('[role="tab"]')]
+  const step = getComputedStyle(list).direction === 'rtl' ? -1 : 1 // the arrow points the way it moves
   const select = tab => {
     tabs.forEach(t => {
       const on = t === tab
@@ -44,7 +45,7 @@ document.querySelectorAll('[role="tablist"]').forEach(list => {
   tabs.forEach((t, i) => {
     t.addEventListener('click', () => select(t))
     t.addEventListener('keydown', e => {
-      const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]
+      const k = { ArrowRight: i + step, ArrowLeft: i - step, Home: 0, End: tabs.length - 1 }[e.key]
       if (k === undefined) return
       e.preventDefault()
       const next = tabs[(k + tabs.length) % tabs.length]
