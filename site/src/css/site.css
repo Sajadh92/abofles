@@ -306,6 +306,16 @@ section { padding: clamp(72px, 10vw, 128px) 0; position: relative; }
 .num span { color: var(--muted); font-size: 14.5px; }
 @media (max-width: 900px) { .nums { grid-template-columns: repeat(2, 1fr); } .num { border-bottom: 1px solid var(--line); } .num:nth-child(2n) { border-right: 0; } .num:last-child { grid-column: 1 / -1; } }
 
+/* ---------- what it touches ---------- */
+.touch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(28px, 5vw, 64px); margin: 0; }
+.touch > div { border-top: 1px solid var(--line); padding-top: 18px; }
+.touch dt { font: 700 20px/1.3 var(--head); margin-bottom: 8px; }
+.touch dd { margin: 0; color: var(--muted); }
+.touch a { color: var(--gold); }
+.touch code { white-space: normal; overflow-wrap: anywhere; }
+[dir="rtl"] .touch dt { font-family: var(--ar); }
+@media (max-width: 720px) { .touch { grid-template-columns: minmax(0, 1fr); } }
+
 /* ---------- faq ---------- */
 .faq { display: grid; gap: 10px; }
 .faq details { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
