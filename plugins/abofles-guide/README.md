@@ -1,5 +1,7 @@
 # abofles-guide — the Abo Fles Pane
 
+Powered by [Jamkhana LLC](https://jamkhana.com)
+
 **See what your agents are doing, what they cost, and what to do next, beside your chat.**
 
 The companion of the [Abo Fles](https://abofles.com) plugin (`abofles`), which picks the model and effort for every subagent. This one shows it all in a pane. It needs `abofles`: without it most of the pane has nothing to show.

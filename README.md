@@ -6,7 +6,7 @@ A free plugin for Claude Code that picks the model and effort for every subagent
 
 **Get it on [Claude Marketplace](https://claude.com/marketplace/plugins/abo-fles)** · Website: [abofles.com](https://abofles.com) · [Install](https://abofles.com/install/) · [The pane](https://abofles.com/pane/) · [Changelog](https://abofles.com/changelog/) · Instagram [@abofles](https://www.instagram.com/abofles/)
 
-Made by [Jamkhana LLC](https://jamkhana.com). Independent: not made or endorsed by Anthropic.
+Powered by [Jamkhana LLC](https://jamkhana.com). Independent: not made or endorsed by Anthropic.
 
 <p align="center"><img src="site/src/assets/pane/pane-spawns.webp" width="360" alt="The Abo Fles pane, Agents page: 24% saved, $3.27 instead of $4.30 on Opus 5.5, split by model, with one row per agent"></p>
 
