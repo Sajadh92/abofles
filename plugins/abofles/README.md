@@ -1,5 +1,7 @@
 # abofles — ابو فليس
 
+Powered by [Jamkhana LLC](https://jamkhana.com)
+
 A Claude Code plugin for model routing and cost tracking: it picks the model and effort of every subagent and shows what each one cost.
 
 **Your Claude Code agents spend like it's a wedding. Abo Fles holds the wallet.**

@@ -2,6 +2,10 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.23.3 · abofles-guide 0.23.11 — 2026-12-29
+
+- abofles, abofles-guide: **Abo Fles is powered by Jamkhana LLC.** The READMEs and abofles.com now say so, with a link to the company. The GitHub marketplace names the company as its owner too. The install commands are the same, and nothing in the plugins' behaviour changed.
+
 ## abofles 2.23.2 — 2026-12-29
 
 - abofles: **the README and abofles.com now name our two other free plugins**, uixmap and DynamicWhere.ex, with a link to each. It is text for readers only: nothing in the plugin's behaviour changed, and Claude is not told to suggest anything new.
