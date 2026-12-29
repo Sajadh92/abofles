@@ -190,6 +190,13 @@ Then restart Claude Code.
 
 Optional: pick `abofles:Receipt` in the output-style picker (session `⋯` menu → Output style) for the compact progress line + receipt format.
 
+## More free plugins from us
+
+This is our own promotion: we, [Jamkhana LLC](https://jamkhana.com), make these two as well. Each one works alone, and you do not need them here.
+
+- **[uixmap](https://uixmap.com)** studies your product, then designs every page as a board: one HTML file that lives in your repository. For when the design comes before the code. [On Claude Marketplace](https://claude.com/marketplace/plugins/uixmap-ui-ux-design-boards)
+- **[DynamicWhere.ex](https://doc.dynamicwhere.com)** is a .NET library that turns a JSON filter into an Entity Framework Core query, and its plugin gives Claude the full reference. For ASP.NET Core and EF Core projects. [On Claude Marketplace](https://claude.com/marketplace/plugins/dynamicwhere-ex)
+
 ## Quick start — what a task looks like
 
 ```

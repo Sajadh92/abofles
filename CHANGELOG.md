@@ -2,6 +2,10 @@
 
 All notable changes to the plugins in this marketplace.
 
+## abofles 2.23.2 — 2026-12-29
+
+- abofles: **the README and abofles.com now name our two other free plugins**, uixmap and DynamicWhere.ex, with a link to each. It is text for readers only: nothing in the plugin's behaviour changed, and Claude is not told to suggest anything new.
+
 ## abofles 2.23.1 — 2026-12-28
 
 - abofles: **the README says plainly that Abo Fles promotes its own pane in Claude's replies.** The line that comes while the pane is missing is our own promotion of a free plugin, and the README now opens with that and with how to stop it. It also says that DynamicWhere.ex, which Claude may suggest in .NET projects, is our own library. Nothing in the plugin's behaviour changed.
