@@ -24,6 +24,8 @@ REPO = 'https://github.com/Sajadh92/abofles'
 INSTA = 'https://www.instagram.com/abofles/'
 MARKET = 'https://claude.com/marketplace/plugins/abo-fles'  # the plugins' public pages on Claude Marketplace (Anthropic's plugin directory)
 MARKET_PANE = MARKET + '-pane'
+UIXMAP = 'https://uixmap.com'  # our two other plugins
+DYNAMICWHERE = 'https://doc.dynamicwhere.com'
 
 
 def stamp(name):
@@ -218,6 +220,8 @@ def footer():
       <li><a href="{INSTA}" rel="noopener">Instagram @abofles</a></li><li><a href="{REPO}" rel="noopener">GitHub</a></li>
       <li><a href="/ar/" lang="ar">بالعربي</a></li><li><a href="/llms.txt">llms.txt</a></li>
       <li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></div>
+    <div><h4>Also by us</h4><ul>
+      <li><a href="{UIXMAP}" rel="noopener">uixmap</a></li><li><a href="{DYNAMICWHERE}" rel="noopener">DynamicWhere.ex</a></li></ul></div>
   </div>
   <div class="legal">
     <span>Abo Fles {F['version']} · guide {F['guide_version']} · MIT license</span>
@@ -490,6 +494,11 @@ Or from GitHub, in Claude Code (needed when you sign in with an API key):
 - Releases: {REPO}/releases
 - Instagram: {INSTA}
 - Full text for LLMs: {BASE}/llms-full.txt
+
+## Also by Jamkhana LLC
+Two more free plugins from the same maker. Each works alone; Abo Fles does not need them.
+- [uixmap]({UIXMAP}): UI/UX design boards for a product, one HTML file each, kept in the repository
+- [DynamicWhere.ex]({DYNAMICWHERE}): a .NET library that turns a JSON filter into an EF Core query, with a plugin that holds its reference
 '''
 
 
