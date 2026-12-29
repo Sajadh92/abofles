@@ -265,10 +265,6 @@ def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''
     if path in ('/', '/ar/'):
         alt = (f'<link rel="alternate" hreflang="en" href="{BASE}/"><link rel="alternate" hreflang="ar" href="{BASE}/ar/">'
                f'<link rel="alternate" hreflang="x-default" href="{BASE}/">')
-    fonts = ('family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Geist:wght@400;500;600;700'
-             '&family=Geist+Mono:wght@400;500;600;700&family=Marhey:wght@700')
-    if lang == 'ar':
-        fonts += '&family=IBM+Plex+Sans+Arabic:wght@400;500;700'
     noindex = '<meta name="robots" content="noindex">' if path == '/404/' else ''
     full_title = title if 'Abo Fles' in title else f'{title} · Abo Fles'
     return f'''<!doctype html>
@@ -295,8 +291,7 @@ def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''
 <meta name="twitter:image" content="{BASE}/assets/og.jpg">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?{fonts}&display=swap">
+<link rel="stylesheet" href="/css/fonts.css?v={stamp('css/fonts.css')}">
 <link rel="stylesheet" href="/css/site.css?v={stamp('css/site.css')}">
 <link rel="alternate" type="text/plain" title="LLM summary" href="/llms.txt">
 {extra_head}{ld_html}
@@ -394,7 +389,7 @@ def changelog_page():
   </div>
   <div style="display:grid;gap:10px">
     <label for="filter" class="eyebrow">Search the changelog</label>
-    <input id="filter" class="filter" type="search" placeholder="Try “Judge”, “Git guard”, “pane”, “receipt”…" autocomplete="off">
+    <input id="filter" class="filter" type="search" data-rows=".rel" data-noun="versions" aria-keyshortcuts="/" placeholder="Try “Judge”, “Git guard”, “pane”, “receipt”…" autocomplete="off">
     <p id="filter-count" class="small muted" aria-live="polite"></p>
   </div>
   <div class="prose" style="max-width:none;gap:36px">{''.join(entries)}</div>
@@ -431,7 +426,10 @@ def config_page():
   </div>
   <div style="display:grid;gap:14px">
     <h2 style="font-size:clamp(26px,3vw,34px)">All keys</h2>
-    <div class="tbl-wrap"><table>
+    <label for="filter" class="eyebrow">Search the keys</label>
+    <input id="filter" class="filter" type="search" data-rows="#keys tbody tr" data-noun="keys" aria-keyshortcuts="/" placeholder="Try “Git”, “budget”, “pane”, “off”…" autocomplete="off">
+    <p id="filter-count" class="small muted" aria-live="polite"></p>
+    <div class="tbl-wrap"><table id="keys">
       <thead><tr><th scope="col">Key or form</th><th scope="col">Values</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
       <tbody>{''.join(rows)}</tbody></table></div>
     <p class="small muted">Generated from the plugin's own README at build time, so it never drifts from the code.</p>
@@ -521,11 +519,14 @@ Allow: /
 Sitemap: {BASE}/sitemap.xml
 '''
 
+# The browser enforces what the privacy page says: nothing loads from another company, an analytics script the host adds included.
 HEADERS = '''/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   X-Frame-Options: SAMEORIGIN
+  Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /css/*

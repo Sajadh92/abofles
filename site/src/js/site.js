@@ -1,4 +1,4 @@
-// Abo Fles site: copy buttons, mobile menu, tabs, reveal on scroll, changelog filter. No dependencies.
+// Abo Fles site: copy buttons, mobile menu, tabs, reveal on scroll, filter box. No dependencies.
 document.documentElement.classList.remove('no-js')
 
 // Copy: a button copies the text of its [data-copy] target (or its own data-text)
@@ -59,15 +59,19 @@ const io = 'IntersectionObserver' in window ? new IntersectionObserver(entries =
 }, { rootMargin: '0px 0px -8% 0px' }) : null
 document.querySelectorAll('.reveal').forEach(el => io ? io.observe(el) : el.classList.add('in'))
 
-// Changelog filter
+// Filter: the box hides the rows (data-rows) that do not hold every word typed. "/" goes to it.
 const filter = document.getElementById('filter')
 if (filter) {
-  const rels = [...document.querySelectorAll('.rel')]
+  const rows = [...document.querySelectorAll(filter.dataset.rows)].map(el => ({ el, text: el.textContent.toLowerCase() }))
   const count = document.getElementById('filter-count')
   filter.addEventListener('input', () => {
-    const q = filter.value.trim().toLowerCase()
+    const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean)
     let n = 0
-    rels.forEach(r => { const hit = !q || r.textContent.toLowerCase().includes(q); r.hidden = !hit; if (hit) n++ })
-    if (count) count.textContent = q ? `${n} of ${rels.length} versions match` : ''
+    rows.forEach(r => { const hit = words.every(w => r.text.includes(w)); r.el.hidden = !hit; if (hit) n++ })
+    if (count) count.textContent = words.length ? `${n} of ${rows.length} ${filter.dataset.noun} match` : ''
+  })
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return
+    e.preventDefault(); filter.focus()
   })
 }
