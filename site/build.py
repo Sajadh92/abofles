@@ -32,7 +32,7 @@ DYNAMICWHERE = 'https://doc.dynamicwhere.com'
 
 
 def stamp(name):
-    """A short hash of a file's content: browsers keep css and js for a year, so the link must change with them."""
+    """A short hash of a file's content: a new page then never uses the css or js of an old one."""
     return hashlib.sha256((SRC / name).read_bytes()).hexdigest()[:10]
 
 TODAY = date.today().isoformat()
@@ -336,8 +336,8 @@ def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''
 <meta name="twitter:image" content="{BASE}/assets/og.jpg">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-<link rel="stylesheet" href="/css/fonts.css?v={stamp('css/fonts.css')}">
-<link rel="stylesheet" href="/css/site.css?v={stamp('css/site.css')}">
+<link rel="stylesheet" href="/css/fonts.css?c={stamp('css/fonts.css')}">
+<link rel="stylesheet" href="/css/site.css?c={stamp('css/site.css')}">
 <link rel="alternate" type="text/plain" title="LLM summary" href="/llms.txt">
 {extra_head}{ld_html}
 </head>
@@ -347,7 +347,7 @@ def page(path, title, desc, body, lang='en', ld=None, crumbs=None, extra_head=''
 {body}
 </main>
 {footer(lang)}
-<script src="/js/site.js?v={stamp('js/site.js')}" defer></script>
+<script src="/js/site.js?c={stamp('js/site.js')}" defer></script>
 </body>
 </html>
 '''
@@ -582,6 +582,10 @@ Allow: /
 Sitemap: {BASE}/sitemap.xml
 '''
 
+# No year-long cache. For a minute or two after a deploy Cloudflare answers from the old version and the new one, and
+# these rules also cover what it answers then: a new address with the old file behind it, or a 404. Kept for a year, that
+# breaks the page for that visitor until they clear their cache. So a browser asks each time whether its copy is still
+# good, which is Cloudflare's own default and costs a short 304 answer; fonts, which only fall back to another face, keep a day.
 # The browser enforces what the privacy page says: nothing loads from another company, an analytics script the host adds included.
 HEADERS = '''/*
   X-Content-Type-Options: nosniff
@@ -590,12 +594,9 @@ HEADERS = '''/*
   X-Frame-Options: SAMEORIGIN
   Strict-Transport-Security: max-age=31536000
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
-/css/*
-  Cache-Control: public, max-age=31536000, immutable
-/js/*
-  Cache-Control: public, max-age=31536000, immutable
+/assets/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
 /llms*.txt
   Content-Type: text/plain; charset=utf-8
 '''
